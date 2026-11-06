@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { processWhatsAppMessage } from '@/modules/wa-agent/agent';
 import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
+import { isWaBotEnabled } from '@/lib/system-settings';
 
 /**
  * Webhook WhatsApp Cloud API (Meta).
@@ -16,7 +17,9 @@ import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
 
 function verifyMetaSignature(rawBody: string, signature: string | null): boolean {
   const secret = process.env.WA_APP_SECRET;
-  if (!secret) return true; // belum dikonfigurasi (mode dev/mock)
+  // Production wajib memiliki App Secret. Tanpa itu, siapa pun dapat mengirim
+  // payload seolah-olah berasal dari Meta.
+  if (!secret) return process.env.NODE_ENV !== 'production';
   if (!signature || !signature.startsWith('sha256=')) return false;
 
   const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
@@ -32,9 +35,13 @@ export async function GET(req: Request) {
   const token = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
 
-  const VERIFY_TOKEN = process.env.WA_VERIFY_TOKEN || 'km7_verify_webhook_token';
+  const VERIFY_TOKEN = process.env.WA_VERIFY_TOKEN;
 
-  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+  if (!VERIFY_TOKEN && process.env.NODE_ENV === 'production') {
+    return new Response('Webhook belum dikonfigurasi.', { status: 503 });
+  }
+
+  if (VERIFY_TOKEN && mode === 'subscribe' && token === VERIFY_TOKEN) {
     return new Response(challenge, { status: 200 });
   }
   return new Response('Forbidden', { status: 403 });
@@ -74,6 +81,12 @@ export async function POST(req: Request) {
 
     if (!fromPhone || !messageText) {
       return NextResponse.json({ status: 'no_message_found' });
+    }
+
+    // Samakan perilaku Cloud API dengan gateway Baileys: koneksi boleh hidup,
+    // tetapi auto-reply hanya bekerja setelah Admin menyalakannya.
+    if (!(await isWaBotEnabled())) {
+      return NextResponse.json({ success: true, disabled: true });
     }
 
     // Jalankan LLM Agent dengan tool-calling & parsing parkir offline.

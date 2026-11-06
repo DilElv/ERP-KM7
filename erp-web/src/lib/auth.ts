@@ -10,6 +10,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import { auth } from '@/auth';
 
 function readProvidedKey(req: Request): string | null {
@@ -23,6 +24,13 @@ function readProvidedKey(req: Request): string | null {
   return null;
 }
 
+function secureKeyEquals(provided: string | null, expected: string | undefined): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /**
  * True HANYA bila request membawa API key admin yang cocok dengan `ADMIN_API_KEY`.
  *
@@ -33,7 +41,7 @@ function readProvidedKey(req: Request): string | null {
 export function hasValidAdminApiKey(req: Request): boolean {
   const expected = process.env.ADMIN_API_KEY;
   if (!expected) return false;
-  return readProvidedKey(req) === expected;
+  return secureKeyEquals(readProvidedKey(req), expected);
 }
 
 /**
@@ -48,7 +56,7 @@ export async function requireAdminAccess(req: Request): Promise<NextResponse | n
   const expected = process.env.ADMIN_API_KEY;
 
   // 1) Mesin: API key statis.
-  if (expected && readProvidedKey(req) === expected) return null;
+  if (expected && secureKeyEquals(readProvidedKey(req), expected)) return null;
 
   // 2) Browser: sesi NextAuth dengan role ADMIN.
   const session = await auth();

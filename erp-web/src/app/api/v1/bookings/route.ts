@@ -31,7 +31,11 @@ export async function GET(req: Request) {
     const slots = await bookingService.getAvailability(field, date);
     return NextResponse.json({ success: true, field, date, slots });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    console.error('[bookings] gagal membuat booking:', err);
+    return NextResponse.json(
+      { success: false, message: 'Gagal memproses booking. Silakan coba lagi atau hubungi admin.' },
+      { status: 500 }
+    );
   }
 }
 
