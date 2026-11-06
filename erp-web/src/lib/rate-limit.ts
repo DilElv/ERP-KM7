@@ -1,10 +1,11 @@
 /**
- * Rate limiter ringan berbasis memori.
+ * Rate limiter Redis dengan fallback memori.
  *
- * Cocok untuk satu instance VPS KM7 saat ini. Bila aplikasi nanti diskalakan
- * ke beberapa instance, ganti penyimpanan ini dengan Redis agar limit tetap
- * konsisten lintas server.
+ * Redis membuat limit konsisten lintas route, restart, dan instance aplikasi.
+ * Fallback memori dipakai hanya bila Redis sedang tidak dapat dihubungi.
  */
+
+import { getRedisClient } from '@/lib/redis';
 
 type Bucket = { count: number; resetAt: number };
 
@@ -29,7 +30,7 @@ export function requestIp(req: Request | undefined): string {
   return 'unknown';
 }
 
-export function checkRateLimit(
+function checkMemoryRateLimit(
   key: string,
   limit: number,
   windowMs: number
@@ -57,4 +58,38 @@ export function checkRateLimit(
     remaining: Math.max(limit - current.count, 0),
     retryAfterSeconds: 0,
   };
+}
+
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  try {
+    const redis = await getRedisClient();
+    if (redis) {
+      const redisKey = `km7:rate-limit:${key}`;
+      const count = await redis.incr(redisKey);
+      if (count === 1) await redis.pExpire(redisKey, windowMs);
+      const ttlMs = await redis.pTTL(redisKey);
+
+      if (count > limit) {
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSeconds: Math.max(1, Math.ceil(Math.max(ttlMs, 1) / 1000)),
+        };
+      }
+
+      return {
+        allowed: true,
+        remaining: Math.max(limit - count, 0),
+        retryAfterSeconds: 0,
+      };
+    }
+  } catch (error) {
+    console.warn('[rate-limit] Redis gagal, memakai fallback memori:', error);
+  }
+
+  return checkMemoryRateLimit(key, limit, windowMs);
 }

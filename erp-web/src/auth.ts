@@ -26,13 +26,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         code: { label: 'Kode OTP', type: 'text' },
       },
       async authorize(credentials, request) {
-        const ipLimit = checkRateLimit(`login:ip:${requestIp(request)}`, 12, 15 * 60 * 1000);
+        const ipLimit = await checkRateLimit(`login:ip:${requestIp(request)}`, 12, 15 * 60 * 1000);
         if (!ipLimit.allowed) return null;
 
         const phone = normalizePhone(String(credentials?.phone ?? ''));
         if (!phone) return null;
 
-        const phoneLimit = checkRateLimit(`login:phone:${phone}`, 6, 15 * 60 * 1000);
+        const phoneLimit = await checkRateLimit(`login:phone:${phone}`, 6, 15 * 60 * 1000);
         if (!phoneLimit.allowed) return null;
 
         const password = String(credentials?.password ?? '');

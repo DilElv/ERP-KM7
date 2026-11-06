@@ -57,7 +57,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const limiter = checkRateLimit(`review:${requestIp(req)}`, 5, 60 * 60 * 1000);
+  const limiter = await checkRateLimit(`review:${requestIp(req)}`, 5, 60 * 60 * 1000);
   if (!limiter.allowed) {
     return NextResponse.json(
       { success: false, message: `Terlalu banyak ulasan dari jaringan ini. Coba lagi dalam ${limiter.retryAfterSeconds} detik.` },

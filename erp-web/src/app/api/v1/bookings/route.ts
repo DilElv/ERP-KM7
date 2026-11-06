@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const limiter = checkRateLimit(`booking:${requestIp(req)}`, 12, 10 * 60 * 1000);
+  const limiter = await checkRateLimit(`booking:${requestIp(req)}`, 12, 10 * 60 * 1000);
   if (!limiter.allowed) {
     return NextResponse.json(
       { success: false, message: `Terlalu banyak percobaan booking. Coba lagi dalam ${limiter.retryAfterSeconds} detik.` },

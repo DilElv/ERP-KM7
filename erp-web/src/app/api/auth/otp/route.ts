@@ -11,7 +11,7 @@ import { checkRateLimit, requestIp } from '@/lib/rate-limit';
  * langsung dites tanpa WhatsApp asli.
  */
 export async function POST(req: Request) {
-  const ipLimit = checkRateLimit(`otp:ip:${requestIp(req)}`, 10, 60 * 60 * 1000);
+  const ipLimit = await checkRateLimit(`otp:ip:${requestIp(req)}`, 10, 60 * 60 * 1000);
   if (!ipLimit.allowed) {
     return NextResponse.json(
       { success: false, message: `Terlalu banyak permintaan OTP. Coba lagi dalam ${ipLimit.retryAfterSeconds} detik.` },
