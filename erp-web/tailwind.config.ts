@@ -40,12 +40,11 @@ const config: Config = {
         "error-container": "#93000a",
       },
       fontFamily: {
-        sans: ["var(--font-plus-jakarta)", "sans-serif"],
-        mono: ["var(--font-jetbrains-mono)", "monospace"],
+        sans: ["Plus Jakarta Sans", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },
   plugins: [],
 };
 export default config;
-
