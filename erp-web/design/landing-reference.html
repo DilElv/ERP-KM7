@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html class="dark" lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>KM7 Minisoccer Serpong</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet"/>
+  <style>
+    @layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}
+    ::-webkit-scrollbar{display:none;}
+    html{scroll-behavior:smooth;}
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"on-surface-variant":"#c3c6d4","on-secondary":"#003824","on-primary-fixed":"#001945","tertiary-container":"#7c3800","on-background":"#dbe1ff","secondary-fixed":"#6ffbbe","primary-fixed-dim":"#b0c6ff","inverse-surface":"#dbe1ff","secondary":"#4edea3","tertiary-fixed":"#ffdbc8","error-container":"#93000a","on-tertiary":"#522300","on-primary":"#002d6f","on-tertiary-container":"#ffa771","on-secondary-fixed-variant":"#005236","primary-fixed":"#d9e2ff","surface-container-high":"#212942","on-primary-fixed-variant":"#00429c","error":"#ffb4ab","on-secondary-fixed":"#002113","outline":"#8d909d","primary":"#b0c6ff","tertiary":"#ffb68b","on-error-container":"#ffdad6","tertiary-fixed-dim":"#ffb68b","outline-variant":"#434652","surface-container":"#171e37","on-secondary-container":"#00311f","on-surface":"#dbe1ff","secondary-container":"#00a572","inverse-primary":"#2b5bb5","surface-variant":"#2c344d","on-error":"#690005","surface-container-lowest":"#050d25","secondary-fixed-dim":"#4edea3","surface-dim":"#0a122a","inverse-on-surface":"#282f49","surface":"#0a122a","on-tertiary-fixed":"#321200","on-primary-container":"#a1bbff","primary-container":"#0d47a1","background":"#0a122a","surface-bright":"#313852","on-tertiary-fixed-variant":"#753400","surface-container-low":"#131a33","surface-tint":"#b0c6ff","surface-container-highest":"#2c344d"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-md":"1rem","space-lg":"1.5rem","space-sm":"0.5rem","margin":"2rem","space-xs":"0.25rem","margin-mobile":"1rem","space-xl":"2.5rem","gutter-mobile":"1rem","gutter":"1.5rem"},"fontFamily":{"label-md":["JetBrains Mono"],"display-xl-mobile":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"label-lg":["JetBrains Mono"],"headline-sm":["Plus Jakarta Sans"],"display-xl":["Plus Jakarta Sans"],"body-md":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"body-lg":["Plus Jakarta Sans"],"label-sm":["JetBrains Mono"],"headline-lg-mobile":["Plus Jakarta Sans"]},"fontSize":{"label-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"display-xl-mobile":["36px",{"lineHeight":"44px","fontWeight":"800"}],"headline-lg":["36px",{"lineHeight":"44px","fontWeight":"700"}],"body-sm":["13px",{"lineHeight":"20px","fontWeight":"400"}],"label-lg":["14px",{"lineHeight":"20px","fontWeight":"500"}],"headline-sm":["20px",{"lineHeight":"28px","fontWeight":"600"}],"display-xl":["56px",{"lineHeight":"64px","fontWeight":"800"}],"body-md":["15px",{"lineHeight":"24px","fontWeight":"400"}],"headline-md":["24px",{"lineHeight":"32px","fontWeight":"600"}],"body-lg":["18px",{"lineHeight":"28px","fontWeight":"400"}],"label-sm":["10px",{"lineHeight":"14px","fontWeight":"600"}],"headline-lg-mobile":["28px",{"lineHeight":"36px","fontWeight":"700"}]}}}};
+  </script>
+</head>
+<body class="bg-background font-body-md text-body-md text-on-surface antialiased">
+  
+  <!-- ===== HEADER / NAVBAR ===== -->
+  <header class="fixed top-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.3)]">
+    <div class="h-20 max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter flex items-center justify-between gap-space-md">
+      <div class="flex items-center gap-space-md flex-shrink-0">
+        <a class="flex items-center gap-space-sm" href="#hero">
+          <div class="p-space-xs bg-surface-container rounded-lg">
+            <span class="material-symbols-outlined text-secondary">sports_soccer</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">KM7</span>
+            <span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Minisoccer Arena</span>
+          </div>
+        </a>
+      </div>
+      <nav class="hidden xl:flex items-center gap-space-lg">
+        <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#tentang-kami">Tentang Kami</a>
+        <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#fasilitas-lapangan">Fasilitas &amp; Lapangan</a>
+        <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#paket-jadwal">Paket &amp; Jadwal</a>
+        <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#review-komunitas">Review Komunitas</a>
+        <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#lokasi">Lokasi</a>
+      </nav>
+      <div class="flex items-center gap-space-md flex-shrink-0">
+        <div class="hidden md:flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high">
+          <span class="h-2 w-2 rounded-full bg-secondary animate-pulse"></span>
+          <span class="font-label-sm text-label-sm text-secondary font-medium tracking-wide">Lapangan Buka Hari Ini</span>
+        </div>
+        <a class="hidden sm:inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary font-headline-sm text-body-sm font-semibold transition-all shadow-[0_4px_14px_rgba(124,56,0,0.35)]" href="#paket-jadwal">
+          <span class="material-symbols-outlined text-[18px]">event_available</span>
+          <span>Booking Lapangan</span>
+        </a>
+        <!-- Mobile menu button -->
+        <button class="xl:hidden flex items-center justify-center h-10 w-10 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" onclick="document.getElementById('mobile-menu').classList.toggle('hidden')">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
+      </div>
+    </div>
+    <!-- Mobile Menu -->
+    <div class="hidden xl:hidden bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/20" id="mobile-menu">
+      <div class="max-w-[1240px] mx-auto px-gutter-mobile py-space-md flex flex-col gap-space-md">
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-secondary transition-colors py-space-xs" href="#tentang-kami" onclick="document.getElementById('mobile-menu').classList.add('hidden')">Tentang Kami</a>
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-secondary transition-colors py-space-xs" href="#fasilitas-lapangan" onclick="document.getElementById('mobile-menu').classList.add('hidden')">Fasilitas &amp; Lapangan</a>
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-secondary transition-colors py-space-xs" href="#paket-jadwal" onclick="document.getElementById('mobile-menu').classList.add('hidden')">Paket &amp; Jadwal</a>
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-secondary transition-colors py-space-xs" href="#review-komunitas" onclick="document.getElementById('mobile-menu').classList.add('hidden')">Review Komunitas</a>
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-secondary transition-colors py-space-xs" href="#lokasi" onclick="document.getElementById('mobile-menu').classList.add('hidden')">Lokasi</a>
+        <a class="inline-flex items-center justify-center gap-space-xs px-space-md py-space-sm rounded-lg bg-tertiary-container text-on-tertiary-container font-headline-sm text-body-sm font-semibold" href="#paket-jadwal" onclick="document.getElementById('mobile-menu').classList.add('hidden')">
+          <span class="material-symbols-outlined text-[18px]">event_available</span>
+          <span>Booking Lapangan</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full pt-20 bg-background min-h-screen">
+    <div class="flex flex-col w-full">
+      
+      <!-- ===== HERO SECTION ===== -->
+      <section class="relative w-full overflow-hidden bg-surface-container-lowest -mt-20 pt-28 pb-16 lg:pb-24" id="hero">
+        <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[550px] bg-primary-container/20 rounded-full blur-[140px] pointer-events-none"></div>
+        <div class="absolute top-1/3 -right-20 w-[420px] h-[420px] bg-secondary-container/15 rounded-full blur-[130px] pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-20 w-[480px] h-[480px] bg-tertiary-container/15 rounded-full blur-[130px] pointer-events-none"></div>
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-xl items-center">
+            
+            <!-- Hero Text Column -->
+            <div class="lg:col-span-7 space-y-space-lg relative z-10">
+              <div class="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-high/90 backdrop-blur-md shadow-md">
+                <span class="flex h-2 w-2 rounded-full bg-secondary animate-ping"></span>
+                <span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">⚡ Standar Rumput Pro &amp; Lampu Stadion 800 Lux</span>
+              </div>
+              <div class="space-y-space-sm">
+                <h1 class="font-display-xl-mobile lg:font-display-xl text-display-xl-mobile lg:text-display-xl text-on-surface tracking-tight font-extrabold leading-none">
+                  Arena Minisoccer <span class="text-transparent bg-clip-text bg-gradient-to-r from-secondary via-secondary-fixed to-primary">Kelas Premium</span> di Serpong
+                </h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl leading-relaxed">
+                  Dikelola oleh PT Manasya Anugerah Sejahtera, menghadirkan pengalaman main bola lebih nyaman dengan rumput sintetis berkualitas, pencahayaan malam optimal, dan fasilitas pendukung yang representatif.
+                </p>
+              </div>
+              
+              <!-- Quick Action Cluster -->
+              <div class="flex flex-wrap items-center gap-space-md pt-space-xs">
+                <a class="inline-flex items-center gap-space-xs px-space-lg py-space-md rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary font-headline-sm text-body-md font-bold transition-all shadow-[0_8px_24px_rgba(124,56,0,0.45)] hover:shadow-[0_12px_32px_rgba(255,182,139,0.35)]" href="#paket-jadwal">
+                  <span class="material-symbols-outlined text-[20px]">calendar_month</span>
+                  <span>Cek Jadwal &amp; Slot Lapangan</span>
+                </a>
+                <a class="inline-flex items-center gap-space-xs px-space-md py-space-md rounded-lg bg-surface-container/60 hover:bg-surface-container text-secondary font-headline-sm text-body-md font-medium transition-colors" href="https://wa.me/6281234567890?text=Halo%20Admin%20KM7%20Minisoccer,%20saya%20ingin%20tanya%20ketersediaan%20slot%20lapangan." rel="noopener noreferrer" target="_blank">
+                  <span class="material-symbols-outlined text-[20px]">chat</span>
+                  <span>WhatsApp Direct</span>
+                </a>
+              </div>
+            </div>
+            
+            <!-- Hero Visual HUD Showcase -->
+            <div class="lg:col-span-5 relative">
+              <div class="relative rounded-xl overflow-hidden shadow-[0_24px_50px_rgba(0,0,0,0.65)] bg-surface-container">
+                <img alt="Arena Lapangan KM7 Minisoccer Serpong di Malam Hari" class="w-full h-[440px] sm:h-[480px] object-cover object-center scale-[1.02] hover:scale-105 transition-transform duration-700" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDEceQedGymfwSlGATbgjkrfab9BwSzmUB_o326lPigh3i6SczCaJmkHZFMo8H8tY4qUsqtuEU2so2sYG-ppIidgQUiDQ8biel7T0wJBTaFzE80HxXdT1A23kIV4wwI8o1RYYEdRl7sFpReH1AfrSro4RNjTPLYt7m7pKyLyErv89l9nZu0HxxvV0z2jMns-HyQ_hbW4GwG2DYfP7QmWUIu7cOCbQl2JYSXq2ppt4Iw4oIBJwJjlEFSlcKa98PyC_oFxA"/>
+                <div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/30 to-transparent pointer-events-none"></div>
+                
+                <div class="absolute top-4 left-4 p-space-xs px-space-sm rounded-lg bg-surface-container-lowest/85 backdrop-blur-md flex items-center gap-space-xs shadow-lg">
+                  <div class="flex flex-col">
+                    <span class="font-label-sm text-label-sm text-on-surface font-bold leading-tight">KM7 ARENA</span>
+                    <span class="font-label-sm text-[9px] text-secondary leading-none uppercase">Serpong, Tangerang Selatan</span>
+                  </div>
+                </div>
+                
+                <div class="absolute top-4 right-4 px-space-sm py-space-xs rounded-full bg-secondary-container/90 text-on-secondary-container backdrop-blur-md font-label-sm text-label-sm font-bold flex items-center gap-space-xs shadow-lg">
+                  <span class="material-symbols-outlined text-[14px]">sports</span>
+                  <span>LIVE PITCH READY</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TENTANG KAMI / ABOUT ===== -->
+      <section class="w-full py-space-xl bg-background relative" id="tentang-kami">
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="max-w-3xl space-y-space-xs mb-space-xl">
+            <div class="flex items-center gap-space-xs text-secondary font-label-md text-label-md uppercase tracking-wider font-semibold">
+              <span class="material-symbols-outlined text-[16px]">verified</span>
+              <span>Tentang KM7 Minisoccer</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">
+              Fasilitas Olahraga Modern oleh PT Manasya Anugerah Sejahtera
+            </h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+              Dikelola secara profesional oleh PT Manasya Anugerah Sejahtera, KM7 Minisoccer hadir di jantung Serpong Utara untuk mewadahi minat komunitas sepak bola dengan lapangan berkualitas. Kami berkomitmen memberikan pengalaman bermain yang aman, nyaman, dan terawat setiap harinya.
+            </p>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+            <!-- Card 1: Rumput Sintetis -->
+            <div class="p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-md shadow-md">
+              <div class="h-12 w-12 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]">sports_soccer</span>
+              </div>
+              <div class="space-y-space-xs">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Kualitas Rumput Sintetis</h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Rumput sintetis terbaik yang tebal dengan infill merata, menjaga pantulan dan laju bola tetap optimal sekaligus mereduksi cedera.
+                </p>
+              </div>
+            </div>
+            
+            <!-- Card 2: Fasilitas Pemain -->
+            <div class="p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-md shadow-md">
+              <div class="h-12 w-12 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]">shower</span>
+              </div>
+              <div class="space-y-space-xs">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Fasilitas Pemain Lengkap</h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Locker room, ruang ganti sejuk, shower, musholla bersih, scoreboard digital, bench pemain, dan area parkir memadai untuk komunitas.
+                </p>
+              </div>
+            </div>
+            
+            <!-- Card 3: Pencahayaan -->
+            <div class="p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-md shadow-md">
+              <div class="h-12 w-12 rounded-lg bg-tertiary-container text-on-tertiary-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]">flare</span>
+              </div>
+              <div class="space-y-space-xs">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Pencahayaan Stadion 800 Lux</h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Sistem lampu LED high-mast 800 lux memastikan visibilitas sempurna untuk pertandingan malam, setara standar lapangan profesional.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== FASILITAS & LAPANGAN ===== -->
+      <section class="w-full py-space-xl bg-surface-container-lowest relative overflow-hidden" id="fasilitas-lapangan">
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary-container/10 rounded-full blur-[160px] pointer-events-none"></div>
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="max-w-3xl space-y-space-xs mb-space-xl">
+            <div class="flex items-center gap-space-xs text-secondary font-label-md text-label-md uppercase tracking-wider font-semibold">
+              <span class="material-symbols-outlined text-[16px]">stadium</span>
+              <span>Fasilitas &amp; Lapangan</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">
+              Lapangan Berstandar Tinggi untuk Setiap Permainan
+            </h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+              KM7 menyediakan beberapa lapangan minisoccer dengan ukuran standar, dilengkapi jaring pengaman, gawang besi kokoh, dan garis lapangan yang selalu terjaga rapi.
+            </p>
+          </div>
+          
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+            <!-- Lapangan A -->
+            <div class="group rounded-xl overflow-hidden bg-surface-container shadow-lg hover:shadow-xl transition-shadow">
+              <div class="relative h-[260px] overflow-hidden">
+                <img alt="Lapangan A KM7 Minisoccer" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDEceQedGymfwSlGATbgjkrfab9BwSzmUB_o326lPigh3i6SczCaJmkHZFMo8H8tY4qUsqtuEU2so2sYG-ppIidgQUiDQ8biel7T0wJBTaFzE80HxXdT1A23kIV4wwI8o1RYYEdRl7sFpReH1AfrSro4RNjTPLYt7m7pKyLyErv89l9nZu0HxxvV0z2jMns-HyQ_hbW4GwG2DYfP7QmWUIu7cOCbQl2JYSXq2ppt4Iw4oIBJwJjlEFSlcKa98PyC_oFxA"/>
+                <div class="absolute inset-0 bg-gradient-to-t from-surface-container to-transparent pointer-events-none"></div>
+                <div class="absolute top-3 left-3 px-space-sm py-space-xs rounded-full bg-secondary-container/90 text-on-secondary-container font-label-sm text-label-sm font-bold backdrop-blur-md">
+                  Lapangan A
+                </div>
+              </div>
+              <div class="p-space-lg space-y-space-md">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Lapangan Utama — 25×15m</h3>
+                <div class="flex flex-wrap gap-space-sm">
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">grass</span> Rumput FIFA Quality
+                  </span>
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">lightbulb</span> LED 800 Lux
+                  </span>
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">fence</span> Jaring Pengaman Full
+                  </span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Lapangan utama berukuran standar minisoccer 7v7, cocok untuk pertandingan komunitas, sparing antar-tim, maupun turnamen lokal.
+                </p>
+              </div>
+            </div>
+            
+            <!-- Lapangan B -->
+            <div class="group rounded-xl overflow-hidden bg-surface-container shadow-lg hover:shadow-xl transition-shadow">
+              <div class="relative h-[260px] overflow-hidden">
+                <img alt="Lapangan B KM7 Minisoccer" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDEceQedGymfwSlGATbgjkrfab9BwSzmUB_o326lPigh3i6SczCaJmkHZFMo8H8tY4qUsqtuEU2so2sYG-ppIidgQUiDQ8biel7T0wJBTaFzE80HxXdT1A23kIV4wwI8o1RYYEdRl7sFpReH1AfrSro4RNjTPLYt7m7pKyLyErv89l9nZu0HxxvV0z2jMns-HyQ_hbW4GwG2DYfP7QmWUIu7cOCbQl2JYSXq2ppt4Iw4oIBJwJjlEFSlcKa98PyC_oFxA"/>
+                <div class="absolute inset-0 bg-gradient-to-t from-surface-container to-transparent pointer-events-none"></div>
+                <div class="absolute top-3 left-3 px-space-sm py-space-xs rounded-full bg-primary-container/90 text-on-primary-container font-label-sm text-label-sm font-bold backdrop-blur-md">
+                  Lapangan B
+                </div>
+              </div>
+              <div class="p-space-lg space-y-space-md">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Lapangan Serbaguna — 20×13m</h3>
+                <div class="flex flex-wrap gap-space-sm">
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">grass</span> Rumput Premium
+                  </span>
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">lightbulb</span> LED 600 Lux
+                  </span>
+                  <span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px] text-secondary">groups</span> 5v5 / 6v6
+                  </span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Ukuran fleksibel untuk latihan tim kecil, futsal outdoor, atau kegiatan fun match. Tersedia juga untuk penyewaan event privat.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fasilitas Pendukung Grid -->
+          <div class="mt-space-xl grid grid-cols-2 md:grid-cols-4 gap-space-md">
+            <div class="flex flex-col items-center text-center p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-sm">
+              <div class="h-10 w-10 rounded-lg bg-primary-container/60 text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]">local_parking</span>
+              </div>
+              <span class="font-label-lg text-label-lg text-on-surface font-semibold">Parkir Luas</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Motor &amp; Mobil</span>
+            </div>
+            <div class="flex flex-col items-center text-center p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-sm">
+              <div class="h-10 w-10 rounded-lg bg-secondary-container/60 text-secondary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]">mosque</span>
+              </div>
+              <span class="font-label-lg text-label-lg text-on-surface font-semibold">Musholla</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Bersih &amp; Nyaman</span>
+            </div>
+            <div class="flex flex-col items-center text-center p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-sm">
+              <div class="h-10 w-10 rounded-lg bg-tertiary-container/60 text-tertiary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]">restaurant</span>
+              </div>
+              <span class="font-label-lg text-label-lg text-on-surface font-semibold">Kantin</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Makanan &amp; Minuman</span>
+            </div>
+            <div class="flex flex-col items-center text-center p-space-lg rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors space-y-space-sm">
+              <div class="h-10 w-10 rounded-lg bg-primary-container/60 text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]">wifi</span>
+              </div>
+              <span class="font-label-lg text-label-lg text-on-surface font-semibold">Free Wi-Fi</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">High-Speed</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PAKET & JADWAL ===== -->
+      <section class="w-full py-space-xl bg-background relative overflow-hidden" id="paket-jadwal">
+        <div class="absolute bottom-0 left-0 w-[600px] h-[400px] bg-secondary-container/10 rounded-full blur-[160px] pointer-events-none"></div>
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="max-w-3xl space-y-space-xs mb-space-xl">
+            <div class="flex items-center gap-space-xs text-secondary font-label-md text-label-md uppercase tracking-wider font-semibold">
+              <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+              <span>Paket &amp; Jadwal</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">
+              Pilih Paket Sewa Sesuai Kebutuhanmu
+            </h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+              Tersedia paket sewa harian maupun member bulanan dengan harga kompetitif. Semua paket sudah termasuk penggunaan fasilitas dasar.
+            </p>
+          </div>
+
+          <!-- Jadwal Operasional -->
+          <div class="mb-space-xl p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/20 shadow-md">
+            <div class="flex items-center gap-space-sm mb-space-md">
+              <span class="material-symbols-outlined text-secondary text-[22px]">schedule</span>
+              <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Jam Operasional</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+              <div class="flex items-center gap-space-sm p-space-md rounded-lg bg-surface-container">
+                <span class="material-symbols-outlined text-primary text-[20px]">light_mode</span>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Siang (Weekday)</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">08:00 – 17:00 WIB</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-sm p-space-md rounded-lg bg-surface-container">
+                <span class="material-symbols-outlined text-tertiary text-[20px]">dark_mode</span>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Malam (Weekday)</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">17:00 – 23:00 WIB</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-sm p-space-md rounded-lg bg-surface-container">
+                <span class="material-symbols-outlined text-secondary text-[20px]">weekend</span>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Weekend &amp; Hari Libur</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">07:00 – 23:00 WIB</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-sm p-space-md rounded-lg bg-surface-container">
+                <span class="material-symbols-outlined text-primary text-[20px]">event</span>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Event / Turnamen</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">By appointment</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Pricing Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+            <!-- Paket Reguler -->
+            <div class="rounded-xl bg-surface-container-low border border-outline-variant/15 p-space-lg space-y-space-lg shadow-md hover:shadow-lg transition-shadow">
+              <div class="space-y-space-xs">
+                <span class="font-label-md text-label-md text-primary uppercase tracking-wider font-semibold">Reguler</span>
+                <h3 class="font-headline-md text-headline-md text-on-surface font-bold">Sewa Per Jam</h3>
+              </div>
+              <div class="flex items-baseline gap-space-xs">
+                <span class="font-headline-lg text-headline-lg text-on-surface font-extrabold">Rp 200rb</span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">/ jam</span>
+              </div>
+              <div class="border-t border-outline-variant/20 pt-space-md space-y-space-sm">
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">1 sesi (60 menit)</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Bola disediakan</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Ruang ganti &amp; shower</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Parkir gratis</span>
+                </div>
+              </div>
+              <a class="block w-full text-center py-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-headline-sm text-body-sm font-semibold transition-colors" href="https://wa.me/6281234567890?text=Halo%20Admin%20KM7,%20saya%20ingin%20booking%20paket%20Reguler." target="_blank">
+                Booking Sekarang
+              </a>
+            </div>
+
+            <!-- Paket Prime (Highlighted) -->
+            <div class="rounded-xl bg-gradient-to-b from-primary-container/30 to-surface-container border border-primary/30 p-space-lg space-y-space-lg shadow-xl relative overflow-hidden">
+              <div class="absolute top-0 right-0 px-space-md py-space-xs rounded-bl-lg bg-secondary text-on-secondary font-label-sm text-label-sm font-bold uppercase tracking-wider">
+                Populer
+              </div>
+              <div class="space-y-space-xs">
+                <span class="font-label-md text-label-md text-secondary uppercase tracking-wider font-semibold">Prime</span>
+                <h3 class="font-headline-md text-headline-md text-on-surface font-bold">Sewa Malam / Weekend</h3>
+              </div>
+              <div class="flex items-baseline gap-space-xs">
+                <span class="font-headline-lg text-headline-lg text-on-surface font-extrabold">Rp 300rb</span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">/ jam</span>
+              </div>
+              <div class="border-t border-outline-variant/20 pt-space-md space-y-space-sm">
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">1 sesi (60 menit)</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Full lighting 800 Lux</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Bola &amp; rompi tim</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Semua fasilitas dasar</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Scoreboard digital</span>
+                </div>
+              </div>
+              <a class="block w-full text-center py-space-sm rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary font-headline-sm text-body-sm font-bold transition-all shadow-[0_4px_14px_rgba(124,56,0,0.35)]" href="https://wa.me/6281234567890?text=Halo%20Admin%20KM7,%20saya%20ingin%20booking%20paket%20Prime." target="_blank">
+                Booking Sekarang
+              </a>
+            </div>
+
+            <!-- Paket Member -->
+            <div class="rounded-xl bg-surface-container-low border border-outline-variant/15 p-space-lg space-y-space-lg shadow-md hover:shadow-lg transition-shadow">
+              <div class="space-y-space-xs">
+                <span class="font-label-md text-label-md text-tertiary uppercase tracking-wider font-semibold">Member</span>
+                <h3 class="font-headline-md text-headline-md text-on-surface font-bold">Langganan Bulanan</h3>
+              </div>
+              <div class="flex items-baseline gap-space-xs">
+                <span class="font-headline-lg text-headline-lg text-on-surface font-extrabold">Rp 2.5jt</span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">/ bulan</span>
+              </div>
+              <div class="border-t border-outline-variant/20 pt-space-md space-y-space-sm">
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">12 sesi / bulan</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Prioritas booking slot</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Diskon event &amp; turnamen</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <span class="material-symbols-outlined text-secondary text-[18px]">check_circle</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant">Semua fasilitas premium</span>
+                </div>
+              </div>
+              <a class="block w-full text-center py-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-headline-sm text-body-sm font-semibold transition-colors" href="https://wa.me/6281234567890?text=Halo%20Admin%20KM7,%20saya%20ingin%20info%20paket%20Member%20Bulanan." target="_blank">
+                Hubungi Admin
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== REVIEW KOMUNITAS ===== -->
+      <section class="w-full py-space-xl bg-surface-container-lowest relative" id="review-komunitas">
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="max-w-3xl space-y-space-xs mb-space-xl">
+            <div class="flex items-center gap-space-xs text-secondary font-label-md text-label-md uppercase tracking-wider font-semibold">
+              <span class="material-symbols-outlined text-[16px]">reviews</span>
+              <span>Review Komunitas</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">
+              Dipercaya oleh Komunitas Bola Serpong
+            </h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+              Dengarkan langsung pengalaman para pemain dan komunitas yang rutin bermain di KM7 Minisoccer.
+            </p>
+          </div>
+
+          <!-- Stats Row -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-space-md mb-space-xl">
+            <div class="text-center p-space-lg rounded-xl bg-surface-container space-y-space-xs">
+              <span class="font-headline-lg text-headline-lg text-secondary font-extrabold block">4.8</span>
+              <div class="flex items-center justify-center gap-0.5 text-tertiary">
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star_half</span>
+              </div>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Rating Google</span>
+            </div>
+            <div class="text-center p-space-lg rounded-xl bg-surface-container space-y-space-xs">
+              <span class="font-headline-lg text-headline-lg text-secondary font-extrabold block">500+</span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Ulasan</span>
+            </div>
+            <div class="text-center p-space-lg rounded-xl bg-surface-container space-y-space-xs">
+              <span class="font-headline-lg text-headline-lg text-secondary font-extrabold block">50+</span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Komunitas Aktif</span>
+            </div>
+            <div class="text-center p-space-lg rounded-xl bg-surface-container space-y-space-xs">
+              <span class="font-headline-lg text-headline-lg text-secondary font-extrabold block">3+</span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">Tahun Beroperasi</span>
+            </div>
+          </div>
+
+          <!-- Testimonial Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+            <!-- Review 1 -->
+            <div class="p-space-lg rounded-xl bg-surface-container space-y-space-md shadow-md">
+              <div class="flex items-center gap-space-sm">
+                <div class="h-10 w-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline-sm text-body-sm font-bold">RA</div>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Rizky Aditya</span>
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">Komunitas Bola Alam Sutera</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-0.5 text-tertiary">
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed italic">
+                "Rumputnya paling bagus se-Tangerang Selatan. Bola mantul sempurna, nggak licin, dan lampunya terang banget pas main malam. Tim kami sudah langganan 2 tahun di sini."
+              </p>
+            </div>
+            
+            <!-- Review 2 -->
+            <div class="p-space-lg rounded-xl bg-surface-container space-y-space-md shadow-md">
+              <div class="flex items-center gap-space-sm">
+                <div class="h-10 w-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-headline-sm text-body-sm font-bold">DF</div>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Dani Firmansyah</span>
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">Serpong FC</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-0.5 text-tertiary">
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed italic">
+                "Fasilitasnya lengkap — shower bersih, musholla terawat, dan ada scoreboard digital. Admin-nya juga responsif banget kalau mau booking lewat WhatsApp."
+              </p>
+            </div>
+            
+            <!-- Review 3 -->
+            <div class="p-space-lg rounded-xl bg-surface-container space-y-space-md shadow-md">
+              <div class="flex items-center gap-space-sm">
+                <div class="h-10 w-10 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center font-headline-sm text-body-sm font-bold">WP</div>
+                <div>
+                  <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Wahyu Pratama</span>
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">BSD Warriors</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-0.5 text-tertiary">
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star</span>
+                <span class="material-symbols-outlined text-[14px]">star_half</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed italic">
+                "Harga worth it dengan kualitas lapangan segini. Kami sering pakai buat turnamen komunitas. Parkirnya juga luas, jadi nggak bingung kalau bawa banyak pemain."
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== LOKASI ===== -->
+      <section class="w-full py-space-xl bg-background relative" id="lokasi">
+        <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter">
+          <div class="max-w-3xl space-y-space-xs mb-space-xl">
+            <div class="flex items-center gap-space-xs text-secondary font-label-md text-label-md uppercase tracking-wider font-semibold">
+              <span class="material-symbols-outlined text-[16px]">location_on</span>
+              <span>Lokasi</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">
+              Temukan Kami di Serpong Utara
+            </h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+              Berlokasi strategis di Jl. Raya Serpong, mudah dijangkau dari BSD City, Alam Sutera, Gading Serpong, dan sekitarnya.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-space-lg">
+            <!-- Map Embed -->
+            <div class="lg:col-span-3 rounded-xl overflow-hidden shadow-lg bg-surface-container h-[360px] lg:h-[420px]">
+              <iframe 
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3965.7!2d106.66!3d-6.3!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sKM7+Minisoccer!5e0!3m2!1sid!2sid!4v1" 
+                width="100%" 
+                height="100%" 
+                style="border:0;" 
+                allowfullscreen="" 
+                loading="lazy" 
+                referrerpolicy="no-referrer-when-downgrade"
+                title="Lokasi KM7 Minisoccer Serpong"
+              ></iframe>
+            </div>
+
+            <!-- Contact Info -->
+            <div class="lg:col-span-2 space-y-space-lg">
+              <div class="p-space-lg rounded-xl bg-surface-container-low space-y-space-lg shadow-md">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Informasi Kontak</h3>
+                
+                <div class="space-y-space-md">
+                  <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">location_on</span>
+                    <div>
+                      <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Alamat</span>
+                      <span class="font-body-sm text-body-sm text-on-surface-variant">Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan, Banten 15310</span>
+                    </div>
+                  </div>
+                  
+                  <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">phone</span>
+                    <div>
+                      <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Telepon</span>
+                      <a class="font-body-sm text-body-sm text-primary hover:text-primary-fixed-dim transition-colors" href="tel:+6281234567890">0812-3456-7890</a>
+                    </div>
+                  </div>
+                  
+                  <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">chat</span>
+                    <div>
+                      <span class="font-label-lg text-label-lg text-on-surface font-semibold block">WhatsApp</span>
+                      <a class="font-body-sm text-body-sm text-primary hover:text-primary-fixed-dim transition-colors" href="https://wa.me/6281234567890" target="_blank">0812-3456-7890</a>
+                    </div>
+                  </div>
+                  
+                  <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">mail</span>
+                    <div>
+                      <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Email</span>
+                      <a class="font-body-sm text-body-sm text-primary hover:text-primary-fixed-dim transition-colors" href="mailto:info@km7minisoccer.id">info@km7minisoccer.id</a>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">public</span>
+                    <div>
+                      <span class="font-label-lg text-label-lg text-on-surface font-semibold block">Instagram</span>
+                      <a class="font-body-sm text-body-sm text-primary hover:text-primary-fixed-dim transition-colors" href="https://instagram.com/km7minisoccer" target="_blank">@km7minisoccer</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <a class="flex items-center justify-center gap-space-xs w-full py-space-md rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary font-headline-sm text-body-md font-bold transition-all shadow-[0_4px_14px_rgba(124,56,0,0.35)]" href="https://wa.me/6281234567890?text=Halo%20Admin%20KM7%20Minisoccer,%20saya%20ingin%20tanya%20info%20lebih%20lanjut." rel="noopener noreferrer" target="_blank">
+                <span class="material-symbols-outlined text-[20px]">chat</span>
+                <span>Chat Admin via WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="w-full bg-surface-container-lowest border-t border-outline-variant/15">
+    <div class="max-w-[1240px] mx-auto px-gutter-mobile lg:px-gutter py-space-xl">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-space-xl">
+        
+        <!-- Brand Column -->
+        <div class="md:col-span-5 space-y-space-md">
+          <div class="flex items-center gap-space-sm">
+            <div class="p-space-xs bg-surface-container rounded-lg">
+              <span class="material-symbols-outlined text-secondary">sports_soccer</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">KM7</span>
+              <span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Minisoccer Arena</span>
+            </div>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed max-w-sm">
+            Dikelola oleh PT Manasya Anugerah Sejahtera. Arena minisoccer premium di Serpong Utara dengan lapangan berkualitas dan fasilitas lengkap.
+          </p>
+          <div class="flex items-center gap-space-md">
+            <a class="h-9 w-9 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" href="https://instagram.com/km7minisoccer" target="_blank" title="Instagram">
+              <span class="material-symbols-outlined text-[18px]">photo_camera</span>
+            </a>
+            <a class="h-9 w-9 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" href="https://wa.me/6281234567890" target="_blank" title="WhatsApp">
+              <span class="material-symbols-outlined text-[18px]">chat</span>
+            </a>
+            <a class="h-9 w-9 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" href="mailto:info@km7minisoccer.id" title="Email">
+              <span class="material-symbols-outlined text-[18px]">mail</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Quick Links -->
+        <div class="md:col-span-3 space-y-space-md">
+          <h4 class="font-label-lg text-label-lg text-on-surface font-semibold uppercase tracking-wider">Navigasi</h4>
+          <div class="flex flex-col gap-space-sm">
+            <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#tentang-kami">Tentang Kami</a>
+            <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#fasilitas-lapangan">Fasilitas &amp; Lapangan</a>
+            <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#paket-jadwal">Paket &amp; Jadwal</a>
+            <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#review-komunitas">Review Komunitas</a>
+            <a class="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary transition-colors" href="#lokasi">Lokasi</a>
+          </div>
+        </div>
+
+        <!-- Operating Hours -->
+        <div class="md:col-span-4 space-y-space-md">
+          <h4 class="font-label-lg text-label-lg text-on-surface font-semibold uppercase tracking-wider">Jam Operasional</h4>
+          <div class="space-y-space-sm">
+            <div class="flex justify-between items-center">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Senin – Jumat</span>
+              <span class="font-label-md text-label-md text-on-surface">08:00 – 23:00</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Sabtu – Minggu</span>
+              <span class="font-label-md text-label-md text-on-surface">07:00 – 23:00</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Hari Libur Nasional</span>
+              <span class="font-label-md text-label-md text-on-surface">07:00 – 23:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Bar -->
+      <div class="mt-space-xl pt-space-lg border-t border-outline-variant/15 flex flex-col sm:flex-row justify-between items-center gap-space-sm">
+        <span class="font-label-sm text-label-sm text-on-surface-variant">
+          © 2024 KM7 Minisoccer — PT Manasya Anugerah Sejahtera. All rights reserved.
+        </span>
+        <span class="font-label-sm text-label-sm text-outline">
+          Serpong Utara, Tangerang Selatan
+        </span>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
+

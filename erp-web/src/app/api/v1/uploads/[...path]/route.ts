@@ -1,0 +1,61 @@
+import { currentStorageProvider } from '@/lib/storage';
+import { readFromLocalDisk } from '@/lib/storage/local';
+import { auth } from '@/auth';
+import { prisma } from '@/lib/prisma';
+
+export const runtime = 'nodejs';
+
+const MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+/**
+ * GET /api/v1/uploads/[...path]
+ * Menyajikan berkas hasil unggahan (hanya saat provider = `local`).
+ */
+export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
+  const session = await auth();
+  if (!session?.user?.id) return new Response('Unauthorized', { status: 401 });
+
+  if (currentStorageProvider() !== 'local') {
+    return new Response('Not found', { status: 404 });
+  }
+
+  const { path: segments } = await ctx.params;
+  if (segments.length !== 2) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  const [subdir, filename] = segments;
+  const url = `/api/v1/uploads/${subdir}/${filename}`;
+  const role = (session.user as { role?: string }).role;
+
+  // Admin boleh melihat bukti operasional. Karyawan hanya foto absensinya sendiri.
+  if (role !== 'ADMIN') {
+    const ownPhoto = await prisma.attendance.findFirst({
+      where: {
+        employee: { userId: session.user.id },
+        OR: [{ clockInPhotoUrl: url }, { clockOutPhotoUrl: url }],
+      },
+      select: { id: true },
+    });
+    if (!ownPhoto) return new Response('Forbidden', { status: 403 });
+  }
+
+  const data = await readFromLocalDisk(subdir, filename);
+  if (!data) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return new Response(new Uint8Array(data), {
+    status: 200,
+    headers: {
+      'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream',
+        'Cache-Control': 'private, no-store',
+    },
+  });
+}

@@ -1,0 +1,13 @@
+{
+  "name": "km7-n8n-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "n8n lokal untuk sinkronisasi Google Sheets KM7",
+  "scripts": {
+    "start": "powershell -ExecutionPolicy Bypass -File .\\start.ps1"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "n8n": "1.104.2"
+  }
+}

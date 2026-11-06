@@ -1,0 +1,47 @@
+# dependencies & build outputs (di setiap aplikasi)
+**/node_modules/
+/.pnp
+.pnp.*
+**/.next/
+**/out/
+**/build/
+
+# production
+/dist
+
+# environment / kredensial lokal
+**/.env
+**/.env.*
+!**/.env.example
+
+# database (Prisma)
+*.tsbuildinfo
+
+# data runtime: unggahan ERP dan database/credential n8n lokal
+/erp-web/var/
+/n8n/data/
+
+# sesi WhatsApp Baileys (berisi kredensial akun, jangan pernah di-commit)
+/wa-gateway/auth_state
+/wa-gateway/.env
+
+# logs
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# editor & OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+
+# vercel
+.vercel
+
+# generated types
+**/next-env.d.ts
+
+# semua variasi sesi Baileys / kredensial WhatsApp
+/wa-gateway/auth_state*

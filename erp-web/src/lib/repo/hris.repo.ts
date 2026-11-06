@@ -1,0 +1,301 @@
+/**
+ * Repositori HRIS (tabel `employees`, `employee_shifts`, `attendance`).
+ *
+ * Semua akses data karyawan, shift, dan absensi lewat sini.
+ */
+
+import { prisma } from '@/lib/prisma';
+import type { AttendanceStatus } from '@prisma/client';
+import { todayISO } from '@/lib/date';
+
+const toDbDate = (dateStr: string) => new Date(`${dateStr}T00:00:00.000Z`);
+const fromDbDate = (d: Date) => d.toISOString().slice(0, 10);
+
+/* ------------------------------------------------------------------ */
+/* Karyawan                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface EmployeeView {
+  id: string; // employee.id
+  userId: string;
+  nama: string;
+  posisi: string;
+  phone: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  /** Shift hari ini (mis. "07:00 - 15:00 WIB"), kosong bila tidak ada. */
+  shift: string;
+}
+
+type RawEmployee = {
+  id: string;
+  position: string;
+  isActive: boolean;
+  user: { id: string; fullName: string; phone: string };
+  shifts: { startTime: string; endTime: string }[];
+};
+
+const mapEmployee = (e: RawEmployee): EmployeeView => ({
+  id: e.id,
+  userId: e.user.id,
+  nama: e.user.fullName,
+  posisi: e.position,
+  phone: e.user.phone,
+  status: e.isActive ? 'ACTIVE' : 'INACTIVE',
+  shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
+});
+
+const employeeInclude = (date: string) => ({
+  user: { select: { id: true, fullName: true, phone: true } },
+  shifts: {
+    where: { shiftDate: toDbDate(date) },
+    select: { startTime: true, endTime: true },
+  },
+});
+
+/** Daftar karyawan + shift pada tanggal tertentu (default: hari ini). */
+export async function listEmployees(date: string = todayISO()): Promise<EmployeeView[]> {
+  const rows = await prisma.employee.findMany({
+    include: employeeInclude(date),
+    orderBy: { createdAt: 'asc' },
+  });
+  return rows.map(mapEmployee);
+}
+
+/** Karyawan berdasarkan userId (dipakai setelah login). */
+export async function getEmployeeByUserId(
+  userId: string,
+  date: string = todayISO()
+): Promise<EmployeeView | undefined> {
+  const row = await prisma.employee.findUnique({
+    where: { userId },
+    include: employeeInclude(date),
+  });
+  return row ? mapEmployee(row) : undefined;
+}
+
+/** Karyawan berdasarkan id employee. */
+export async function getEmployeeById(
+  id: string,
+  date: string = todayISO()
+): Promise<EmployeeView | undefined> {
+  const row = await prisma.employee.findUnique({
+    where: { id },
+    include: employeeInclude(date),
+  });
+  return row ? mapEmployee(row) : undefined;
+}
+
+export interface UpsertEmployeeInput {
+  nama: string;
+  phone: string;
+  posisi: string;
+  status?: 'ACTIVE' | 'INACTIVE';
+}
+
+/** Tambah karyawan baru (sekaligus membuat akun User-nya). */
+export async function createEmployee(input: UpsertEmployeeInput): Promise<EmployeeView> {
+  const user = await prisma.user.upsert({
+    where: { phone: input.phone },
+    update: { fullName: input.nama, role: 'EMPLOYEE' },
+    create: { fullName: input.nama, phone: input.phone, role: 'EMPLOYEE' },
+  });
+  const employee = await prisma.employee.upsert({
+    where: { userId: user.id },
+    update: { position: input.posisi, isActive: (input.status ?? 'ACTIVE') === 'ACTIVE' },
+    create: {
+      userId: user.id,
+      position: input.posisi,
+      joinDate: toDbDate(todayISO()),
+      isActive: (input.status ?? 'ACTIVE') === 'ACTIVE',
+    },
+  });
+  const view = await getEmployeeById(employee.id);
+  return view!;
+}
+
+/** Perbarui data karyawan. */
+export async function updateEmployee(
+  id: string,
+  input: Partial<UpsertEmployeeInput>
+): Promise<EmployeeView> {
+  const employee = await prisma.employee.findUnique({ where: { id }, select: { userId: true } });
+  if (!employee) throw new Error('Karyawan tidak ditemukan.');
+
+  const userData: Record<string, unknown> = {};
+  if (input.nama !== undefined) userData.fullName = input.nama;
+  if (input.phone !== undefined) userData.phone = input.phone;
+  if (Object.keys(userData).length) {
+    await prisma.user.update({ where: { id: employee.userId }, data: userData });
+  }
+
+  const empData: Record<string, unknown> = {};
+  if (input.posisi !== undefined) empData.position = input.posisi;
+  if (input.status !== undefined) empData.isActive = input.status === 'ACTIVE';
+  if (Object.keys(empData).length) {
+    await prisma.employee.update({ where: { id }, data: empData });
+  }
+
+  const view = await getEmployeeById(id);
+  return view!;
+}
+
+/** Atur shift karyawan pada satu tanggal (buat/perbarui). */
+export async function setShift(
+  employeeId: string,
+  date: string,
+  startTime: string,
+  endTime: string,
+  notes?: string
+): Promise<void> {
+  const existing = await prisma.shift.findFirst({
+    where: { employeeId, shiftDate: toDbDate(date) },
+    select: { id: true },
+  });
+  if (existing) {
+    await prisma.shift.update({
+      where: { id: existing.id },
+      data: { startTime, endTime, notes: notes ?? null },
+    });
+  } else {
+    await prisma.shift.create({
+      data: { employeeId, shiftDate: toDbDate(date), startTime, endTime, notes: notes ?? null },
+    });
+  }
+}
+
+/** Hapus shift karyawan pada satu tanggal. Gagal bila shift sudah punya absensi. */
+export async function deleteShift(employeeId: string, date: string): Promise<number> {
+  const result = await prisma.shift.deleteMany({
+    where: { employeeId, shiftDate: toDbDate(date) },
+  });
+  return result.count;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shift                                                               */
+/* ------------------------------------------------------------------ */
+
+export interface ShiftView {
+  date: string; // YYYY-MM-DD
+  startTime: string;
+  endTime: string;
+  notes?: string;
+}
+
+/** Daftar shift seorang karyawan mulai `fromDate` selama `days` hari. */
+export async function listShifts(
+  employeeId: string,
+  fromDate: string,
+  days = 7
+): Promise<ShiftView[]> {
+  const from = toDbDate(fromDate);
+  const to = new Date(from.getTime() + (days - 1) * 86_400_000);
+  const rows = await prisma.shift.findMany({
+    where: { employeeId, shiftDate: { gte: from, lte: to } },
+    orderBy: { shiftDate: 'asc' },
+  });
+  return rows.map((r) => ({
+    date: fromDbDate(r.shiftDate),
+    startTime: r.startTime,
+    endTime: r.endTime,
+    notes: r.notes ?? undefined,
+  }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Absensi                                                             */
+/* ------------------------------------------------------------------ */
+
+export interface AttendanceView {
+  id: string;
+  employeeId: string;
+  employeeName?: string;
+  attendanceDate: string;
+  clockInAt: string;
+  clockOutAt?: string;
+  photoUrl: string;
+  status: 'PRESENT' | 'LATE' | 'ABSENT';
+}
+
+type RawAttendance = {
+  id: string;
+  employeeId: string;
+  attendanceDate: Date;
+  clockInAt: Date;
+  clockOutAt: Date | null;
+  clockInPhotoUrl: string;
+  status: AttendanceStatus;
+  employee?: { user: { fullName: string } };
+};
+
+const mapAttendance = (a: RawAttendance): AttendanceView => ({
+  id: a.id,
+  employeeId: a.employeeId,
+  employeeName: a.employee?.user.fullName,
+  attendanceDate: fromDbDate(a.attendanceDate),
+  clockInAt: a.clockInAt.toISOString(),
+  clockOutAt: a.clockOutAt?.toISOString(),
+  photoUrl: a.clockInPhotoUrl,
+  status: a.status as AttendanceView['status'],
+});
+
+/** Absensi karyawan pada satu tanggal. */
+export async function findAttendance(
+  employeeId: string,
+  date: string = todayISO()
+): Promise<AttendanceView | undefined> {
+  const row = await prisma.attendance.findFirst({
+    where: { employeeId, attendanceDate: toDbDate(date) },
+  });
+  return row ? mapAttendance(row) : undefined;
+}
+
+/** Daftar absensi pada satu tanggal (default: hari ini). */
+export async function listAttendance(date: string = todayISO()): Promise<AttendanceView[]> {
+  const rows = await prisma.attendance.findMany({
+    where: { attendanceDate: toDbDate(date) },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+    orderBy: { clockInAt: 'asc' },
+  });
+  return rows.map(mapAttendance);
+}
+
+export interface CreateAttendanceInput {
+  employeeId: string;
+  photoUrl: string;
+  status: 'PRESENT' | 'LATE';
+  clockInAt: Date;
+  latitude?: number;
+  longitude?: number;
+}
+
+/** Catat absensi masuk. */
+export async function createAttendance(input: CreateAttendanceInput): Promise<AttendanceView> {
+  const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(
+    input.clockInAt
+  );
+  const shift = await prisma.shift.findFirst({
+    where: { employeeId: input.employeeId, shiftDate: toDbDate(dateStr) },
+    select: { id: true },
+  });
+
+  const row = await prisma.attendance.create({
+    data: {
+      employeeId: input.employeeId,
+      shiftId: shift?.id ?? null,
+      attendanceDate: toDbDate(dateStr),
+      clockInAt: input.clockInAt,
+      clockInPhotoUrl: input.photoUrl,
+      status: input.status,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
+    },
+  });
+  return mapAttendance(row);
+}
+
+/** Catat absensi keluar. */
+export async function setClockOut(id: string, at: Date): Promise<AttendanceView> {
+  const row = await prisma.attendance.update({ where: { id }, data: { clockOutAt: at } });
+  return mapAttendance(row);
+}

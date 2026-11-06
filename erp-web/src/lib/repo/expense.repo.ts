@@ -1,0 +1,113 @@
+/**
+ * Repositori Pengeluaran (tabel `expenses`) — PRD v2 §7.
+ *
+ * Pengeluaran dipisahkan dari `transactions` (uang masuk) agar laporan
+ * pemasukan dan pengeluaran bisa direkonsiliasi tanpa double count.
+ */
+
+import { prisma } from '@/lib/prisma';
+import { todayISO } from '@/lib/date';
+
+const toDbDate = (dateStr: string) => new Date(`${dateStr}T00:00:00.000Z`);
+const fromDbDate = (d: Date) => d.toISOString().slice(0, 10);
+
+export interface ExpenseRecord {
+  id: string;
+  tanggal: string;
+  kategori: string;
+  deskripsi: string;
+  nominal: number;
+  metode: string;
+  status: string;
+  aktor: string | null;
+  bukti: string | null;
+  createdAt: string;
+}
+
+type RawExpense = {
+  id: string;
+  category: string;
+  description: string;
+  amount: number;
+  method: string;
+  status: string;
+  actorName: string | null;
+  proofUrl: string | null;
+  expenseDate: Date;
+  createdAt: Date;
+};
+
+const mapExpense = (r: RawExpense): ExpenseRecord => ({
+  id: r.id,
+  tanggal: fromDbDate(r.expenseDate),
+  kategori: r.category,
+  deskripsi: r.description,
+  nominal: r.amount,
+  metode: r.method,
+  status: r.status,
+  aktor: r.actorName,
+  bukti: r.proofUrl,
+  createdAt: r.createdAt.toISOString(),
+});
+
+export interface CreateExpenseInput {
+  kategori: string;
+  deskripsi: string;
+  nominal: number;
+  tanggal?: string;
+  metode?: string;
+  status?: string;
+  aktorId?: string;
+  aktorName?: string;
+  bukti?: string;
+}
+
+export async function createExpense(input: CreateExpenseInput): Promise<ExpenseRecord> {
+  const created = await prisma.expense.create({
+    data: {
+      category: input.kategori,
+      description: input.deskripsi,
+      amount: input.nominal,
+      method: input.metode ?? 'TUNAI',
+      status: input.status ?? 'VERIFIED',
+      actorId: input.aktorId ?? null,
+      actorName: input.aktorName ?? null,
+      proofUrl: input.bukti ?? null,
+      expenseDate: toDbDate(input.tanggal ?? todayISO()),
+    },
+  });
+  return mapExpense(created);
+}
+
+export async function getExpensesByDate(date: string): Promise<ExpenseRecord[]> {
+  const rows = await prisma.expense.findMany({
+    where: { expenseDate: toDbDate(date) },
+    orderBy: { createdAt: 'desc' },
+  });
+  return rows.map(mapExpense);
+}
+
+export async function getExpensesInRange(
+  startDate: string,
+  endDate: string
+): Promise<ExpenseRecord[]> {
+  const rows = await prisma.expense.findMany({
+    where: { expenseDate: { gte: toDbDate(startDate), lte: toDbDate(endDate) } },
+    orderBy: [{ expenseDate: 'asc' }, { createdAt: 'asc' }],
+  });
+  return rows.map(mapExpense);
+}
+
+/** Total pengeluaran terverifikasi pada satu tanggal. */
+export async function sumExpensesByDate(date: string): Promise<number> {
+  const agg = await prisma.expense.aggregate({
+    where: { expenseDate: toDbDate(date), status: 'VERIFIED' },
+    _sum: { amount: true },
+  });
+  return agg._sum.amount ?? 0;
+}
+
+export async function deleteExpense(id: string): Promise<boolean> {
+  const res = await prisma.expense.deleteMany({ where: { id } });
+  return res.count > 0;
+}

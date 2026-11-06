@@ -1,0 +1,517 @@
+// KM7 Minisoccer ERP — Skema Database PostgreSQL
+// Diselaraskan dengan PRD §6 (ERD Specification) + kebutuhan aplikasi.
+// Jalankan: npm run db:push  →  lalu  npm run db:seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/* ------------------------------------------------------------------ */
+/* Enums                                                               */
+/* ------------------------------------------------------------------ */
+
+enum Role {
+  USER
+  ADMIN
+  EMPLOYEE
+}
+
+enum BookingStatus {
+  PENDING
+  PAID
+  CANCELLED
+  CLOSED_MANUAL
+}
+
+enum ScheduleSlotStatus {
+  AVAILABLE
+  BOOKED
+  BLOCKED
+}
+
+enum SlotColorCode {
+  WHITE
+  BLACK
+  BLUE
+  RED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+  REFUNDED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+enum DayType {
+  MONDAY
+  WEEKDAY
+  WEEKEND_HOLIDAY
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/* ------------------------------------------------------------------ */
+/* Users & Fields                                                      */
+/* ------------------------------------------------------------------ */
+
+model User {
+  id           String   @id @default(uuid())
+  fullName     String
+  email        String?  @unique
+  phone        String   @unique
+  passwordHash String?
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bookings    Booking[]
+  employee    Employee?
+  externalRev ExternalRevenue[]
+
+  @@map("users")
+}
+
+model Field {
+  id         String   @id @default(uuid())
+  code       String   @unique // "A", "B"
+  name       String // "Lapangan A"
+  dimensions String // "25x15m"
+  specs      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  schedules FieldSchedule[]
+  bookings  Booking[]
+
+  @@map("fields")
+}
+
+/* ------------------------------------------------------------------ */
+/* Dynamic Pricing (KM7 Rate Card) + Hari Libur                        */
+/* ------------------------------------------------------------------ */
+
+model PricingRule {
+  id             String  @id @default(uuid())
+  dayType        DayType
+  startHour      Int
+  endHour        Int
+  pricePer2Hours Int // harga resmi per 2 jam (IDR)
+
+  @@unique([dayType, startHour, endHour])
+  @@map("pricing_rules")
+}
+
+model Holiday {
+  id   String   @id @default(uuid())
+  date DateTime @unique @db.Date
+  name String
+
+  @@map("holidays")
+}
+
+/* ------------------------------------------------------------------ */
+/* Jadwal & Booking                                                    */
+/* ------------------------------------------------------------------ */
+
+model FieldSchedule {
+  id          String             @id @default(uuid())
+  fieldId     String
+  date        DateTime           @db.Date
+  hour        Int // 0 - 23
+  status      ScheduleSlotStatus @default(AVAILABLE)
+  bookedBy    String? // nama pemesan (untuk tampilan kalender)
+  price       Int? // harga slot terisi (IDR)
+  blockReason String? // e.g. "Perawatan Rumput / Libur"
+  bookingId   String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  field   Field    @relation(fields: [fieldId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@unique([fieldId, date, hour], name: "unique_field_date_hour")
+  @@index([fieldId, date, status])
+  @@map("field_schedules")
+}
+
+model Booking {
+  id            String        @id @default(uuid())
+  bookingCode   String        @unique // e.g. "KM7-20261015-A1921"
+  idempotencyKey String?      @unique // cegah booking ganda dari klik/retry
+  userId        String
+  fieldId       String
+  bookingDate   DateTime      @db.Date
+  startHour     Int
+  endHour       Int
+  totalAmount   Int
+  status        BookingStatus @default(PENDING)
+  colorCode     SlotColorCode?
+  bookingSource String        @default("WEB") // "WEB", "WHATSAPP", "ADMIN_MANUAL"
+  expiresAt     DateTime // TTL pembayaran
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user        User            @relation(fields: [userId], references: [id])
+  field       Field           @relation(fields: [fieldId], references: [id])
+  payment     Payment?
+  slots       FieldSchedule[]
+  transaction Transaction?
+  review      Review?
+
+  @@index([bookingDate, status])
+  @@map("bookings")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  bookingId       String        @unique
+  xenditInvoiceId String?       @unique
+  paymentUrl      String?
+  paymentMethod   String? // "QRIS", "BCA_VA", dll
+  proofUrl        String? // bukti transfer yang diunggah admin/pelanggan
+  manualNote      String? // catatan verifikasi pembayaran manual
+  confirmedBy     String? // nama admin yang mengonfirmasi pembayaran manual
+  amount          Int
+  status          PaymentStatus @default(PENDING)
+  rawWebhook      Json?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("payments")
+}
+
+/** Status layanan bot untuk satu percakapan WhatsApp pelanggan. */
+model WhatsAppConversation {
+  id            String   @id @default(uuid())
+  phone         String   @unique
+  botPaused     Boolean  @default(false)
+  pausedAt      DateTime?
+  lastInboundAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("whatsapp_conversations")
+}
+
+/** Riwayat chat untuk menjaga konteks percakapan bot WhatsApp. */
+model WhatsAppMessage {
+  id        String   @id @default(uuid())
+  phone     String
+  role      String // "user" | "assistant"
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+  @@map("whatsapp_messages")
+}
+
+/* ------------------------------------------------------------------ */
+/* AI Gateway: key pool, kuota, dan pemakaian token                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Pool API key Gemini. Satu key utama (priority 0) dan maksimal tiga
+ * cadangan. Key disimpan terenkripsi; UI hanya menampilkan 4 karakter akhir.
+ */
+model AiProviderKey {
+  id            String    @id @default(uuid())
+  provider      String    @default("google")
+  label         String
+  projectLabel  String?
+  encryptedKey String
+  keyLast4      String
+  status        String    @default("ACTIVE") // ACTIVE | COOLDOWN | INVALID | DISABLED
+  priority      Int       @default(1)
+  cooldownUntil DateTime?
+  failureCount  Int       @default(0)
+  lastUsedAt    DateTime?
+  lastTestedAt  DateTime?
+  lastError     String?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, priority])
+  @@map("ai_provider_keys")
+}
+
+/** Log pemakaian AI per request untuk monitoring token dan fallback. */
+model AiUsageLog {
+  id               String   @id @default(uuid())
+  provider         String   @default("google")
+  model            String
+  keyId            String?
+  keyLabel         String?
+  phone            String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  totalTokens      Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  latencyMs        Int?
+  status           String // SUCCESS | RATE_LIMITED | INVALID_KEY | ERROR | FALLBACK
+  errorCode        String?
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([phone, createdAt])
+  @@map("ai_usage_logs")
+}
+
+/* ------------------------------------------------------------------ */
+/* Keuangan                                                            */
+/* ------------------------------------------------------------------ */
+
+model ExternalRevenue {
+  id              String   @id @default(uuid())
+  type            String // "PARKING", "OTHERS"
+  amount          Int
+  description     String
+  source          String? // WHATSAPP_AI | ADMIN_MANUAL
+  method          String? // TUNAI
+  status          String? // VERIFIED
+  reportedByPhone String
+  reportedById    String?
+  revenueDate     DateTime @db.Date
+  rawMessage      String? // raw chat WA
+  syncedToSheets  Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  reportedBy  User?        @relation(fields: [reportedById], references: [id])
+  transaction Transaction?
+
+  @@index([revenueDate, type])
+  @@map("external_revenues")
+}
+
+model Transaction {
+  id                String   @id @default(uuid())
+  type              String // "BOOKING_REVENUE", "EXTERNAL_REVENUE"
+  bookingId         String?  @unique
+  externalRevenueId String?  @unique
+  amount            Int
+  description       String
+  category          String // "BOOKING_LAPANGAN", "EXTERNAL_PARKIR", ...
+  source            String? // WEB | WHATSAPP_AI | ADMIN_MANUAL
+  method            String? // QRIS (Xendit) | TUNAI | ...
+  status            String? // PAID | VERIFIED
+  transactionDate   DateTime @db.Date
+  syncedToSheets    Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  booking         Booking?         @relation(fields: [bookingId], references: [id])
+  externalRevenue ExternalRevenue? @relation(fields: [externalRevenueId], references: [id])
+
+  @@index([transactionDate, category])
+  @@map("transactions")
+}
+
+/**
+ * Pengeluaran operasional (PRD v2 §7).
+ * Dipisah dari `transactions` (yang khusus uang masuk) agar saldo =
+ * total pendapatan terverifikasi − total pengeluaran terverifikasi.
+ */
+model Expense {
+  id          String   @id @default(uuid())
+  category    String // OPERASIONAL | GAJI | LISTRIK | PERAWATAN | LAINNYA
+  description String
+  amount      Int
+  method      String   @default("TUNAI") // TUNAI | TRANSFER | QRIS
+  status      String   @default("VERIFIED") // PENDING | VERIFIED
+  actorId     String? // user yang mencatat (audit trail)
+  actorName   String?
+  proofUrl    String? // bukti opsional
+  expenseDate DateTime @db.Date
+  syncedToSheets Boolean @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([expenseDate, category])
+  @@map("expenses")
+}
+
+/* ------------------------------------------------------------------ */
+/* HRIS                                                                */
+/* ------------------------------------------------------------------ */
+
+model Employee {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  position  String // "Operator Lapangan", "Petugas Parkir", "Admin"
+  joinDate  DateTime @db.Date
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id])
+  shifts      Shift[]
+  attendances Attendance[]
+
+  @@map("employees")
+}
+
+model Shift {
+  id         String   @id @default(uuid())
+  employeeId String
+  shiftDate  DateTime @db.Date
+  startTime  String // "08:00"
+  endTime    String // "16:00"
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+  attendance Attendance?
+
+  @@index([employeeId, shiftDate])
+  @@map("employee_shifts")
+}
+
+model Attendance {
+  id               String           @id @default(uuid())
+  employeeId       String
+  shiftId          String?          @unique
+  attendanceDate   DateTime         @db.Date
+  clockInAt        DateTime
+  clockOutAt       DateTime?
+  clockInPhotoUrl  String
+  clockOutPhotoUrl String?
+  latitude         Float?
+  longitude        Float?
+  status           AttendanceStatus @default(PRESENT)
+  createdAt        DateTime         @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  shift    Shift?   @relation(fields: [shiftId], references: [id])
+
+  @@index([attendanceDate])
+  @@index([employeeId, attendanceDate])
+  @@map("attendance")
+}
+
+/* ------------------------------------------------------------------ */
+/* Log Integrasi (n8n / Google Sheets / WhatsApp)                      */
+/* ------------------------------------------------------------------ */
+
+model IntegrationLog {
+  id         String   @id @default(uuid())
+  provider   String // "n8n", "wa", ...
+  event      String // BOOKING_PAID | EXTERNAL_REVENUE_RECORDED
+  targetHost String? // host webhook (URL penuh tidak disimpan)
+  ok         Boolean
+  httpStatus Int?
+  attempts   Int      @default(1)
+  durationMs Int?
+  message    String?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([ok, createdAt])
+  @@map("integration_logs")
+}
+
+/* ------------------------------------------------------------------ */
+/* Pengaturan layanan (diaktifkan Admin dari dashboard)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Sakelar operasional yang hanya boleh diubah Admin setelah login.
+ * Default dibuat "mati" agar bot WA dan sinkronisasi Sheets tidak
+ * berjalan otomatis sebelum Admin mengaktifkannya.
+ */
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+/* ------------------------------------------------------------------ */
+/* Ulasan pelanggan (PRD v2 §4 & §9)                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ulasan hanya tampil di situs setelah `status = APPROVED`.
+ * Satu booking hanya boleh punya satu ulasan (`bookingId` unik).
+ */
+model Review {
+  id             String       @id @default(uuid())
+  bookingId      String?      @unique
+  customerName   String
+  customerPhone  String?
+  rating         Int // 1..5
+  comment        String
+  status         ReviewStatus @default(PENDING)
+  source         String       @default("WEB") // WEB | WHATSAPP | ADMIN
+  reviewedBy     String? // nama admin yang memverifikasi
+  reviewedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("reviews")
+}
+
+/* ------------------------------------------------------------------ */
+/* Audit log aksi admin (PRD v2 §2)                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Jejak aksi yang mengubah data penting: blokir slot, kelola pegawai,
+ * catat/hapus pengeluaran, verifikasi ulasan, dan pembayaran masuk.
+ */
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  actorName String?
+  actorRole String? // ADMIN | EMPLOYEE | SYSTEM | CUSTOMER
+  action    String // SLOT_BLOCK | EMPLOYEE_CREATE | EXPENSE_CREATE | ...
+  entity    String // field_schedule | employee | expense | booking | review
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+/* ------------------------------------------------------------------ */
+/* Autentikasi (OTP via WhatsApp)                                      */
+/* ------------------------------------------------------------------ */
+
+model OtpCode {
+  id         String    @id @default(uuid())
+  phone      String
+  codeHash   String // kode OTP di-hash (SHA-256 + secret), bukan plaintext
+  purpose    String    @default("LOGIN") // LOGIN | VERIFY_PHONE
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@map("otp_codes")
+}
