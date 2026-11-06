@@ -352,7 +352,7 @@ export default function AdminDashboardPage() {
   const [waChatLogs, setWaChatLogs] = useState<Array<{ sender: 'user' | 'bot'; text: string; time: string }>>([
     {
       sender: 'bot',
-      text: 'Halo! Saya KM7 Arena Bot. Silakan kirim pertanyaan jadwal booking atau laporan setoran parkir karyawan.',
+      text: 'Halo! Saya KM7 Arena Bot. Silakan kirim pertanyaan seputar jadwal dan booking lapangan.',
       time: '08:00',
     },
   ]);
@@ -1000,7 +1000,8 @@ export default function AdminDashboardPage() {
 
         <main className="mx-auto max-w-[1540px] space-y-6 p-4 sm:p-6 lg:p-8">
         
-        {/* Metric Cards Row */}
+        {/* Ringkasan utama hanya untuk dashboard operasional, bukan setiap menu. */}
+        {activeTab === 'CALENDAR' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Total Revenue */}
           <div className="bg-surface-container-low border border-outline-variant/15 p-5 rounded-2xl relative overflow-hidden">
@@ -1066,6 +1067,7 @@ export default function AdminDashboardPage() {
             <p className="mt-1 text-xs text-on-surface-variant">Pendapatan dikurangi pengeluaran · {periodLabel}</p>
           </div>
         </div>
+        )}
 
         {/* TAB 1: ADVANCED CALENDAR WITH COLOR CODING */}
         {activeTab === 'CALENDAR' && (
@@ -1655,16 +1657,16 @@ export default function AdminDashboardPage() {
 
         {/* TAB 2: FINANCIAL ANALYTICS & GOOGLE SHEETS RECONCILIATION */}
         {activeTab === 'FINANCE' && (
-          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
+          <div className="space-y-6 rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 sm:p-6">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+              <div className="min-w-0">
                 <h2 className="font-bold text-lg text-on-surface">Rekap Transaksi &amp; Sinkronisasi Keuangan</h2>
                 <p className="text-xs text-on-surface-variant">
                   Setiap transaksi booking lunas &amp; laporan parkir otomatis dialirkan ke master Google Sheets melalui webhook n8n.
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
                 <button
                   onClick={() => handleToggleService('sheets')}
                   disabled={serviceBusy !== null}
@@ -1687,7 +1689,7 @@ export default function AdminDashboardPage() {
                   </span>
                 </button>
                 <div
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-xs font-medium ${
+                  className={`flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-surface-container px-3 py-1.5 text-[11px] font-medium ${
                     n8nActive ? 'text-secondary' : 'text-on-surface-variant'
                   }`}
                   title={syncInfo?.logs[0]?.message ?? ''}
@@ -1734,7 +1736,7 @@ export default function AdminDashboardPage() {
                         }`}
                   </span>
                 </button>
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-container">
+                <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-container">
                   {([
                     { key: 'csv', label: 'CSV' },
                     { key: 'xlsx', label: 'Excel' },
@@ -1756,7 +1758,7 @@ export default function AdminDashboardPage() {
             {/* Ringkasan arus kas (ledger) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-on-surface">Ringkasan Arus Kas</h3>
-              <div className="flex items-center gap-1 rounded-xl bg-surface-container p-1">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-surface-container p-1">
                 {([
                   { key: 'DAILY', label: 'Harian' },
                   { key: 'WEEKLY', label: '7 Hari' },
@@ -1829,7 +1831,7 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-4">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <select
                   value={newExpense.kategori}
                   onChange={(e) => setNewExpense((p) => ({ ...p, kategori: e.target.value }))}
@@ -2508,96 +2510,66 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 4: WHATSAPP AI AGENT SIMULATOR */}
+        {/* TAB 4: WHATSAPP BOT */}
         {activeTab === 'WA_SIMULATOR' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1 bg-surface-container-low border border-outline-variant/20 rounded-2xl p-5 space-y-4">
-              <h2 className="font-bold text-base text-on-surface">Uji Coba WA Agent (Database Asli)</h2>
-              <p className="text-xs text-on-surface-variant leading-relaxed">
-                Pesan diproses oleh WA Agent dan tool database asli; balasan simulator tidak dikirim ke WhatsApp.
-                Ketik pesan seolah-olah Anda adalah:
-                <br /><strong className="text-on-surface">1. Pelanggan:</strong> Bertanya slot kosong atau minta booking.
-                <br /><strong className="text-on-surface">2. Petugas Parkir:</strong> Kirim setoran parkir offline (misal: <em>"Parkir Pagi: 150000"</em> atau <em>"Parkir sore 200rb"</em>).
-              </p>
-
-              <div className="space-y-2 pt-2">
-                <span className="text-xs font-semibold text-secondary uppercase">Quick Prompt Contoh:</span>
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    onClick={() => setWaChatInput('Parkir Pagi: 150000')}
-                    className="text-left text-xs p-2 rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors"
-                  >
-                    🚗 &quot;Parkir Pagi: 150000&quot;
-                  </button>
-                  <button
-                    onClick={() => setWaChatInput('Halo min, Lapangan A malam ini ada yang kosong?')}
-                    className="text-left text-xs p-2 rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors"
-                  >
-                    ⚽ &quot;Halo min, Lapangan A malam ini ada yang kosong?&quot;
-                  </button>
-                  <button
-                    onClick={() => setWaChatInput('Parkir Sore 220rb')}
-                    className="text-left text-xs p-2 rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors"
-                  >
-                    🚗 &quot;Parkir Sore 220rb&quot;
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-outline-variant/15 space-y-2">
-                <span className="text-xs font-semibold text-secondary uppercase">Status Pengirim WhatsApp</span>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      waStatus?.connected ? 'bg-secondary' : 'bg-tertiary'
-                    }`}
-                  />
-                  <span className="text-xs font-bold uppercase text-on-surface">
-                    {waStatus?.provider ?? '—'}
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-outline-variant bg-white p-4 sm:p-5">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary-container text-secondary">
+                    <span className="material-symbols-outlined">smart_toy</span>
                   </span>
+                  <div>
+                    <h2 className="text-base font-extrabold text-on-surface">WhatsApp Bot</h2>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant">
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          waStatus?.connected ? 'bg-secondary' : 'bg-tertiary'
+                        }`}
+                      />
+                      {waStatus?.connected ? 'Gateway terhubung' : 'Gateway belum terhubung'}
+                      <span className="text-outline">·</span>
+                      {waStatus?.provider ?? 'Provider belum tersedia'}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                  {waStatus?.message ?? 'Memeriksa status...'}
-                </p>
 
                 <button
+                  type="button"
                   onClick={() => handleToggleService('wa')}
                   disabled={serviceBusy !== null}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                  aria-pressed={Boolean(serviceSettings?.waBotEnabled)}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-50 ${
                     serviceSettings?.waBotEnabled
-                      ? 'bg-secondary text-on-secondary'
-                      : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
+                      ? 'bg-secondary text-on-secondary hover:opacity-90'
+                      : 'border border-outline-variant bg-white text-on-surface-variant hover:bg-surface-container'
                   }`}
                 >
-                  <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[16px]">
-                      {serviceSettings?.waBotEnabled ? 'toggle_on' : 'toggle_off'}
-                    </span>
-                    Auto-Reply WA
+                  <span className="material-symbols-outlined text-[18px]">
+                    {serviceSettings?.waBotEnabled ? 'toggle_on' : 'toggle_off'}
                   </span>
-                  <span>
-                    {serviceBusy === 'wa'
-                      ? 'Menyimpan...'
-                      : serviceSettings?.waBotEnabled
-                        ? 'AKTIF'
-                        : 'NONAKTIF'}
-                  </span>
+                  {serviceBusy === 'wa'
+                    ? 'Menyimpan...'
+                    : serviceSettings?.waBotEnabled
+                      ? 'WA Bot Aktif'
+                      : 'WA Bot Nonaktif'}
                 </button>
-                <p className="text-[10px] text-on-surface-variant leading-relaxed">
-                  Bot hanya membalas jika sakelar aktif DAN gateway WhatsApp sudah terhubung.
-                </p>
-                {serviceNotice && (
-                  <p className="text-[10px] text-on-surface-variant bg-surface-container rounded-lg p-2">
-                    {serviceNotice}
-                  </p>
-                )}
+              </div>
 
-                {!waStatus?.connected && (
-                  <div className="space-y-2">
-                    <p className="text-[11px] text-tertiary">
-                      Gateway belum terhubung. QR hanya dapat dilihat oleh Admin yang sudah login.
+              {serviceNotice && (
+                <p className="mt-3 rounded-lg bg-surface-container px-3 py-2 text-[11px] text-on-surface-variant">
+                  {serviceNotice}
+                </p>
+              )}
+
+              {!waStatus?.connected && (
+                <div className="mt-3 rounded-xl border border-outline-variant p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-on-surface-variant">
+                      Hubungkan gateway WhatsApp untuk mengaktifkan balasan otomatis.
                     </p>
                     <button
+                      type="button"
                       onClick={() => {
                         if (showGatewayQr) {
                           setShowGatewayQr(false);
@@ -2612,80 +2584,85 @@ export default function AdminDashboardPage() {
                         ? 'Membuat QR...'
                         : showGatewayQr
                           ? 'Sembunyikan QR'
-                          : 'Tampilkan QR Aman'}
+                          : 'Tampilkan QR'}
                     </button>
-                    {showGatewayQr && (
-                      <div className="space-y-2">
-                        <div className="rounded-xl bg-white p-2">
-                          <img
-                            src={`/api/v1/admin/wa-gateway/qr?at=${qrNonce}`}
-                            alt="QR pairing WhatsApp Baileys"
-                            className="mx-auto h-52 w-52"
-                          />
-                        </div>
-                        <button
-                          onClick={handleRefreshQr}
-                          disabled={qrBusy}
-                          className="w-full rounded-lg bg-surface-container px-3 py-1.5 text-[11px] font-bold text-on-surface-variant hover:bg-surface-container-high disabled:opacity-50"
-                        >
-                          {qrBusy ? 'Membuat QR...' : 'Muat Ulang QR'}
-                        </button>
-                      </div>
-                    )}
                   </div>
-                )}
-              </div>
+                  {showGatewayQr && (
+                    <div className="mt-2 space-y-2">
+                      <div className="rounded-xl border border-outline-variant bg-white p-2">
+                        <img
+                          src={`/api/v1/admin/wa-gateway/qr?at=${qrNonce}`}
+                          alt="QR pairing WhatsApp"
+                          className="mx-auto h-52 w-52"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRefreshQr}
+                        disabled={qrBusy}
+                        className="w-full rounded-lg bg-surface-container px-3 py-1.5 text-[11px] font-bold text-on-surface-variant transition hover:bg-surface-container-high disabled:opacity-50"
+                      >
+                        {qrBusy ? 'Membuat QR...' : 'Muat Ulang QR'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Chat Device Simulator */}
-            <div className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl overflow-hidden flex flex-col h-[520px]">
-              {/* WhatsApp Header */}
-              <div className="bg-surface-container p-3.5 border-b border-outline-variant/20 flex items-center justify-between">
+            <div className="flex h-[560px] flex-col overflow-hidden rounded-2xl border border-outline-variant bg-white">
+              <div className="flex items-center justify-between border-b border-outline-variant bg-surface-container p-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold text-xs">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-container text-xs font-bold text-on-secondary-container">
                     KM7
                   </div>
                   <div>
-                    <h3 className="font-bold text-xs text-on-surface">KM7 Arena AI Agent</h3>
-                    <p className="text-[10px] text-secondary flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
-                      Online · Agent &amp; Database KM7
+                    <h3 className="text-xs font-bold text-on-surface">Simulator Percakapan</h3>
+                    <p className="mt-0.5 flex items-center gap-1 text-[10px] text-secondary">
+                      <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+                      Database asli · balasan tidak dikirim ke WhatsApp
                     </p>
                   </div>
                 </div>
-                <span className="material-symbols-outlined text-on-surface-variant text-[20px]">more_vert</span>
+                <span className="material-symbols-outlined text-[20px] text-on-surface-variant">
+                  more_vert
+                </span>
               </div>
 
-              {/* Chat Body */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-surface-container">
+              <div className="flex-1 space-y-3 overflow-y-auto bg-surface-container p-4">
                 {waChatLogs.map((log, index) => (
                   <div
                     key={index}
-                    className={`flex flex-col max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${
+                    className={`flex max-w-[85%] flex-col rounded-2xl p-3 text-xs leading-relaxed ${
                       log.sender === 'user'
-                        ? 'ml-auto bg-primary-container text-on-primary-container rounded-br-xs'
-                        : 'mr-auto bg-white text-on-surface rounded-bl-xs border border-outline-variant'
+                        ? 'ml-auto rounded-br-sm bg-primary-container text-on-primary-container'
+                        : 'mr-auto rounded-bl-sm border border-outline-variant bg-white text-on-surface'
                     }`}
                   >
                     <p className="whitespace-pre-line">{log.text}</p>
-                    <span className="text-[9px] opacity-70 mt-1 self-end font-mono">{log.time}</span>
+                    <span className="mt-1 self-end font-mono text-[9px] opacity-70">{log.time}</span>
                   </div>
                 ))}
               </div>
 
-              {/* Chat Input */}
-              <div className="p-3 bg-surface-container border-t border-outline-variant/20 flex items-center gap-2">
+              <div className="flex items-center gap-2 border-t border-outline-variant bg-surface-container p-3">
+                <label className="sr-only" htmlFor="wa-simulator-input">
+                  Pesan simulator WhatsApp
+                </label>
                 <input
+                  id="wa-simulator-input"
                   type="text"
                   value={waChatInput}
                   onChange={(e) => setWaChatInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendWaSim()}
-                  placeholder="Ketik pesan WhatsApp..."
-                  className="flex-1 bg-surface-container-low border border-outline-variant/30 rounded-xl px-3.5 py-2 text-xs text-on-surface focus:outline-none focus:border-secondary"
+                  placeholder="Ketik pesan untuk menguji bot..."
+                  className="flex-1 rounded-xl border border-outline-variant bg-white px-3.5 py-2 text-xs text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/15"
                 />
                 <button
+                  type="button"
                   onClick={handleSendWaSim}
-                  className="p-2 rounded-xl bg-secondary text-on-secondary hover:opacity-90 transition-opacity flex items-center justify-center"
+                  aria-label="Kirim pesan simulator"
+                  className="flex items-center justify-center rounded-xl bg-secondary p-2 text-on-secondary transition hover:opacity-90"
                 >
                   <span className="material-symbols-outlined text-[18px]">send</span>
                 </button>

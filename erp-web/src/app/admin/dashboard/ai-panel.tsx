@@ -90,8 +90,8 @@ export default function AiPanel() {
   const [settingsForm, setSettingsForm] = useState({
     enabled: true,
     dailyLimitPerPhone: 30,
-    primaryModel: 'gemini-3.8-flash',
-    fallbackModel: 'gemini-3.5-flash-lite',
+    primaryModel: 'gemini-3.5-flash-lite',
+    fallbackModel: 'gemini-3.1-flash-lite',
   });
 
   const load = useCallback(async () => {
@@ -116,8 +116,8 @@ export default function AiPanel() {
         setSettingsForm({
           enabled: Boolean(keysData.settings.enabled),
           dailyLimitPerPhone: Number(keysData.settings.dailyLimitPerPhone ?? 30),
-          primaryModel: keysData.settings.primaryModel ?? 'gemini-3.8-flash',
-          fallbackModel: keysData.settings.fallbackModel ?? 'gemini-3.5-flash-lite',
+          primaryModel: keysData.settings.primaryModel ?? 'gemini-3.5-flash-lite',
+          fallbackModel: keysData.settings.fallbackModel ?? 'gemini-3.1-flash-lite',
         });
       }
       if (usageData.success) setUsage(usageData.summary);
@@ -253,7 +253,7 @@ export default function AiPanel() {
             <h2 className="text-lg font-bold text-on-surface">AI &amp; Kuota</h2>
             <p className="mt-1 text-xs text-on-surface-variant">
               Pool 1 key utama + 3 cadangan. Saat key kena limit, sistem otomatis pindah key,
-              lalu turun ke model Lite, lalu rule-based.
+              lalu turun ke model cadangan, lalu rule-based.
             </p>
           </div>
           <span className="rounded-full bg-tertiary/15 px-3 py-1 text-[10px] font-bold uppercase text-tertiary">

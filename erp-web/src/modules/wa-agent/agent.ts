@@ -195,6 +195,8 @@ export async function processWhatsAppMessage(
           maxSteps: 5,
           temperature: 0.6,
           maxTokens: 600,
+          // Jangan biarkan SDK mengulang lama saat kuota habis; failover harus cepat.
+          maxRetries: 0,
         });
 
         const latencyMs = Date.now() - startedAt;
@@ -269,6 +271,10 @@ export async function processWhatsAppMessage(
           }, mencoba key/model berikutnya:`,
           message
         );
+
+        // Kuota biasanya menempel ke project Google, bukan per key. Langsung
+        // pindah ke model cadangan agar pengguna tidak menunggu percobaan key lain.
+        if (quota) break;
       }
     }
   }
