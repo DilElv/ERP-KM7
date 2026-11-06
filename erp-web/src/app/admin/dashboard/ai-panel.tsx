@@ -449,7 +449,7 @@ export default function AiPanel() {
         <button
           onClick={addKey}
           disabled={busy !== null || keys.length >= maxKeys || !encryptionConfigured}
-          className="mt-3 rounded-lg bg-secondary px-4 py-2 text-xs font-bold text-on-secondary hover:bg-secondary-fixed disabled:opacity-50"
+          className="mt-3 rounded-lg bg-secondary px-4 py-2 text-xs font-bold text-on-secondary hover:bg-secondary/90 disabled:opacity-50"
         >
           {busy === 'add' ? 'Menyimpan...' : 'Tambah Key'}
         </button>
@@ -514,7 +514,7 @@ export default function AiPanel() {
         <button
           onClick={saveSettings}
           disabled={busy !== null}
-          className="mt-3 rounded-lg bg-secondary px-4 py-2 text-xs font-bold text-on-secondary hover:bg-secondary-fixed disabled:opacity-50"
+          className="mt-3 rounded-lg bg-secondary px-4 py-2 text-xs font-bold text-on-secondary hover:bg-secondary/90 disabled:opacity-50"
         >
           {busy === 'settings' ? 'Menyimpan...' : 'Simpan Pengaturan'}
         </button>

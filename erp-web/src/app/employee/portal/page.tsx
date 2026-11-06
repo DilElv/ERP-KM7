@@ -191,7 +191,7 @@ export default function EmployeePortalPage() {
   return (
     <div className="min-h-screen bg-background text-on-surface">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/20 px-6 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/20 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/" className="p-2 bg-surface-container rounded-lg text-secondary">
             <span className="material-symbols-outlined">sports_soccer</span>
@@ -222,7 +222,7 @@ export default function EmployeePortalPage() {
         </button>
       </header>
 
-      <main className="max-w-4xl mx-auto p-6 space-y-6">
+      <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
         {notEmployee ? (
           <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 text-sm text-on-surface-variant">
             Akun ini belum terhubung ke data karyawan. Hubungi admin untuk menautkan akun Anda.
@@ -309,7 +309,7 @@ export default function EmployeePortalPage() {
                       disabled={!photoFile || busy}
                       className={`w-full py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md ${
                         photoFile && !busy
-                          ? 'bg-secondary text-on-secondary hover:bg-secondary-fixed cursor-pointer'
+                          ? 'bg-secondary text-on-secondary hover:bg-secondary/90 cursor-pointer'
                           : 'bg-surface-container text-on-surface-variant/40 cursor-not-allowed'
                       }`}
                     >

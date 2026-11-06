@@ -982,7 +982,7 @@ export default function AdminDashboardPage() {
 
       {sidebarOpen && <button aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-slate-900/35 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-outline-variant bg-white px-3 py-5 shadow-xl transition-transform duration-200 lg:hidden ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between px-3"><span className="font-bold text-on-surface">Navigasi KM7</span><button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"><span className="material-symbols-outlined">close</span></button></div>
+        <div className="flex items-center justify-between px-3"><span className="flex items-center gap-2 text-on-surface"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-container text-secondary"><span className="material-symbols-outlined">sports_soccer</span></span><span><strong className="block text-base tracking-tight">KM7</strong><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Minisoccer ERP</span></span></span><button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"><span className="material-symbols-outlined">close</span></button></div>
         {(['OPERASIONAL', 'SISTEM'] as const).map((group) => <div key={group} className="mt-6"><p className="px-3 text-[10px] font-bold uppercase tracking-[0.13em] text-on-surface-variant">{group}</p><nav className="mt-2 space-y-1">{ADMIN_NAV.filter((item) => item.group === group).map((item) => <button key={item.id} onClick={() => { setActiveTab(item.id); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold ${activeTab === item.id ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant hover:bg-surface-container'}`}><span className="material-symbols-outlined">{item.icon}</span>{item.label}</button>)}</nav></div>)}
         <button onClick={() => signOut({ callbackUrl: '/login' })} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-on-surface-variant hover:bg-error-container hover:text-error"><span className="material-symbols-outlined">logout</span>Keluar</button>
       </aside>
@@ -2657,14 +2657,14 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Chat Body */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#070e24]">
+              <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-surface-container">
                 {waChatLogs.map((log, index) => (
                   <div
                     key={index}
                     className={`flex flex-col max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${
                       log.sender === 'user'
                         ? 'ml-auto bg-primary-container text-on-primary-container rounded-br-xs'
-                        : 'mr-auto bg-surface-container text-on-surface rounded-bl-xs border border-outline-variant/20'
+                        : 'mr-auto bg-white text-on-surface rounded-bl-xs border border-outline-variant'
                     }`}
                   >
                     <p className="whitespace-pre-line">{log.text}</p>
@@ -2685,7 +2685,7 @@ export default function AdminDashboardPage() {
                 />
                 <button
                   onClick={handleSendWaSim}
-                  className="p-2 rounded-xl bg-secondary text-on-secondary hover:bg-secondary-fixed transition-colors flex items-center justify-center"
+                  className="p-2 rounded-xl bg-secondary text-on-secondary hover:opacity-90 transition-opacity flex items-center justify-center"
                 >
                   <span className="material-symbols-outlined text-[18px]">send</span>
                 </button>
