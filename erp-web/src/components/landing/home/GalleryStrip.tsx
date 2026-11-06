@@ -1,45 +1,52 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { GALLERY } from '@/lib/landing-data';
-import { Reveal } from '../Reveal';
-import { SectionHeading } from '../SectionHeading';
 
 /** Galeri & aktivitas — tiga kartu foto dengan keterangan (tema terang). */
 export function GalleryStrip() {
-  return (
-    <section className="bg-white py-14 md:py-20">
-      <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
-        <SectionHeading
-          center
-          icon="photo_library"
-          eyebrow="Galeri & Aktivitas"
-          title={
-            <>
-              Lihat <span className="text-[#0B8A66]">Suasana</span> Lapangan Kami
-            </>
-          }
-          sub="Dua lapangan dengan karakter berbeda, siap untuk sparing, latihan, maupun turnamen komunitas."
-        />
+  const [active, setActive] = useState<number | null>(null);
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          {GALLERY.map((g, i) => (
-            <Reveal key={g.title} delay={i * 0.08}>
-              <figure className="group overflow-hidden rounded-2xl border border-[#E4EBF2] bg-white transition-shadow hover:shadow-[0_18px_40px_rgba(10,26,47,0.10)]">
-                <div className="overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={g.image}
-                    alt={g.title}
-                    className="h-52 w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <figcaption className="p-5">
-                  <p className="text-sm font-bold text-[#0A1A2F]">{g.title}</p>
-                  <p className="mt-0.5 text-xs text-[#5C6B7F]">{g.sub}</p>
-                </figcaption>
-              </figure>
-            </Reveal>
+  useEffect(() => {
+    if (active === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActive(null);
+      if (event.key === 'ArrowRight') setActive((current) => current === null ? current : (current + 1) % GALLERY.length);
+      if (event.key === 'ArrowLeft') setActive((current) => current === null ? current : (current - 1 + GALLERY.length) % GALLERY.length);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active]);
+
+  return (
+    <section id="galeri" className="scroll-mt-20 bg-[#F8F7F2] py-20 md:py-28">
+      <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-xl"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#42834B]">Galeri</p><h2 className="mt-4 text-4xl font-extrabold tracking-[-0.04em] text-[#252924] sm:text-5xl">Suasana Lapangan KM7</h2></div>
+          <p className="max-w-sm text-[15px] leading-relaxed text-[#667066]">Lihat detail lapangan dan suasana bermain melalui koleksi foto yang tersedia.</p>
+        </div>
+
+        <div className="mt-10 grid gap-4 md:grid-cols-12">
+          {GALLERY.map((g, index) => (
+            <button key={g.title} type="button" onClick={() => setActive(index)} className={`group relative overflow-hidden rounded-[22px] text-left outline-none ring-offset-4 transition focus:ring-2 focus:ring-[#42834B] ${index === 0 ? 'md:col-span-6 md:row-span-2' : 'md:col-span-3'}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={g.image} alt={`${g.title} — buka foto`} loading="lazy" className={`w-full object-cover transition duration-500 group-hover:scale-[1.035] ${index === 0 ? 'h-[360px] md:h-full' : 'h-[220px]'}`} />
+              <span className="absolute inset-x-0 bottom-0 bg-[#142116]/70 p-4 text-white"><span className="block text-sm font-bold">{g.title}</span><span className="mt-0.5 block text-xs text-white/75">{g.sub}</span></span>
+              <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#35713E] opacity-0 transition group-hover:opacity-100"><span className="material-symbols-outlined text-[18px]">open_in_full</span></span>
+            </button>
           ))}
         </div>
       </div>
+
+      {active !== null && (
+        <div role="dialog" aria-modal="true" aria-label={`Foto ${GALLERY[active].title}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101710]/90 p-4" onClick={() => setActive(null)}>
+          <div className="relative max-h-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={GALLERY[active].image} alt={GALLERY[active].title} className="max-h-[78vh] max-w-full rounded-2xl object-contain" />
+            <div className="mt-3 flex items-center justify-between text-white"><div><p className="font-bold">{GALLERY[active].title}</p><p className="text-sm text-white/70">{GALLERY[active].sub}</p></div><div className="flex gap-2"><button type="button" onClick={() => setActive((active - 1 + GALLERY.length) % GALLERY.length)} aria-label="Foto sebelumnya" className="rounded-full bg-white/15 p-2 hover:bg-white/25"><span className="material-symbols-outlined">arrow_back</span></button><button type="button" onClick={() => setActive((active + 1) % GALLERY.length)} aria-label="Foto berikutnya" className="rounded-full bg-white/15 p-2 hover:bg-white/25"><span className="material-symbols-outlined">arrow_forward</span></button><button type="button" onClick={() => setActive(null)} aria-label="Tutup galeri" className="rounded-full bg-white p-2 text-[#252924] hover:bg-[#EAF2E9]"><span className="material-symbols-outlined">close</span></button></div></div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

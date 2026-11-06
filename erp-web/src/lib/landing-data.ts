@@ -86,9 +86,9 @@ export const PAGE_HEADERS: Record<string, PageMeta> = {
   '/jadwal-tarif': {
     icon: 'event_available',
     eyebrow: 'Paket & Jadwal',
-    title: 'Tarif Transparan & Slot Real-Time',
+    title: 'Tarif Transparan & Jadwal Lapangan',
     subtitle:
-      'Semua tarif di halaman ini dihitung per 2 jam sesuai Rate Card resmi KM7. Pilih tanggal dan jam, sistem langsung menampilkan ketersediaan slot serta estimasi biaya sebelum Anda melanjutkan ke pembayaran.',
+      'Semua tarif di halaman ini dihitung per 2 jam sesuai Rate Card resmi KM7. Pilih lapangan, tanggal, jam, dan durasi untuk melanjutkan ke proses booking dengan estimasi biaya yang jelas.',
     summary: 'Rate Card resmi, jam operasional, dan form booking.',
   },
   '/ulasan': {

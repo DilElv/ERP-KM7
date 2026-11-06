@@ -14,6 +14,13 @@ interface BookingResult {
   paymentUrl?: string;
 }
 
+export interface BookingSelection {
+  field?: string;
+  date?: string;
+  hour?: string;
+  duration?: string;
+}
+
 const START_HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 06:00 - 23:00
 const DURATIONS = [1, 2, 3, 4];
 
@@ -29,11 +36,18 @@ const rupiah = (n: number) =>
 const pad = (h: number) => String(h).padStart(2, '0');
 
 /** Form booking ringkas — kirim ke /api/v1/bookings dengan estimasi harga live. */
-export function BookingForm() {
-  const [field, setField] = useState<'A' | 'B'>('A');
-  const [date, setDate] = useState(() => todayISO());
-  const [hour, setHour] = useState(19);
-  const [duration, setDuration] = useState(2);
+export function BookingForm({ initialSelection }: { initialSelection?: BookingSelection }) {
+  const initialField = initialSelection?.field === 'B' ? 'B' : 'A';
+  const initialDate = initialSelection?.date && initialSelection.date >= todayISO() ? initialSelection.date : todayISO();
+  const parsedHour = Number(initialSelection?.hour);
+  const initialHour = Number.isInteger(parsedHour) && parsedHour >= 6 && parsedHour <= 23 ? parsedHour : 19;
+  const parsedDuration = Number(initialSelection?.duration);
+  const initialDuration = Number.isInteger(parsedDuration) && parsedDuration >= 1 && parsedDuration <= 4 && initialHour + parsedDuration <= 24 ? parsedDuration : Math.min(2, 24 - initialHour);
+
+  const [field, setField] = useState<'A' | 'B'>(initialField);
+  const [date, setDate] = useState(initialDate);
+  const [hour, setHour] = useState(initialHour);
+  const [duration, setDuration] = useState(initialDuration);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -115,7 +129,7 @@ export function BookingForm() {
   const labelCls = 'mb-2 block text-[13px] font-semibold text-[#3E4F63]';
 
   return (
-    <form
+    <form id="booking-form"
       onSubmit={onSubmit}
       className="rounded-2xl border border-[#E5ECF3] bg-white p-6 shadow-[0_20px_50px_rgba(10,26,47,0.08)] md:p-8"
     >
@@ -168,7 +182,7 @@ export function BookingForm() {
         </div>
         <div>
           <label className={labelCls}>Jam Mulai</label>
-          <select className={inputCls} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+          <select className={inputCls} value={hour} onChange={(e) => { const next = Number(e.target.value); setHour(next); setDuration((current) => Math.min(current, 24 - next)); }}>
             {START_HOURS.map((h) => (
               <option key={h} value={h}>
                 {pad(h)}:00
@@ -179,7 +193,7 @@ export function BookingForm() {
         <div>
           <label className={labelCls}>Durasi</label>
           <select className={inputCls} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-            {DURATIONS.map((d) => (
+            {DURATIONS.filter((d) => hour + d <= 24).map((d) => (
               <option key={d} value={d}>
                 {d} jam
               </option>

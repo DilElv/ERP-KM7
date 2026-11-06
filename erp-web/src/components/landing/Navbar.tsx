@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BRAND, NAV_LINKS } from '@/lib/landing-data';
+import { BRAND } from '@/lib/landing-data';
+
+const HOME_LINKS = [
+  { label: 'Beranda', href: '/#beranda' },
+  { label: 'Tentang KM7', href: '/#tentang' },
+  { label: 'Lapangan', href: '/#lapangan' },
+  { label: 'Fasilitas', href: '/#fasilitas' },
+  { label: 'Galeri', href: '/#galeri' },
+  { label: 'Lokasi', href: '/#lokasi' },
+];
 
 /**
  * Header tetap dengan menu mobile, penanda halaman aktif, dan efek shadow
@@ -26,45 +35,33 @@ export function Navbar() {
     setOpen(false);
   }, [pathname]);
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isHome = pathname === '/';
 
   return (
     <header
-      className={`fixed top-0 w-full z-50 backdrop-blur-xl transition-shadow ${
-        scrolled ? 'bg-[#081426]/95 shadow-[0_1px_10px_rgba(10,26,47,0.18)]' : 'bg-[#081426]'
+      className={`fixed top-0 w-full z-50 transition-all duration-200 ${
+        isHome && !scrolled ? 'bg-transparent text-white' : 'border-b border-[#E9EAE4] bg-[#F8F7F2]/95 text-[#252924] shadow-[0_1px_12px_rgba(32,42,33,0.06)] backdrop-blur-xl'
       }`}
     >
       <div className="h-20 max-w-[1240px] mx-auto px-4 lg:px-6 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="Beranda KM7 Minisoccer">
-          <div className="p-1.5 bg-surface-container rounded-lg">
-            <span className="material-symbols-outlined text-secondary">sports_soccer</span>
+          <div className={`p-1.5 rounded-lg ${isHome && !scrolled ? 'bg-white/15' : 'bg-[#EAF2E9]'}`}>
+            <span className="material-symbols-outlined text-[#42834B]">sports_soccer</span>
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold text-on-surface tracking-tight leading-none">{BRAND.short}</span>
-            <span className="text-[10px] text-secondary uppercase tracking-widest leading-none mt-0.5">
+            <span className="text-lg font-bold tracking-tight leading-none">{BRAND.short}</span>
+            <span className={`text-[10px] uppercase tracking-widest leading-none mt-0.5 ${isHome && !scrolled ? 'text-white/75' : 'text-[#42834B]'}`}>
               {BRAND.arena}
             </span>
           </div>
         </Link>
 
         <nav className="hidden xl:flex items-center gap-6">
-          <Link
-            href="/"
-            aria-current={pathname === '/' ? 'page' : undefined}
-            className={`text-sm transition-colors ${
-              pathname === '/' ? 'text-secondary font-semibold' : 'text-on-surface-variant hover:text-secondary'
-            }`}
-          >
-            Beranda
-          </Link>
-          {NAV_LINKS.map((l) => (
+          {HOME_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              aria-current={isActive(l.href) ? 'page' : undefined}
-              className={`text-sm transition-colors ${
-                isActive(l.href) ? 'text-secondary font-semibold' : 'text-on-surface-variant hover:text-secondary'
-              }`}
+              className={`text-sm font-medium transition-colors ${isHome && !scrolled ? 'text-white/80 hover:text-white' : 'text-[#566157] hover:text-[#35713E]'}`}
             >
               {l.label}
             </Link>
@@ -72,27 +69,16 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3 flex-shrink-0">
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high">
-            <span className="h-2 w-2 rounded-full bg-secondary animate-pulse" />
-            <span className="text-[11px] text-secondary font-medium tracking-wide">Lapangan Buka Hari Ini</span>
-          </div>
           <Link
-            href="/login"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-outline-variant/30 text-on-surface-variant hover:text-secondary hover:border-secondary/40 text-sm font-medium transition-colors"
-          >
-            <span className="material-symbols-outlined text-[18px]">login</span>
-            <span>Masuk</span>
-          </Link>
-          <Link
-            href="/jadwal-tarif"
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(124,56,0,0.35)]"
+            href="/#cek-jadwal"
+            className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#42834B] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#356C3D] hover:shadow-[0_8px_18px_rgba(66,131,75,0.25)]"
           >
             <span className="material-symbols-outlined text-[18px]">event_available</span>
             <span>Booking Lapangan</span>
           </Link>
           <button
             onClick={() => setOpen((v) => !v)}
-            className="xl:hidden flex items-center justify-center h-10 w-10 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
+            className={`xl:hidden flex items-center justify-center h-10 w-10 rounded-lg transition-colors ${isHome && !scrolled ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-[#EEF1EA] text-[#3B463C] hover:bg-[#E1E8DE]'}`}
             aria-label="Buka menu"
             aria-expanded={open}
           >
@@ -102,28 +88,15 @@ export function Navbar() {
       </div>
 
       {open && (
-        <div className="xl:hidden bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/20">
+          <div className="xl:hidden border-t border-[#E1E5DF] bg-[#F8F7F2]/98 backdrop-blur-xl">
           <div className="max-w-[1240px] mx-auto px-4 py-4 flex flex-col gap-1">
-            <Link
-              href="/"
-              onClick={() => setOpen(false)}
-              className={`flex items-center gap-2 text-base py-2 transition-colors ${
-                pathname === '/' ? 'text-secondary font-semibold' : 'text-on-surface-variant hover:text-secondary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[18px]">home</span>
-              <span>Beranda</span>
-            </Link>
-            {NAV_LINKS.map((l) => (
+            {HOME_LINKS.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className={`flex items-center gap-2 text-base py-2 transition-colors ${
-                  isActive(l.href) ? 'text-secondary font-semibold' : 'text-on-surface-variant hover:text-secondary'
-                }`}
+                className="flex items-center gap-2 py-2 text-base font-medium text-[#4D574D] transition-colors hover:text-[#35713E]"
               >
-                <span className="material-symbols-outlined text-[18px]">{l.icon}</span>
                 <span>{l.label}</span>
               </Link>
             ))}
@@ -132,15 +105,15 @@ export function Navbar() {
               <Link
                 href="/login"
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-outline-variant/30 text-on-surface-variant text-sm font-medium"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full border border-[#D8DDD5] text-[#4D574D] text-sm font-medium"
               >
                 <span className="material-symbols-outlined text-[18px]">login</span>
                 <span>Masuk</span>
               </Link>
               <Link
-                href="/jadwal-tarif"
+                href="/#cek-jadwal"
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-tertiary-container text-on-tertiary-container text-sm font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#42834B] text-white text-sm font-semibold"
               >
                 <span className="material-symbols-outlined text-[18px]">event_available</span>
                 <span>Booking Lapangan</span>

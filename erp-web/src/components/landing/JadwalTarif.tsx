@@ -1,5 +1,5 @@
 import { OPERATING_HOURS, RATE_CARD } from '@/lib/landing-data';
-import { BookingForm } from './BookingForm';
+import { BookingForm, type BookingSelection } from './BookingForm';
 import { Reveal } from './Reveal';
 import { SectionHeading } from './SectionHeading';
 
@@ -7,7 +7,7 @@ const rupiah = (n: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 
 /** Section "Paket & Jadwal": jam operasional + KM7 Rate Card + form booking. */
-export function JadwalTarif() {
+export function JadwalTarif({ selection }: { selection?: BookingSelection }) {
   return (
     <section id="paket-jadwal" className="w-full bg-white py-16 md:py-24">
       <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
@@ -131,7 +131,7 @@ export function JadwalTarif() {
 
           {/* Form Booking */}
           <Reveal delay={0.1}>
-            <BookingForm />
+            <BookingForm initialSelection={selection} />
           </Reveal>
         </div>
       </div>
