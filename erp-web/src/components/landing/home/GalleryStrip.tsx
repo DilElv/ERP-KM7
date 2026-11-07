@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { GALLERY } from '@/lib/landing-data';
 
 /** Galeri & aktivitas — tiga kartu foto dengan keterangan (tema terang). */
@@ -40,15 +40,17 @@ export function GalleryStrip() {
         </div>
       </div>
 
+      <AnimatePresence>
       {active !== null && (
-        <div role="dialog" aria-modal="true" aria-label={`Foto ${GALLERY[active].title}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101710]/90 p-4" onClick={() => setActive(null)}>
-          <div className="relative max-h-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+        <motion.div initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.2 }} role="dialog" aria-modal="true" aria-label={`Foto ${GALLERY[active].title}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101710]/90 p-4" onClick={() => setActive(null)}>
+          <motion.div initial={reduceMotion ? false : { opacity: 0, scale: 0.98, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0, scale: 0.98, y: 8 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }} className="relative max-h-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={GALLERY[active].image} alt={GALLERY[active].title} className="max-h-[78vh] max-w-full rounded-2xl object-contain" />
             <div className="mt-3 flex items-center justify-between text-white"><div><p className="font-bold">{GALLERY[active].title}</p><p className="text-sm text-white/70">{GALLERY[active].sub}</p></div><div className="flex gap-2"><button type="button" onClick={() => setActive((active - 1 + GALLERY.length) % GALLERY.length)} aria-label="Foto sebelumnya" className="rounded-full bg-white/15 p-2 hover:bg-white/25"><span className="material-symbols-outlined">arrow_back</span></button><button type="button" onClick={() => setActive((active + 1) % GALLERY.length)} aria-label="Foto berikutnya" className="rounded-full bg-white/15 p-2 hover:bg-white/25"><span className="material-symbols-outlined">arrow_forward</span></button><button type="button" onClick={() => setActive(null)} aria-label="Tutup galeri" className="rounded-full bg-white p-2 text-[#252924] hover:bg-[#EAF2E9]"><span className="material-symbols-outlined">close</span></button></div></div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </section>
   );
 }

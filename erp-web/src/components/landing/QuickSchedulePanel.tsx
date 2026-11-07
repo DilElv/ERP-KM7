@@ -1,11 +1,11 @@
 'use client';
 
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { todayISO } from '@/lib/date';
 
 const HOURS = Array.from({ length: 18 }, (_, index) => index + 6);
-const DURATIONS = [1, 2, 3, 4];
+const MAX_DURATION = 6;
 
 const pad = (hour: number) => String(hour).padStart(2, '0');
 
@@ -18,11 +18,9 @@ export function QuickSchedulePanel() {
   const [field, setField] = useState<'A' | 'B'>('A');
   const [date, setDate] = useState(todayISO);
   const [hour, setHour] = useState(19);
-  const [duration, setDuration] = useState(2);
+  const [endHour, setEndHour] = useState(21);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const endHour = useMemo(() => Math.min(hour + duration, 24), [hour, duration]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -37,7 +35,7 @@ export function QuickSchedulePanel() {
       field,
       date,
       hour: String(hour),
-      duration: String(Math.min(duration, 24 - hour)),
+      duration: String(endHour - hour),
     });
     router.push(`/jadwal-tarif?${params.toString()}#booking-form`);
   }
@@ -83,7 +81,7 @@ export function QuickSchedulePanel() {
 
         <label className="block text-xs font-semibold text-[#4D574D]">
           Jam mulai
-          <select className={selectClass} value={hour} onChange={(e) => { const next = Number(e.target.value); setHour(next); setDuration((current) => Math.min(current, 24 - next)); }}>
+          <select className={selectClass} value={hour} onChange={(e) => { const next = Number(e.target.value); setHour(next); setEndHour((current) => Math.min(Math.max(current, next + 1), Math.min(next + MAX_DURATION, 24))); }}>
             {HOURS.map((value) => (
               <option key={value} value={value}>{pad(value)}:00</option>
             ))}
@@ -91,10 +89,10 @@ export function QuickSchedulePanel() {
         </label>
 
         <label className="block text-xs font-semibold text-[#4D574D]">
-          Durasi
-          <select className={selectClass} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-            {DURATIONS.filter((value) => hour + value <= 24).map((value) => (
-              <option key={value} value={value}>{value} jam</option>
+          Jam selesai
+          <select className={selectClass} value={endHour} onChange={(e) => setEndHour(Number(e.target.value))}>
+            {Array.from({ length: Math.min(MAX_DURATION, 24 - hour) }, (_, index) => hour + index + 1).map((value) => (
+              <option key={value} value={value}>{pad(value)}:00</option>
             ))}
           </select>
         </label>
