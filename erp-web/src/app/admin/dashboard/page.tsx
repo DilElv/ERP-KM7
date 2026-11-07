@@ -197,6 +197,7 @@ export default function AdminDashboardPage() {
   const [selectedDate, setSelectedDate] = useState(todayISO);
   // Filter tampilan operasional (tidak mengubah data yang dimuat).
   const [calendarField, setCalendarField] = useState<'ALL' | 'A' | 'B'>('ALL');
+  const [calendarAction, setCalendarAction] = useState<'BOOK' | 'BLOCK'>('BOOK');
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState('ALL');
   const [bookingPaymentFilter, setBookingPaymentFilter] = useState('ALL');
@@ -239,6 +240,15 @@ export default function AdminDashboardPage() {
   const [bookingNotice, setBookingNotice] = useState('');
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [rescheduleForm, setRescheduleForm] = useState({ date: '', startHour: 19, endHour: 21 });
+  const [manualBookingOpen, setManualBookingOpen] = useState(false);
+  const [manualBooking, setManualBooking] = useState({
+    field: 'A' as 'A' | 'B',
+    date: todayISO(),
+    startHour: 19,
+    endHour: 21,
+    customerName: '',
+    customerPhone: '',
+  });
   const [paymentConfirmId, setPaymentConfirmId] = useState<string | null>(null);
   const [manualPayment, setManualPayment] = useState({ method: 'TRANSFER', note: '', proof: null as File | null });
   const [holidays, setHolidays] = useState<HolidayRow[]>([]);
@@ -304,6 +314,15 @@ export default function AdminDashboardPage() {
   // Tab aktif
   const [activeTab, setActiveTab] = useState<AdminTab>('DASHBOARD');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Booking dari web, WhatsApp bot, maupun input admin memakai tabel slot yang
+  // sama. Saat tab kalender terbuka, muat ulang berkala agar perubahan dari
+  // kanal lain langsung terlihat tanpa refresh halaman.
+  useEffect(() => {
+    if (activeTab !== 'CALENDAR') return;
+    const timer = window.setInterval(() => void loadDashboard(selectedDate), 20_000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, selectedDate, loadDashboard]);
 
   // Simulator WhatsApp
   const [waChatInput, setWaChatInput] = useState('Parkir Malam: 150000');
@@ -596,6 +615,68 @@ export default function AdminDashboardPage() {
       }),
     });
     await loadDashboard(selectedDate);
+  };
+
+  const openManualBooking = (field: 'A' | 'B', hour: number) => {
+    setManualBooking({
+      field,
+      date: selectedDate,
+      startHour: hour,
+      endHour: Math.min(hour + 2, 24),
+      customerName: '',
+      customerPhone: '',
+    });
+    setManualBookingOpen(true);
+    setBookingNotice('');
+  };
+
+  const handleCalendarSlotClick = (field: 'A' | 'B', slot: SlotData) => {
+    if (slot.status === 'BOOKED') {
+      const booking = adminBookings.find(
+        (item) => item.fieldCode === field && item.startHour <= slot.hour && item.endHour > slot.hour
+      );
+      if (booking) {
+        setRescheduleId(booking.id);
+        setRescheduleForm({ date: booking.date, startHour: booking.startHour, endHour: booking.endHour });
+        setBookingNotice(`Booking ${booking.bookingCode} dipilih. Ubah tanggal atau jamnya dari tabel booking.`);
+        document.getElementById(`booking-${booking.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+    if (calendarAction === 'BOOK') {
+      openManualBooking(field, slot.hour);
+      return;
+    }
+    void handleToggleSlot(field, slot.hour);
+  };
+
+  const handleManualBooking = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBookingNotice('');
+    if (!manualBooking.customerName.trim() || !manualBooking.customerPhone.trim()) {
+      setBookingNotice('Nama pelanggan dan nomor WhatsApp wajib diisi.');
+      return;
+    }
+    if (manualBooking.endHour <= manualBooking.startHour) {
+      setBookingNotice('Jam selesai harus lebih besar dari jam mulai.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/v1/bookings/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(manualBooking),
+      });
+      const data = await res.json();
+      setBookingNotice(data.message ?? (data.success ? 'Booking manual tersimpan.' : 'Gagal membuat booking manual.'));
+      if (data.success) {
+        setManualBookingOpen(false);
+        await loadDashboard(selectedDate);
+      }
+    } catch (err: any) {
+      setBookingNotice(`Gagal: ${err.message}`);
+    }
   };
 
   // Catat pengeluaran operasional (PRD v2 §7).
@@ -1287,6 +1368,27 @@ export default function AdminDashboardPage() {
                       </button>
                     ))}
                   </div>
+                  <div role="group" aria-label="Aksi klik slot" className="flex items-center gap-1 rounded-lg border border-outline-variant bg-white p-1">
+                    {([
+                      { key: 'BOOK', label: 'Booking manual', icon: 'add_circle' },
+                      { key: 'BLOCK', label: 'Blokir slot', icon: 'block' },
+                    ] as const).map((action) => (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={() => setCalendarAction(action.key)}
+                        aria-pressed={calendarAction === action.key}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          calendarAction === action.key
+                            ? 'bg-secondary text-on-secondary shadow-sm'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[14px]">{action.icon}</span>
+                        {action.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1324,7 +1426,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               <div className="text-[11px] text-on-surface-variant">
-                *Klik slot kosong/blokir manual untuk mengubah status. Hitam otomatis untuk hari libur atau lapangan tutup sehari penuh.
+                *Mode {calendarAction === 'BOOK' ? 'Booking manual' : 'Blokir slot'} aktif. Klik slot BOOKED untuk melihat dan mengubah jadwal booking. Hitam otomatis untuk hari libur atau lapangan tutup sehari penuh.
               </div>
             </div>
 
@@ -1350,9 +1452,9 @@ export default function AdminDashboardPage() {
                     return (
                       <button
                         key={slot.hour}
-                        onClick={() => handleToggleSlot('A', slot.hour)}
+                        onClick={() => handleCalendarSlotClick('A', slot)}
                         className={`p-3 rounded-xl flex flex-col justify-between h-24 text-left transition-transform active:scale-95 ${colorData.bgClass}`}
-                        title={slot.status === 'BOOKED' ? `Booked oleh: ${slot.bookedBy}` : 'Klik untuk ubah status'}
+                        title={slot.status === 'BOOKED' ? `Booked oleh: ${slot.bookedBy}. Klik untuk ubah jadwal.` : calendarAction === 'BOOK' ? 'Klik untuk booking manual' : 'Klik untuk blokir atau buka slot'}
                       >
                         <div className="flex items-center justify-between w-full">
                           <span className="font-mono text-xs font-bold">
@@ -1400,9 +1502,9 @@ export default function AdminDashboardPage() {
                     return (
                       <button
                         key={slot.hour}
-                        onClick={() => handleToggleSlot('B', slot.hour)}
+                        onClick={() => handleCalendarSlotClick('B', slot)}
                         className={`p-3 rounded-xl flex flex-col justify-between h-24 text-left transition-transform active:scale-95 ${colorData.bgClass}`}
-                        title={slot.status === 'BOOKED' ? `Booked oleh: ${slot.bookedBy}` : 'Klik untuk ubah status'}
+                        title={slot.status === 'BOOKED' ? `Booked oleh: ${slot.bookedBy}. Klik untuk ubah jadwal.` : calendarAction === 'BOOK' ? 'Klik untuk booking manual' : 'Klik untuk blokir atau buka slot'}
                       >
                         <div className="flex items-center justify-between w-full">
                           <span className="font-mono text-xs font-bold">
@@ -1432,6 +1534,108 @@ export default function AdminDashboardPage() {
               )}
 
             </div>
+
+            {manualBookingOpen && (
+              <form
+                onSubmit={handleManualBooking}
+                className="rounded-2xl border border-secondary/30 bg-secondary-container/20 p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-on-surface">Booking Manual</h3>
+                    <p className="mt-0.5 text-[11px] text-on-surface-variant">
+                      Slot akan langsung terkunci sesuai rentang jam. Pembayaran bisa dikonfirmasi setelah uang diterima.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManualBookingOpen(false)}
+                    className="rounded-lg border border-outline-variant bg-white px-3 py-1.5 text-[11px] font-bold text-on-surface"
+                  >
+                    Tutup
+                  </button>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="text-[10px] font-semibold text-on-surface-variant">
+                    Lapangan
+                    <select
+                      value={manualBooking.field}
+                      onChange={(e) => setManualBooking((p) => ({ ...p, field: e.target.value as 'A' | 'B' }))}
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    >
+                      <option value="A">Lapangan A</option>
+                      <option value="B">Lapangan B</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-semibold text-on-surface-variant">
+                    Tanggal
+                    <input
+                      type="date"
+                      value={manualBooking.date}
+                      onChange={(e) => setManualBooking((p) => ({ ...p, date: e.target.value }))}
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    />
+                  </label>
+                  <label className="text-[10px] font-semibold text-on-surface-variant">
+                    Mulai
+                    <select
+                      value={manualBooking.startHour}
+                      onChange={(e) => {
+                        const startHour = Number(e.target.value);
+                        setManualBooking((p) => ({
+                          ...p,
+                          startHour,
+                          endHour: Math.max(Math.min(p.endHour, Math.min(startHour + 6, 24)), startHour + 1),
+                        }));
+                      }}
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    >
+                      {Array.from({ length: 18 }, (_, i) => i + 6).map((hour) => (
+                        <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-semibold text-on-surface-variant">
+                    Selesai
+                    <select
+                      value={manualBooking.endHour}
+                      onChange={(e) => setManualBooking((p) => ({ ...p, endHour: Number(e.target.value) }))}
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    >
+                      {Array.from({ length: Math.min(6, 24 - manualBooking.startHour) }, (_, i) => manualBooking.startHour + i + 1).map((hour) => (
+                        <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-semibold text-on-surface-variant sm:col-span-2">
+                    Nama pelanggan / tim
+                    <input
+                      value={manualBooking.customerName}
+                      onChange={(e) => setManualBooking((p) => ({ ...p, customerName: e.target.value }))}
+                      placeholder="Nama pelanggan atau nama tim"
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    />
+                  </label>
+                  <label className="text-[10px] font-semibold text-on-surface-variant">
+                    Nomor WhatsApp
+                    <input
+                      value={manualBooking.customerPhone}
+                      onChange={(e) => setManualBooking((p) => ({ ...p, customerPhone: e.target.value }))}
+                      placeholder="08xxxxxxxxxx"
+                      className="mt-1 block w-full rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface"
+                    />
+                  </label>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-[11px] text-on-surface-variant">
+                    Rentang dipilih: {String(manualBooking.startHour).padStart(2, '0')}:00–{String(manualBooking.endHour).padStart(2, '0')}:00.
+                  </p>
+                  <button type="submit" className="rounded-lg bg-secondary px-3 py-2 text-[11px] font-bold text-on-secondary">
+                    Simpan & Kunci Slot
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Tabel booking & aksi admin (konfirmasi manual / cancel / reschedule) */}
             <div className="overflow-hidden rounded-2xl border border-outline-variant bg-white">
@@ -1539,7 +1743,7 @@ export default function AdminDashboardPage() {
                     <tbody className="divide-y divide-outline-variant">
                       {pagedBookings.map((b) => (
                         <React.Fragment key={b.id}>
-                          <tr className="align-top transition hover:bg-surface-container/40">
+                          <tr id={`booking-${b.id}`} className="align-top transition hover:bg-surface-container/40">
                             <td className="px-4 py-3">
                               <span className="font-mono text-[11px] font-bold text-on-surface">
                                 {b.bookingCode}

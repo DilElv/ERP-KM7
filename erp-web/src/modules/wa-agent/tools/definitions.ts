@@ -144,7 +144,7 @@ export function createLaporPendapatanParkirTool(fromPhone: string) {
     execute: async ({ nominal, deskripsi }) => {
       const cleanPhone = normalizePhone(fromPhone);
 
-      if (!isFinanceReporter(cleanPhone)) {
+      if (!(await isFinanceReporter(cleanPhone))) {
         return {
           sukses: false,
           pesan: `Akses ditolak. Nomor ${cleanPhone} tidak terdaftar sebagai staf keuangan KM7 Minisoccer.`,

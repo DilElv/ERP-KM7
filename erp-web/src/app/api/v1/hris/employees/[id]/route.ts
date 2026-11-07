@@ -14,6 +14,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     const { id } = await params;
     const body = await req.json();
+    if (body.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(body.email))) {
+      return NextResponse.json({ success: false, message: 'Format email tidak valid.' }, { status: 400 });
+    }
+    if (body.password && String(body.password).length < 8) {
+      return NextResponse.json(
+        { success: false, message: 'Password minimal 8 karakter.' },
+        { status: 400 }
+      );
+    }
     const employee = await updateEmployee(id, body);
 
     const actor = await getActor(req);

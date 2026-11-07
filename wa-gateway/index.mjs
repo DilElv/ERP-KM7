@@ -29,6 +29,8 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  generateWAMessageFromContent,
+  proto,
 } from '@whiskeysockets/baileys';
 
 const PORT = Number(process.env.GATEWAY_PORT || 8787);
@@ -99,7 +101,56 @@ function inboundText(message) {
   if (message.ephemeralMessage?.message) return inboundText(message.ephemeralMessage.message);
   if (message.viewOnceMessage?.message) return inboundText(message.viewOnceMessage.message);
   if (message.viewOnceMessageV2?.message) return inboundText(message.viewOnceMessageV2.message);
+  const legacyButton =
+    message.buttonsResponseMessage?.selectedButtonId || message.templateButtonReplyMessage?.selectedId;
+  if (legacyButton) return legacyButton;
+
+  const nativeParams = message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (nativeParams) {
+    try {
+      const parsed = JSON.parse(nativeParams);
+      if (parsed?.id) return String(parsed.id);
+    } catch {
+      /* bukan respons tombol yang dapat dibaca */
+    }
+  }
+
   return message.conversation || message.extendedTextMessage?.text || message.imageMessage?.caption || null;
+}
+
+/**
+ * Kirim respons bot dengan quick-reply Admin. Bila WhatsApp klien tertentu
+ * menolak interactive message, tetap kirim teks biasa agar pelanggan tidak
+ * kehilangan jawaban dan masih bisa mengetik ADMIN secara manual.
+ */
+async function sendReplyWithAdminButton(activeSock, jid, text) {
+  const safeText = String(text).slice(0, 4000);
+  try {
+    const interactive = proto.Message.fromObject({
+      viewOnceMessage: {
+        message: {
+          messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+          interactiveMessage: {
+            body: { text: safeText },
+            footer: { text: 'Butuh petugas? Tekan Admin.' },
+            nativeFlowMessage: {
+              buttons: [
+                {
+                  name: 'quick_reply',
+                  buttonParamsJson: JSON.stringify({ display_text: 'Admin', id: 'ADMIN' }),
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const outgoing = generateWAMessageFromContent(jid, interactive, { userJid: activeSock.user?.id });
+    await activeSock.relayMessage(jid, outgoing.message, { messageId: outgoing.key.id });
+  } catch (err) {
+    log(`Tombol Admin tidak didukung klien (${err.message}); mengirim balasan teks biasa.`);
+    await activeSock.sendMessage(jid, { text: `${safeText}\n\nKetik *ADMIN* untuk lanjut ke petugas.` });
+  }
 }
 
 function isDuplicateInbound(id) {
@@ -164,7 +215,7 @@ async function handleInboundMessage(message, activeSock) {
     }
     // Balas ke JID percakapan asli. Untuk chat LID, Baileys v7 akan mengirim
     // lewat LID; nomor asli (`remoteJidAlt`) hanya dipakai untuk identitas ERP.
-    await activeSock.sendMessage(remoteJid, { text: String(body.reply).slice(0, 4000) });
+    await sendReplyWithAdminButton(activeSock, remoteJid, body.reply);
     log(`Auto-reply terkirim ke ${fromPhone}${body.escalated ? ' (eskalasi admin)' : ''}.`);
   } catch (err) {
     lastError = `Inbound ERP: ${err.message}`;

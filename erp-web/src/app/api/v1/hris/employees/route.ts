@@ -29,14 +29,23 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
-    const { nama, phone, posisi, status } = await req.json();
+    const { nama, phone, posisi, email, password, status } = await req.json();
     if (!nama || !phone || !posisi) {
       return NextResponse.json(
         { success: false, message: 'nama, phone, dan posisi wajib diisi.' },
         { status: 400 }
       );
     }
-    const employee = await createEmployee({ nama, phone, posisi, status });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) {
+      return NextResponse.json({ success: false, message: 'Format email tidak valid.' }, { status: 400 });
+    }
+    if (password && String(password).length < 8) {
+      return NextResponse.json(
+        { success: false, message: 'Password minimal 8 karakter.' },
+        { status: 400 }
+      );
+    }
+    const employee = await createEmployee({ nama, phone, posisi, email, password, status });
 
     const actor = await getActor(req);
     await recordAudit({
@@ -47,7 +56,7 @@ export async function POST(req: Request) {
       actorName: actor.name,
       actorRole: actor.role,
       ip: clientIp(req),
-      metadata: { nama, posisi, status: status ?? 'ACTIVE' },
+      metadata: { nama, posisi, email: email ?? null, status: status ?? 'ACTIVE' },
     });
 
     return NextResponse.json(

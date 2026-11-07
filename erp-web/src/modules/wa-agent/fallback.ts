@@ -105,7 +105,7 @@ async function handleParking(text: string, fromPhone: string) {
   const nominal = parseParkingAmount(text);
   if (nominal <= 0) return null;
   const phone = normalizePhone(fromPhone);
-  if (!isFinanceReporter(phone)) {
+  if (!(await isFinanceReporter(phone))) {
     return `Maaf Kak, nomor ${phone} belum terdaftar sebagai staf keuangan KM7. Silakan hubungi admin untuk mendapatkan akses pencatatan parkir.`;
   }
   const record = await createExternalRevenue({

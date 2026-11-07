@@ -13,6 +13,7 @@ interface EmployeeRow {
   nama: string;
   posisi: string;
   phone: string;
+  email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   shift: string;
 }
@@ -31,7 +32,7 @@ interface HrisPanelProps {
   selectedDate: string;
 }
 
-const EMPTY_FORM = { nama: '', phone: '', posisi: '' };
+const EMPTY_FORM = { nama: '', phone: '', email: '', password: '', posisi: '' };
 
 const fmtWibTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('id-ID', {
@@ -136,6 +137,10 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
       setMessage('Nama, WhatsApp, dan posisi wajib diisi.');
       return;
     }
+    if (form.password && form.password.length < 8) {
+      setMessage('Password minimal 8 karakter.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
@@ -163,7 +168,13 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
 
   const handleEdit = (employee: EmployeeRow) => {
     setEditingId(employee.id);
-    setForm({ nama: employee.nama, phone: employee.phone, posisi: employee.posisi });
+    setForm({
+      nama: employee.nama,
+      phone: employee.phone,
+      email: employee.email ?? '',
+      password: '',
+      posisi: employee.posisi,
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -341,7 +352,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
 
       <form
         onSubmit={handleSubmitEmployee}
-        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-4"
+        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-2 lg:grid-cols-6"
       >
         <input
           value={form.nama}
@@ -353,6 +364,20 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           value={form.phone}
           onChange={(event) => setForm({ ...form, phone: event.target.value })}
           placeholder="No. WhatsApp (62812…)"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <input
+          type="email"
+          value={form.email}
+          onChange={(event) => setForm({ ...form, email: event.target.value })}
+          placeholder="Email login karyawan"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <input
+          type="password"
+          value={form.password}
+          onChange={(event) => setForm({ ...form, password: event.target.value })}
+          placeholder={editingId ? 'Password baru (opsional)' : 'Password awal (opsional)'}
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
         <input
@@ -409,7 +434,12 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                 const att = attendanceByEmployee.get(employee.id);
                 return (
                   <tr key={employee.id} className="transition hover:bg-surface-container/40">
-                    <td className="px-4 py-3 font-bold text-on-surface">{employee.nama}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-bold text-on-surface">{employee.nama}</span>
+                      <span className="mt-0.5 block text-[10px] text-on-surface-variant">
+                        {employee.email || 'Email belum diatur'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-mono text-on-surface-variant">{employee.phone}</td>
                     <td className="px-4 py-3 text-on-surface-variant">{employee.posisi}</td>
                     <td className="px-4 py-3 font-semibold text-secondary">

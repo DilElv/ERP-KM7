@@ -10,6 +10,7 @@
  */
 
 import { REGISTERED_STAFF_PHONES } from '@/lib/mock-data';
+import { prisma } from '@/lib/prisma';
 
 export function normalizePhone(phone: string): string {
   const digits = String(phone ?? '').replace(/[^0-9]/g, '');
@@ -26,8 +27,21 @@ function envFinancePhones(): string[] {
     .filter(Boolean);
 }
 
-export function isFinanceReporter(phone: string): boolean {
+export async function isFinanceReporter(phone: string): Promise<boolean> {
   const clean = normalizePhone(phone);
   if (!clean) return false;
-  return REGISTERED_STAFF_PHONES.has(clean) || envFinancePhones().includes(clean);
+  if (REGISTERED_STAFF_PHONES.has(clean) || envFinancePhones().includes(clean)) return true;
+
+  // Karyawan yang didaftarkan Admin lewat menu HRIS otomatis boleh mencatat
+  // pendapatan parkir selama akun dan data karyawannya masih aktif.
+  const employee = await prisma.user.findFirst({
+    where: {
+      phone: clean,
+      isActive: true,
+      role: 'EMPLOYEE',
+      employee: { is: { isActive: true } },
+    },
+    select: { id: true },
+  });
+  return Boolean(employee);
 }

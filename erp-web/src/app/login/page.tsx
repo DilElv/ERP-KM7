@@ -5,18 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 
-type LoginMode = 'PASSWORD' | 'OTP';
-type OtpStep = 'PHONE' | 'CODE';
-
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<LoginMode>('PASSWORD');
-  const [step, setStep] = useState<OtpStep>('PHONE');
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [devCode, setDevCode] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -58,53 +50,9 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await signIn('credentials', { phone, password, redirect: false });
+      const res = await signIn('credentials', { email, password, redirect: false });
       if (res?.error) {
-        setError('Nomor atau password salah.');
-        return;
-      }
-      await finishLogin();
-    } catch (err: any) {
-      setError(`Gagal login: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
-    setLoading(true);
-    try {
-      const res = await fetch('/api/auth/otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
-      });
-      const data = await res.json();
-      if (!data.success) {
-        setError(data.message || 'Gagal mengirim OTP.');
-        return;
-      }
-      setMessage(data.message);
-      setDevCode(data.devCode ?? null);
-      setStep('CODE');
-    } catch (err: any) {
-      setError(`Gagal menghubungi server: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await signIn('credentials', { phone, code, redirect: false });
-      if (res?.error) {
-        setError('Kode OTP salah atau sudah kedaluwarsa.');
+        setError('Email atau password salah.');
         return;
       }
       await finishLogin();
@@ -146,34 +94,9 @@ export default function LoginPage() {
             <div>
               <h1 className="font-bold text-lg text-on-surface tracking-tight">Masuk KM7 ERP</h1>
               <p className="text-xs text-on-surface-variant">
-                Login aman tanpa bergantung pada WhatsApp
+                Login dengan email dan password akun
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-1 rounded-xl bg-surface-container p-1">
-            {([
-              { key: 'PASSWORD', label: 'Password' },
-              { key: 'OTP', label: 'OTP WhatsApp' },
-            ] as const).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setMode(item.key);
-                  setError('');
-                  setMessage('');
-                  setDevCode(null);
-                }}
-                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  mode === item.key
-                    ? 'bg-secondary text-on-secondary shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
           </div>
 
           {googleEnabled && (
@@ -192,133 +115,53 @@ export default function LoginPage() {
             </div>
           )}
 
-          {mode === 'PASSWORD' ? (
-            <form onSubmit={handlePasswordLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                  Nomor WhatsApp
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0812xxxxxxx"
-                  autoFocus
-                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-                />
-              </div>
+          <form onSubmit={handlePasswordLogin} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
+                Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                autoComplete="username"
+                autoFocus
+                required
+                className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
+              />
+            </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password akun"
-                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-                />
-              </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password akun"
+                autoComplete="current-password"
+                required
+                className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
+              />
+            </div>
 
-              {error && <p className="text-xs text-error">{error}</p>}
+            {error && <p className="text-xs text-error">{error}</p>}
 
-              <button
-                type="submit"
-                disabled={loading || !phone || !password}
-                className="w-full py-2.5 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {loading ? 'Memeriksa…' : 'Masuk'}
-              </button>
-            </form>
-          ) : step === 'PHONE' ? (
-            <form onSubmit={handleRequestOtp} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                  Nomor WhatsApp
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0812xxxxxxx"
-                  autoFocus
-                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-                />
-                <p className="text-[11px] text-on-surface-variant">
-                  OTP dikirim melalui gateway WhatsApp yang sudah terhubung.
-                </p>
-              </div>
+            <button
+              type="submit"
+              disabled={loading || !email || !password}
+              className="w-full py-2.5 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+            >
+              {loading ? 'Memeriksa…' : 'Masuk'}
+            </button>
+          </form>
 
-              {error && <p className="text-xs text-error">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={loading || !phone}
-                className="w-full py-2.5 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {loading ? 'Mengirim…' : 'Kirim Kode OTP'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerify} className="space-y-4">
-              <p className="text-xs text-on-surface-variant">{message}</p>
-
-              {devCode && (
-                <div className="rounded-xl bg-tertiary-container/40 border border-tertiary-container px-4 py-3 text-xs text-on-surface">
-                  <span className="font-semibold">Mode dev:</span> kode OTP ={' '}
-                  <span className="font-mono font-bold text-tertiary text-base">{devCode}</span>
-                  <br />
-                  <span className="text-on-surface-variant">
-                    (Di produksi kode ini dikirim via WhatsApp, tidak ditampilkan di layar.)
-                  </span>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                  Kode OTP (6 digit)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="______"
-                  autoFocus
-                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-center text-lg tracking-[0.5em] font-mono text-on-surface focus:outline-none focus:border-secondary"
-                />
-              </div>
-
-              {error && <p className="text-xs text-error">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={loading || code.length < 6}
-                className="w-full py-2.5 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {loading ? 'Memverifikasi…' : 'Masuk'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('PHONE');
-                  setCode('');
-                  setError('');
-                }}
-                className="w-full text-xs text-on-surface-variant hover:text-secondary transition-colors"
-              >
-                Ganti nomor / kirim ulang
-              </button>
-            </form>
-          )}
-
-          <p className="text-[11px] text-on-surface-variant border-t border-outline-variant/15 pt-4">
-            Role: <span className="font-semibold">ADMIN</span> → dashboard admin,
-            <span className="font-semibold"> EMPLOYEE</span> → portal karyawan. Akses diatur otomatis
-            dari data pengguna.
+          <p className="text-[11px] leading-relaxed text-on-surface-variant border-t border-outline-variant/15 pt-4">
+            Nomor WhatsApp karyawan diatur Admin dari menu <strong>Karyawan &amp; Shift</strong>.
+            Nomor tersebut dipakai untuk absensi, bot WhatsApp, dan pencatatan pendapatan parkir —
+            bukan untuk login dashboard.
           </p>
         </div>
       </div>

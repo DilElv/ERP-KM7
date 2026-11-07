@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { pricingService } from '@/modules/pricing/pricing';
 import { todayISO } from '@/lib/date';
 import { validateBookingRequest } from '@/lib/validation/booking';
@@ -14,6 +14,11 @@ interface BookingResult {
   paymentUrl?: string;
 }
 
+interface AvailabilitySlot {
+  hour: number;
+  status: 'AVAILABLE' | 'BOOKED' | 'BLOCKED';
+}
+
 export interface BookingSelection {
   field?: string;
   date?: string;
@@ -22,7 +27,7 @@ export interface BookingSelection {
 }
 
 const START_HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 06:00 - 23:00
-const DURATIONS = [1, 2, 3, 4];
+const MAX_DURATION = 6;
 
 const DAY_TYPE_LABEL: Record<DayType, string> = {
   MONDAY: 'Senin (I Like Monday)',
@@ -42,30 +47,64 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
   const parsedHour = Number(initialSelection?.hour);
   const initialHour = Number.isInteger(parsedHour) && parsedHour >= 6 && parsedHour <= 23 ? parsedHour : 19;
   const parsedDuration = Number(initialSelection?.duration);
-  const initialDuration = Number.isInteger(parsedDuration) && parsedDuration >= 1 && parsedDuration <= 4 && initialHour + parsedDuration <= 24 ? parsedDuration : Math.min(2, 24 - initialHour);
+  const initialDuration = Number.isInteger(parsedDuration) && parsedDuration >= 1 && parsedDuration <= MAX_DURATION && initialHour + parsedDuration <= 24 ? parsedDuration : Math.min(2, 24 - initialHour);
 
   const [field, setField] = useState<'A' | 'B'>(initialField);
   const [date, setDate] = useState(initialDate);
   const [hour, setHour] = useState(initialHour);
-  const [duration, setDuration] = useState(initialDuration);
+  const [endHour, setEndHour] = useState(Math.min(initialHour + initialDuration, 24));
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
-  const endHour = Math.min(hour + duration, 24);
   const hours = useMemo(
     () => Array.from({ length: Math.max(endHour - hour, 1) }, (_, i) => hour + i),
     [hour, endHour]
   );
   const breakdown = useMemo(() => pricingService.getPriceBreakdown(date, hours), [date, hours]);
+  const unavailableHours = useMemo(
+    () => hours.filter((selectedHour) => availability.find((slot) => slot.hour === selectedHour)?.status !== 'AVAILABLE'),
+    [availability, hours]
+  );
+  const rangeUnavailable = availability.length > 0 && unavailableHours.length > 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAvailability = async () => {
+      setAvailabilityLoading(true);
+      try {
+        const response = await fetch(`/api/v1/bookings?field=${field}&date=${date}`, { cache: 'no-store' });
+        const data = await response.json();
+        if (!cancelled && data?.success) setAvailability(data.slots as AvailabilitySlot[]);
+      } catch {
+        if (!cancelled) setAvailability([]);
+      } finally {
+        if (!cancelled) setAvailabilityLoading(false);
+      }
+    };
+    void loadAvailability();
+    const timer = window.setInterval(loadAvailability, 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [field, date]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
 
     // Kunci anti klik-ganda: cegah dua permintaan booking sekaligus.
     if (submitting) return;
+
+    if (rangeUnavailable) {
+      setResult(null);
+      setError(`Jam ${unavailableHours.map((value) => `${pad(value)}:00`).join(', ')} baru saja tidak tersedia. Pilih jam lain ya.`);
+      return;
+    }
 
     // Aturan yang sama dengan server — pesan errornya pun identik.
     const validation = validateBookingRequest({
@@ -182,7 +221,19 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
         </div>
         <div>
           <label className={labelCls}>Jam Mulai</label>
-          <select className={inputCls} value={hour} onChange={(e) => { const next = Number(e.target.value); setHour(next); setDuration((current) => Math.min(current, 24 - next)); }}>
+          <select
+            className={inputCls}
+            value={hour}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setHour(next);
+              setEndHour((current) => {
+                const minimum = next + 1;
+                const maximum = Math.min(next + MAX_DURATION, 24);
+                return Math.min(Math.max(current, minimum), maximum);
+              });
+            }}
+          >
             {START_HOURS.map((h) => (
               <option key={h} value={h}>
                 {pad(h)}:00
@@ -191,11 +242,11 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
           </select>
         </div>
         <div>
-          <label className={labelCls}>Durasi</label>
-          <select className={inputCls} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-            {DURATIONS.filter((d) => hour + d <= 24).map((d) => (
-              <option key={d} value={d}>
-                {d} jam
+          <label className={labelCls}>Jam Selesai</label>
+          <select className={inputCls} value={endHour} onChange={(e) => setEndHour(Number(e.target.value))}>
+            {Array.from({ length: Math.min(MAX_DURATION, 24 - hour) }, (_, i) => hour + i + 1).map((h) => (
+              <option key={h} value={h}>
+                {pad(h)}:00
               </option>
             ))}
           </select>
@@ -225,11 +276,22 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
           <span className="text-[13px] text-[#5C6B7F]">Estimasi Total</span>
           <span className="text-lg font-extrabold text-[#0B8A66]">{rupiah(breakdown.total)}</span>
         </div>
+        <p
+          className={`mt-3 text-[11px] font-semibold ${
+            rangeUnavailable ? 'text-[#B42318]' : 'text-[#0B8A66]'
+          }`}
+        >
+          {availabilityLoading
+            ? 'Memeriksa ketersediaan slot…'
+            : rangeUnavailable
+              ? `Tidak tersedia: ${unavailableHours.map((value) => `${pad(value)}:00`).join(', ')}`
+              : 'Slot tersedia saat ini — jadwal tersinkron dengan dashboard dan WhatsApp.'}
+        </p>
       </div>
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || availabilityLoading || rangeUnavailable}
         className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0B8A66] py-4 font-semibold text-white transition-all hover:bg-[#096F53] hover:shadow-[0_12px_30px_rgba(11,138,102,0.28)] disabled:opacity-60"
       >
         {submitting ? 'Memproses…' : 'Lanjutkan Pembayaran'}

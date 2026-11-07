@@ -29,6 +29,8 @@ export interface CreateBookingInput {
   bookingSource?: 'WEB' | 'WHATSAPP' | 'ADMIN_MANUAL';
 }
 
+export type ManualBookingInput = CreateBookingInput;
+
 export interface BookingResponse {
   success: boolean;
   bookingCode?: string;
@@ -78,6 +80,111 @@ export class BookingService {
       });
     }
     return slots;
+  }
+
+  /**
+   * Booking manual dari admin: slot langsung dikunci tanpa membuat invoice.
+   * Pembayaran dikonfirmasi terpisah dari dashboard agar nominal ledger tidak
+   * pernah tercatat sebelum admin benar-benar menerima pembayaran.
+   */
+  async createManualBooking(input: ManualBookingInput): Promise<BookingResponse> {
+    const hoursToBook: number[] = [];
+    for (let h = input.startHour; h < input.endHour; h++) {
+      hoursToBook.push(h);
+    }
+    if (hoursToBook.length === 0) {
+      return { success: false, message: 'Rentang jam booking tidak valid.' };
+    }
+
+    await releaseExpiredHolds();
+    const holidays = await getHolidayDateSet();
+
+    const idempotencyKey = createHash('sha256')
+      .update(
+        [
+          input.fieldName,
+          input.bookingDate,
+          input.startHour,
+          input.endHour,
+          input.customerPhone,
+          'ADMIN_MANUAL',
+        ].join('|')
+      )
+      .digest('hex');
+
+    const existingBooking = await findActiveBookingByIdempotencyKey(idempotencyKey);
+    if (existingBooking) {
+      return {
+        success: true,
+        bookingCode: existingBooking.bookingCode,
+        totalAmount: existingBooking.totalAmount,
+        message: 'Booking manual ini sudah tercatat sebelumnya.',
+      };
+    }
+
+    const lock = await acquireSlotMutex(input.fieldName, input.bookingDate, hoursToBook, 45);
+    if (!lock.acquired) {
+      return {
+        success: false,
+        message: lock.message || 'Slot yang dipilih baru saja dipesan oleh orang lain.',
+      };
+    }
+
+    const totalAmount = this.calculatePrice(input.bookingDate, hoursToBook, holidays);
+    const cleanDate = input.bookingDate.replace(/-/g, '');
+    const suffix = randomBytes(2).toString('hex').toUpperCase();
+    const bookingCode = `KM7-${cleanDate}-${input.fieldName}${pad(input.startHour)}${pad(
+      input.endHour
+    )}-${suffix}`;
+    // Booking manual tetap PENDING sampai admin menandai pembayaran. Masa hold
+    // panjang membuatnya tidak ikut kedaluwarsa dalam 30 menit seperti checkout web.
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+    let createdId: string | null = null;
+    try {
+      const created = await createBookingAtomic({
+        fieldName: input.fieldName,
+        bookingDate: input.bookingDate,
+        startHour: input.startHour,
+        endHour: input.endHour,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        totalAmount,
+        bookingCode,
+        idempotencyKey,
+        expiresAt,
+        bookingSource: 'ADMIN_MANUAL',
+        hourlyPrice: (hour) => this.hourlyRate(input.bookingDate, hour, holidays),
+      });
+      createdId = created.id;
+
+      return {
+        success: true,
+        bookingCode: created.bookingCode,
+        totalAmount,
+        message: 'Booking manual dibuat. Slot sudah dikunci; konfirmasi pembayaran dari tabel booking saat uang diterima.',
+      };
+    } catch (error: unknown) {
+      if (createdId) await cancelPendingBooking(createdId).catch(() => undefined);
+      if (error instanceof SlotUnavailableError) {
+        return { success: false, message: error.message };
+      }
+      if (prismaErrorCode(error) === 'P2002') {
+        const again = await findActiveBookingByIdempotencyKey(idempotencyKey);
+        if (again) {
+          return {
+            success: true,
+            bookingCode: again.bookingCode,
+            totalAmount: again.totalAmount,
+            message: 'Booking manual ini sudah tercatat sebelumnya.',
+          };
+        }
+      }
+      const message = error instanceof Error ? error.message : 'Kesalahan tidak diketahui';
+      return { success: false, message: `Gagal memproses booking manual: ${message}` };
+    } finally {
+      await lock.release();
+    }
   }
 
   /** Reservasi slot: hold atomik + invoice gateway + idempotensi. */

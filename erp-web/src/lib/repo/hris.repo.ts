@@ -7,9 +7,16 @@
 import { prisma } from '@/lib/prisma';
 import type { AttendanceStatus } from '@prisma/client';
 import { todayISO } from '@/lib/date';
+import { hashPassword } from '@/lib/password';
 
 const toDbDate = (dateStr: string) => new Date(`${dateStr}T00:00:00.000Z`);
 const fromDbDate = (d: Date) => d.toISOString().slice(0, 10);
+const normalizeEmployeePhone = (raw: string) => {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+};
 
 /* ------------------------------------------------------------------ */
 /* Karyawan                                                            */
@@ -21,6 +28,7 @@ export interface EmployeeView {
   nama: string;
   posisi: string;
   phone: string;
+  email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   /** Shift hari ini (mis. "07:00 - 15:00 WIB"), kosong bila tidak ada. */
   shift: string;
@@ -30,7 +38,7 @@ type RawEmployee = {
   id: string;
   position: string;
   isActive: boolean;
-  user: { id: string; fullName: string; phone: string };
+  user: { id: string; fullName: string; phone: string; email: string | null };
   shifts: { startTime: string; endTime: string }[];
 };
 
@@ -40,12 +48,13 @@ const mapEmployee = (e: RawEmployee): EmployeeView => ({
   nama: e.user.fullName,
   posisi: e.position,
   phone: e.user.phone,
+  email: e.user.email,
   status: e.isActive ? 'ACTIVE' : 'INACTIVE',
   shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
 });
 
 const employeeInclude = (date: string) => ({
-  user: { select: { id: true, fullName: true, phone: true } },
+  user: { select: { id: true, fullName: true, phone: true, email: true } },
   shifts: {
     where: { shiftDate: toDbDate(date) },
     select: { startTime: true, endTime: true },
@@ -89,15 +98,34 @@ export interface UpsertEmployeeInput {
   nama: string;
   phone: string;
   posisi: string;
+  email?: string;
+  password?: string;
   status?: 'ACTIVE' | 'INACTIVE';
 }
 
 /** Tambah karyawan baru (sekaligus membuat akun User-nya). */
 export async function createEmployee(input: UpsertEmployeeInput): Promise<EmployeeView> {
+  const phone = normalizeEmployeePhone(input.phone);
+  if (!/^62\d{7,14}$/.test(phone)) throw new Error('Nomor WhatsApp karyawan tidak valid.');
+  const email = input.email?.trim().toLowerCase() || null;
+  const passwordHash = input.password ? hashPassword(input.password) : undefined;
   const user = await prisma.user.upsert({
-    where: { phone: input.phone },
-    update: { fullName: input.nama, role: 'EMPLOYEE' },
-    create: { fullName: input.nama, phone: input.phone, role: 'EMPLOYEE' },
+    where: { phone },
+    update: {
+      fullName: input.nama,
+      role: 'EMPLOYEE',
+      ...(email ? { email } : {}),
+      ...(passwordHash ? { passwordHash } : {}),
+      isActive: (input.status ?? 'ACTIVE') === 'ACTIVE',
+    },
+    create: {
+      fullName: input.nama,
+      phone,
+      role: 'EMPLOYEE',
+      email,
+      passwordHash,
+      isActive: (input.status ?? 'ACTIVE') === 'ACTIVE',
+    },
   });
   const employee = await prisma.employee.upsert({
     where: { userId: user.id },
@@ -123,7 +151,14 @@ export async function updateEmployee(
 
   const userData: Record<string, unknown> = {};
   if (input.nama !== undefined) userData.fullName = input.nama;
-  if (input.phone !== undefined) userData.phone = input.phone;
+  if (input.phone !== undefined) {
+    const phone = normalizeEmployeePhone(input.phone);
+    if (!/^62\d{7,14}$/.test(phone)) throw new Error('Nomor WhatsApp karyawan tidak valid.');
+    userData.phone = phone;
+  }
+  if (input.email !== undefined) userData.email = input.email.trim().toLowerCase() || null;
+  if (input.password) userData.passwordHash = hashPassword(input.password);
+  if (input.status !== undefined) userData.isActive = input.status === 'ACTIVE';
   if (Object.keys(userData).length) {
     await prisma.user.update({ where: { id: employee.userId }, data: userData });
   }
