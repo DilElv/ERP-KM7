@@ -283,7 +283,7 @@ async function handleAvailability(
   if (field) {
     const slots = await bookingService.getAvailability(field, date);
     return (
-      `Halo Kak! ⚽ Untuk Lapangan ${field} pada ${formatDateID(date)} (${dayLabel}), ${formatSlots(slots)}\n` +
+      `Oke, saya cek ya, Kak. ⚽ Untuk Lapangan ${field} pada ${formatDateID(date)} (${dayLabel}), ${formatSlots(slots)}\n` +
       'Mau saya bantu cek jam tertentu atau lanjut booking?'
     );
   }
@@ -307,7 +307,7 @@ async function handleAvailability(
   }
 
   return (
-    `Halo Kak! ⚽ Untuk ${formatDateID(date)} (${dayLabel}):\n` +
+    `Oke, ini jadwal untuk ${formatDateID(date)} (${dayLabel}), Kak:\n` +
     `• Lapangan A — ${formatSlots(a)}\n` +
     `• Lapangan B — ${formatSlots(b)}\n` +
     'Mau main di lapangan mana dan jam berapa, Kak?'
@@ -448,7 +448,7 @@ export async function runFallbackAgent(
   if (GREETING.test(lower) && lower.length <= 24) {
     return {
       replyText:
-        'Halo Kak! 👋 Selamat datang di KM7 Minisoccer. Saya bisa bantu cek jadwal, tarif, fasilitas, status booking, atau catat setoran parkir staf. Mau tanya jadwal atau tarif dulu? ⚽',
+        'Hai, Kak! Saya KM7 Arena Bot. Mau cek jadwal, tanya tarif, atau ada yang bisa saya bantu? ⚽',
       toolCalls: [],
     };
   }

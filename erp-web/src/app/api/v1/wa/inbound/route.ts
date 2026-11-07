@@ -7,7 +7,7 @@ import { isWaBotEnabled } from '@/lib/system-settings';
 
 export const runtime = 'nodejs';
 
-const HELP_FOOTER = '\n\nKetik *ADMIN* kalau mau dibantu petugas ya, Kak.';
+const HELP_FOOTER = '\n\nKalau butuh bantuan petugas, tinggal ketik *ADMIN* ya, Kak.';
 const ADMIN_COMMAND = /^(admin|cs|customer\s*service|operator|petugas|manusia)$/i;
 const BOT_COMMAND = /^(bot|mulai\s*bot|aktifkan\s*bot)$/i;
 
@@ -154,13 +154,13 @@ export async function POST(req: Request) {
       const reply =
         'Maaf Kak, saya belum bisa membaca stiker, gambar tanpa caption, atau voice note. ' +
         'Kirim pesan dalam bentuk teks ya, misalnya: “Cek jadwal Lapangan A besok jam 19.” ⚽' +
-        HELP_FOOTER;
+        (previousMessages.length === 0 ? HELP_FOOTER : '');
       await saveAssistantMessage(fromPhone, reply);
       return NextResponse.json({ success: true, reply, unsupportedMedia: true });
     }
 
     const result = await processWhatsAppMessage({ fromPhone, messageText, history });
-    const reply = `${result.replyText.trim()}${HELP_FOOTER}`;
+    const reply = `${result.replyText.trim()}${previousMessages.length === 0 ? HELP_FOOTER : ''}`;
     await saveAssistantMessage(fromPhone, reply);
     return NextResponse.json({
       success: true,

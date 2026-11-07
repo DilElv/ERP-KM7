@@ -193,7 +193,7 @@ export async function processWhatsAppMessage(
           ],
           tools,
           maxSteps: 5,
-          temperature: 0.6,
+          temperature: 0.7,
           maxTokens: 600,
           // Jangan biarkan SDK mengulang lama saat kuota habis; failover harus cepat.
           maxRetries: 0,
