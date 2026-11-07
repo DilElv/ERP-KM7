@@ -29,8 +29,6 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  generateWAMessageFromContent,
-  proto,
 } from '@whiskeysockets/baileys';
 
 const PORT = Number(process.env.GATEWAY_PORT || 8787);
@@ -119,38 +117,17 @@ function inboundText(message) {
 }
 
 /**
- * Kirim respons bot dengan quick-reply Admin. Bila WhatsApp klien tertentu
- * menolak interactive message, tetap kirim teks biasa agar pelanggan tidak
- * kehilangan jawaban dan masih bisa mengetik ADMIN secara manual.
+ * Kirim respons bot dalam format teks WhatsApp standar. Native quick-reply
+ * dari Baileys tidak konsisten pada akun WhatsApp biasa: relay bisa sukses
+ * tetapi pesan tidak tampil di perangkat penerima. Keandalan balasan lebih
+ * penting, sehingga eskalasi selalu tersedia lewat kata kunci ADMIN.
  */
 async function sendReplyWithAdminButton(activeSock, jid, text) {
-  const safeText = String(text).slice(0, 4000);
-  try {
-    const interactive = proto.Message.fromObject({
-      viewOnceMessage: {
-        message: {
-          messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-          interactiveMessage: {
-            body: { text: safeText },
-            footer: { text: 'Butuh petugas? Tekan Admin.' },
-            nativeFlowMessage: {
-              buttons: [
-                {
-                  name: 'quick_reply',
-                  buttonParamsJson: JSON.stringify({ display_text: 'Admin', id: 'ADMIN' }),
-                },
-              ],
-            },
-          },
-        },
-      },
-    });
-    const outgoing = generateWAMessageFromContent(jid, interactive, { userJid: activeSock.user?.id });
-    await activeSock.relayMessage(jid, outgoing.message, { messageId: outgoing.key.id });
-  } catch (err) {
-    log(`Tombol Admin tidak didukung klien (${err.message}); mengirim balasan teks biasa.`);
-    await activeSock.sendMessage(jid, { text: `${safeText}\n\nKetik *ADMIN* untuk lanjut ke petugas.` });
-  }
+  const safeText = String(text).slice(0, 3900);
+  const adminHint = /\bketik\s+\*?admin\*?/i.test(safeText)
+    ? ''
+    : '\n\nButuh bantuan petugas? Ketik *ADMIN*.';
+  await activeSock.sendMessage(jid, { text: `${safeText}${adminHint}` });
 }
 
 function isDuplicateInbound(id) {
