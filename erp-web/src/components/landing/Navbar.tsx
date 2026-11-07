@@ -5,13 +5,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BRAND, NAV_LINKS } from '@/lib/landing-data';
 
-const HOME_LINKS = [
-  { label: 'Beranda', href: '/#beranda' },
-  { label: 'Tentang KM7', href: '/#tentang' },
-  { label: 'Lapangan', href: '/#lapangan' },
-  { label: 'Fasilitas', href: '/#fasilitas' },
-  { label: 'Galeri', href: '/#galeri' },
-  { label: 'Lokasi', href: '/#lokasi' },
+// Menu mobile: satu daftar halaman saja supaya tidak dobel dengan anchor beranda.
+const MOBILE_LINKS = [
+  { label: 'Beranda', href: '/', icon: 'home' },
+  ...NAV_LINKS,
 ];
 
 /**
@@ -88,40 +85,26 @@ export function Navbar() {
       </div>
 
       {open && (
-          <div className="xl:hidden max-h-[calc(100vh-5rem)] overflow-y-auto border-t border-[#E1E5DF] bg-[#F8F7F2]/98 backdrop-blur-xl">
-          <div className="max-w-[1240px] mx-auto px-4 py-4 flex flex-col gap-1">
-            <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7A847A]">
-              Halaman Profil
-            </p>
-            {NAV_LINKS.map((l) => (
+        <div className="xl:hidden max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain border-t border-[#E1E5DF] bg-[#F8F7F2]/98 backdrop-blur-xl">
+          <div className="max-w-[1240px] mx-auto px-4 py-3 flex flex-col gap-1">
+            {MOBILE_LINKS.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-xl py-2.5 text-base font-medium text-[#4D574D] transition-colors hover:bg-[#EEF1EA] hover:text-[#35713E]"
+                aria-current={pathname === l.href ? 'page' : undefined}
+                className={`flex items-center gap-3 rounded-xl px-2 py-2.5 text-base font-medium transition-colors ${
+                  pathname === l.href
+                    ? 'bg-[#EEF1EA] text-[#35713E]'
+                    : 'text-[#4D574D] hover:bg-[#EEF1EA] hover:text-[#35713E]'
+                }`}
               >
                 <span className="material-symbols-outlined text-[20px] text-[#42834B]">{l.icon}</span>
                 <span>{l.label}</span>
               </Link>
             ))}
 
-            <div className="mt-2 border-t border-[#E1E5DF] pt-2">
-              <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7A847A]">
-                Bagian Beranda
-              </p>
-              {HOME_LINKS.slice(1).map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 py-2 text-sm font-medium text-[#4D574D] transition-colors hover:text-[#35713E]"
-                >
-                  <span>{l.label}</span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="mt-3 flex flex-col gap-2">
+            <div className="mt-3 flex flex-col gap-2 border-t border-[#E1E5DF] pt-3">
               <Link
                 href="/login"
                 onClick={() => setOpen(false)}
