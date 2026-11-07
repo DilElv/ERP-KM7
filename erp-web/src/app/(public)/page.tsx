@@ -5,6 +5,7 @@ import { GalleryStrip } from '@/components/landing/home/GalleryStrip';
 import { FieldShowcase } from '@/components/landing/home/FieldShowcase';
 import { HowToBook } from '@/components/landing/home/HowToBook';
 import { Location } from '@/components/landing/Location';
+import { getLandingCms } from '@/lib/landing-cms';
 
 /**
  * Beranda Company Profile.
@@ -12,14 +13,15 @@ import { Location } from '@/components/landing/Location';
  * Company profile satu halaman. Ulasan tidak dimuat di beranda karena hanya
  * ulasan terverifikasi yang boleh ditampilkan.
  */
-export default function HomePage() {
+export default async function HomePage() {
+  const cms = await getLandingCms();
   return (
     <div className="bg-[#F8F7F2]">
-      <Hero />
+      <Hero cms={cms} />
       <FieldShowcase />
       <HowToBook />
-      <FacilitiesShowcase />
-      <GalleryStrip />
+      <FacilitiesShowcase media={cms.facilities} />
+      <GalleryStrip items={cms.gallery} />
       <Location />
       <CtaBand />
     </div>

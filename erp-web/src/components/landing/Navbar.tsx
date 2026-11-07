@@ -19,6 +19,7 @@ const MOBILE_LINKS = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
@@ -27,6 +28,13 @@ export function Navbar() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/v1/landing')
+      .then((response) => response.json())
+      .then((data) => setLogoUrl(data?.logoUrl || null))
+      .catch(() => setLogoUrl(null));
   }, []);
 
   // Tutup menu mobile tiap kali berpindah halaman.
@@ -44,8 +52,8 @@ export function Navbar() {
     >
       <div className="h-20 max-w-[1240px] mx-auto px-4 lg:px-6 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="Beranda KM7 Minisoccer">
-          <div className={`p-1.5 rounded-lg ${isHome && !scrolled ? 'bg-white/15' : 'bg-[#EAF2E9]'}`}>
-            <span className="material-symbols-outlined text-[#42834B]">sports_soccer</span>
+          <div className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg ${isHome && !scrolled ? 'bg-white/15' : 'bg-[#EAF2E9]'}`}>
+            {logoUrl ? <img src={logoUrl} alt="Logo KM7" className="h-full w-full object-contain p-1" /> : <span className="material-symbols-outlined text-[#42834B]">sports_soccer</span>}
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-bold tracking-tight leading-none">{BRAND.short}</span>

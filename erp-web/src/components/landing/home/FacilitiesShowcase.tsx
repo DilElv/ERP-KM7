@@ -1,11 +1,17 @@
 import { FIELD_CARDS, HERO, HOME_FACILITY_HIGHLIGHTS } from '@/lib/landing-data';
 import { Reveal } from '../Reveal';
+import type { LandingMediaItem } from '@/lib/landing-cms';
 
 /**
  * Blok fasilitas: kartu abu sangat muda berisi sorotan + mosaik foto.
  * Tema terang supaya halaman terasa bersih.
  */
-export function FacilitiesShowcase() {
+export function FacilitiesShowcase({ media = [] }: { media?: LandingMediaItem[] }) {
+  const photos = media.length > 0 ? media : [
+    { id: 'fallback-hero', imageUrl: HERO.image, altText: 'Arena KM7 Minisoccer', title: '', subtitle: null, section: 'FACILITY' as const, sortOrder: 0, isActive: true },
+    { id: 'fallback-a', imageUrl: FIELD_CARDS[0].image, altText: 'Lapangan utama KM7 Minisoccer', title: '', subtitle: null, section: 'FACILITY' as const, sortOrder: 1, isActive: true },
+    { id: 'fallback-b', imageUrl: FIELD_CARDS[1].image, altText: 'Lapangan serbaguna KM7 Minisoccer', title: '', subtitle: null, section: 'FACILITY' as const, sortOrder: 2, isActive: true },
+  ];
   return (
     <section id="tentang" className="relative scroll-mt-20 bg-white py-16 md:py-24">
       <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
@@ -45,8 +51,8 @@ export function FacilitiesShowcase() {
               <div className="col-span-2 overflow-hidden rounded-2xl bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={HERO.image}
-                  alt="Arena KM7 Minisoccer"
+                  src={photos[0]?.imageUrl || HERO.image}
+                  alt={photos[0]?.altText || photos[0]?.title || 'Arena KM7 Minisoccer'}
                   loading="lazy"
                   className="h-44 w-full object-cover transition-transform duration-500 hover:scale-[1.03] sm:h-56"
                 />
@@ -54,8 +60,8 @@ export function FacilitiesShowcase() {
               <div className="overflow-hidden rounded-2xl bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={FIELD_CARDS[0].image}
-                  alt="Lapangan utama KM7 Minisoccer"
+                  src={photos[1]?.imageUrl || FIELD_CARDS[0].image}
+                  alt={photos[1]?.altText || photos[1]?.title || 'Lapangan utama KM7 Minisoccer'}
                   loading="lazy"
                   className="h-32 w-full object-cover transition-transform duration-500 hover:scale-[1.03] sm:h-40"
                 />
@@ -63,8 +69,8 @@ export function FacilitiesShowcase() {
               <div className="overflow-hidden rounded-2xl bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={FIELD_CARDS[1].image}
-                  alt="Lapangan serbaguna KM7 Minisoccer"
+                  src={photos[2]?.imageUrl || FIELD_CARDS[1].image}
+                  alt={photos[2]?.altText || photos[2]?.title || 'Lapangan serbaguna KM7 Minisoccer'}
                   loading="lazy"
                   className="h-32 w-full object-cover transition-transform duration-500 hover:scale-[1.03] sm:h-40"
                 />

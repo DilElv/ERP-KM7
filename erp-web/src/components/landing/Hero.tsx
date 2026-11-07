@@ -2,13 +2,19 @@ import Link from 'next/link';
 import { HERO } from '@/lib/landing-data';
 import { QuickSchedulePanel } from './QuickSchedulePanel';
 import { Reveal } from './Reveal';
+import type { LandingCmsData } from '@/lib/landing-cms';
 
 /** Hero dengan fokus langsung ke nilai arena dan konversi booking. */
-export function Hero() {
+export function Hero({ cms }: { cms?: LandingCmsData }) {
+  const badge = cms?.heroBadge || HERO.badge;
+  const title = cms?.heroTitle || 'Main lebih siap.\nBooking lebih mudah.';
+  const description =
+    cms?.heroDescription ||
+    'Dua pilihan lapangan untuk sparing, latihan, dan pertandingan komunitas di Serpong Utara. Tentukan waktu mainmu, lalu cek slot secara langsung.';
   return (
     <section id="beranda" className="relative isolate overflow-hidden bg-[#0F1D12] pb-10 pt-24 text-white sm:pb-14 md:pt-32">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/background.jpg" alt="Lapangan KM7 Minisoccer pada malam hari" fetchPriority="high" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
+      <img src={cms?.heroImageUrl || '/background.jpg'} alt="Lapangan KM7 Minisoccer pada malam hari" fetchPriority="high" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
       <div className="absolute inset-0 -z-20 bg-[#0C1710]/60" />
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_22%,rgba(123,190,102,0.20),transparent_28%),linear-gradient(90deg,rgba(9,19,12,0.90)_0%,rgba(9,19,12,0.62)_50%,rgba(9,19,12,0.20)_100%)]" />
       <div className="pointer-events-none absolute -right-20 top-20 -z-10 h-72 w-72 rounded-full border border-white/10" />
@@ -20,18 +26,19 @@ export function Hero() {
             <Reveal>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.09] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/90 backdrop-blur-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#A7DF77] shadow-[0_0_12px_#A7DF77]" />
-                {HERO.badge}
+                {badge}
               </span>
             </Reveal>
             <Reveal delay={0.08}>
-              <h1 className="mt-6 max-w-3xl text-[43px] font-extrabold leading-[0.98] tracking-[-0.055em] text-white sm:text-[62px] lg:text-[78px]">
-                Main lebih siap.
-                <span className="block text-[#B4E884]">Booking lebih mudah.</span>
+              <h1 className="mt-6 max-w-3xl whitespace-pre-line text-[43px] font-extrabold leading-[0.98] tracking-[-0.055em] text-white sm:text-[62px] lg:text-[78px]">
+                {title.split('\n').map((line, index) => (
+                  <span key={`${line}-${index}`} className={index === 1 ? 'block text-[#B4E884]' : 'block'}>{line}</span>
+                ))}
               </h1>
             </Reveal>
             <Reveal delay={0.16}>
               <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-white/78 sm:text-[17px]">
-                Dua pilihan lapangan untuk sparing, latihan, dan pertandingan komunitas di Serpong Utara. Tentukan waktu mainmu, lalu cek slot secara langsung.
+                {description}
               </p>
             </Reveal>
             <Reveal delay={0.22} className="mt-8 flex flex-wrap gap-3">

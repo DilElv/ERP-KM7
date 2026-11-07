@@ -65,7 +65,10 @@ export async function POST(req: Request) {
 
     // Folder dibatasi agar tidak bisa menulis ke lokasi sembarang.
     const requestedFolder = String(form.get('folder') ?? 'selfies');
-    const folder = ['expenses', 'payments'].includes(requestedFolder) ? requestedFolder : 'selfies';
+    if (requestedFolder === 'landing' && role !== 'ADMIN') {
+      return NextResponse.json({ success: false, message: 'Aset landing hanya dapat diunggah Admin.' }, { status: 403 });
+    }
+    const folder = ['expenses', 'payments', 'landing'].includes(requestedFolder) ? requestedFolder : 'selfies';
     const url = await storeImage(data, mime, folder);
 
     return NextResponse.json(

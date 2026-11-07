@@ -447,6 +447,27 @@ model SystemSetting {
 }
 
 /* ------------------------------------------------------------------ */
+/* Landing page CMS                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Foto dan kartu konten yang dikelola Admin untuk company profile. */
+model LandingMedia {
+  id        String   @id @default(uuid())
+  section   String   // GALLERY | FACILITY
+  title     String
+  subtitle  String?
+  imageUrl  String
+  altText   String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([section, isActive, sortOrder])
+  @@map("landing_media")
+}
+
+/* ------------------------------------------------------------------ */
 /* Ulasan pelanggan (PRD v2 §4 & §9)                                   */
 /* ------------------------------------------------------------------ */
 
