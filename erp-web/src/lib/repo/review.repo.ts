@@ -28,6 +28,8 @@ export interface CreateReviewInput {
   telepon?: string;
   bookingCode?: string;
   source?: string;
+  /** Admin dapat langsung menerbitkan ulasan tanpa antrean verifikasi. */
+  status?: ReviewStatus;
 }
 
 const mapReview = (r: {
@@ -125,6 +127,7 @@ export async function createReview(input: CreateReviewInput): Promise<ReviewReco
       rating: input.rating,
       comment: input.komentar,
       source: input.source ?? 'WEB',
+      status: input.status ?? 'PENDING',
     },
   });
 

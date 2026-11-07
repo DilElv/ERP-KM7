@@ -70,6 +70,53 @@ export async function buildTransactionsWorkbook(
   return Buffer.from(out);
 }
 
+export interface ShiftScheduleExportRow {
+  date: string;
+  role: string;
+  nama: string;
+  shift: string;
+  time: string;
+}
+
+/** Jadwal shift bulanan → workbook .xlsx */
+export async function buildShiftScheduleWorkbook(
+  rows: ShiftScheduleExportRow[],
+  meta: { title: string; month: string }
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'KM7 Minisoccer ERP';
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('Jadwal Shift', { views: [{ state: 'frozen', ySplit: 3 }] });
+  ws.mergeCells('A1:E1');
+  ws.getCell('A1').value = meta.title;
+  ws.getCell('A1').font = { bold: true, size: 13 };
+  ws.mergeCells('A2:E2');
+  ws.getCell('A2').value = `Bulan: ${meta.month}`;
+  ws.getCell('A2').font = { size: 10, color: { argb: 'FF666666' } };
+
+  ws.columns = [
+    { header: 'Tanggal', key: 'date', width: 14 },
+    { header: 'Label', key: 'role', width: 20 },
+    { header: 'Nama', key: 'nama', width: 26 },
+    { header: 'Shift', key: 'shift', width: 16 },
+    { header: 'Jam', key: 'time', width: 16 },
+  ];
+
+  const headerRow = ws.getRow(3);
+  headerRow.font = { bold: true };
+  headerRow.eachCell((cell) => {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F0E8' } };
+  });
+
+  for (const row of rows) {
+    ws.addRow(row);
+  }
+
+  const out = await wb.xlsx.writeBuffer();
+  return Buffer.from(out);
+}
+
 /** Laporan absensi karyawan → workbook .xlsx */
 export async function buildAttendanceWorkbook(
   rows: AttendanceView[],

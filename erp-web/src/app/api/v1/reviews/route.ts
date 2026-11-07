@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdminAccess } from '@/lib/auth';
+import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
 import { todayISO } from '@/lib/date';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import {
@@ -57,12 +57,20 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const limiter = await checkRateLimit(`review:${requestIp(req)}`, 5, 60 * 60 * 1000);
-  if (!limiter.allowed) {
-    return NextResponse.json(
-      { success: false, message: `Terlalu banyak ulasan dari jaringan ini. Coba lagi dalam ${limiter.retryAfterSeconds} detik.` },
-      { status: 429, headers: { 'Retry-After': String(limiter.retryAfterSeconds) } }
-    );
+  const url = new URL(req.url);
+  const adminScope = url.searchParams.get('scope') === 'admin';
+
+  if (adminScope) {
+    const denied = await requireAdminAccess(req);
+    if (denied) return denied;
+  } else {
+    const limiter = await checkRateLimit(`review:${requestIp(req)}`, 5, 60 * 60 * 1000);
+    if (!limiter.allowed) {
+      return NextResponse.json(
+        { success: false, message: `Terlalu banyak ulasan dari jaringan ini. Coba lagi dalam ${limiter.retryAfterSeconds} detik.` },
+        { status: 429, headers: { 'Retry-After': String(limiter.retryAfterSeconds) } }
+      );
+    }
   }
   try {
     const body = await req.json().catch(() => null);
@@ -112,23 +120,28 @@ export async function POST(req: Request) {
       komentar,
       telepon: teleponRaw ? normalizePhone(teleponRaw) : undefined,
       bookingCode: bookingCode || undefined,
-      source: 'WEB',
+      source: adminScope ? 'ADMIN' : 'WEB',
+      status: adminScope ? 'APPROVED' : 'PENDING',
     });
 
+    const actor = adminScope ? await getActor(req) : null;
     await recordAudit({
-      action: 'REVIEW_SUBMIT',
+      action: adminScope ? 'REVIEW_CREATE_ADMIN' : 'REVIEW_SUBMIT',
       entity: 'review',
       entityId: row.id,
-      actorName: nama,
-      actorRole: 'CUSTOMER',
+      actorId: actor?.id,
+      actorName: actor?.name ?? nama,
+      actorRole: actor?.role ?? 'CUSTOMER',
+      ip: clientIp(req),
       metadata: { rating, tanggal: todayISO(), verified: Boolean(bookingCode) },
     });
 
     return NextResponse.json(
       {
         success: true,
-        message:
-          'Terima kasih! Ulasan Anda masuk antrean verifikasi dan akan tampil setelah disetujui admin.',
+        message: adminScope
+          ? 'Ulasan ditambahkan admin dan langsung tampil di halaman publik.'
+          : 'Terima kasih! Ulasan Anda sudah dikirim dan akan dikelola admin sebelum tampil.',
         review: { id: row.id, status: row.status },
       },
       { status: 201 }

@@ -21,13 +21,14 @@ export const BRAND = {
   name: 'KM7 Minisoccer',
   arena: 'Minisoccer Arena',
   company: 'PT Manasya Anugerah Sejahtera',
-  phoneDisplay: '0812-3456-7890',
-  phoneRaw: '6281234567890',
-  email: 'info@km7minisoccer.id',
+  phoneDisplay: '0877-8001-9997',
+  phoneRaw: '6287780019997',
+  email: '',
   instagram: 'https://instagram.com/km7minisoccer',
-  address: 'Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan, Banten 15310',
+  address:
+    'Jl. Raya Serpong KM.7 No.28, Pondok Jagung, Serpong Utara, Tangerang Selatan, Banten 15326',
   mapsEmbed:
-    'https://www.google.com/maps?q=Serpong%20Utara%20Tangerang%20Selatan&output=embed',
+    'https://www.google.com/maps?q=KM7%20Minisoccer%20Pondok%20Jagung%20Tangerang%20Selatan&output=embed',
 };
 
 /** Link WhatsApp dengan pesan prasetel. */
@@ -72,7 +73,7 @@ export const PAGE_HEADERS: Record<string, PageMeta> = {
     eyebrow: 'Tentang Kami',
     title: 'Arena Minisoccer yang Dikelola Profesional',
     subtitle:
-      'Dikelola oleh PT Manasya Anugerah Sejahtera, KM7 Minisoccer Arena dibangun untuk komunitas sepak bola Serpong dan sekitarnya — rumput sintetis berkualitas, pencahayaan standar stadion, dan fasilitas pemain yang lengkap.',
+      'Dikelola oleh PT Manasya Anugerah Sejahtera, KM7 Minisoccer Arena hadir di Pondok Jagung untuk komunitas sepak bola Serpong dan sekitarnya — rumput sintetis berkualitas, pencahayaan standar stadion, dan fasilitas pemain yang lengkap.',
     summary: 'Profil pengelola, standar lapangan, dan komitmen kami.',
   },
   '/fasilitas': {
@@ -96,15 +97,15 @@ export const PAGE_HEADERS: Record<string, PageMeta> = {
     eyebrow: 'Review Komunitas',
     title: 'Ulasan Komunitas KM7 Minisoccer',
     subtitle:
-      'Ulasan pelanggan hanya ditampilkan setelah dikirim dan diverifikasi admin. Sampai saat itu, halaman ini merangkum fakta arena dan kanal bantuan yang tersedia.',
-    summary: 'Ulasan terverifikasi dan fakta arena.',
+      'Ulasan pelanggan dikelola langsung oleh admin KM7 dan ditampilkan di halaman ini. Sampaikan pengalaman bermain Anda melalui kanal WhatsApp resmi.',
+    summary: 'Ulasan komunitas dan fakta arena.',
   },
   '/lokasi': {
     icon: 'location_on',
     eyebrow: 'Lokasi & Kontak',
     title: 'Mudah Dijangkau dari Serpong & BSD',
     subtitle:
-      'Terletak di Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan. Hubungi kami lewat WhatsApp untuk pertanyaan cepat atau reservasi mendadak.',
+      'Terletak di Jl. Raya Serpong KM.7 No.28, Pondok Jagung, Serpong Utara, Tangerang Selatan. Hubungi kami lewat WhatsApp untuk pertanyaan cepat atau reservasi mendadak.',
     summary: 'Peta, alamat lengkap, dan kontak WhatsApp.',
   },
 };
@@ -117,7 +118,7 @@ export const HERO = {
   badge: 'Standar Rumput Pro & Lampu Stadion 800 Lux',
   titleLead: 'Arena Minisoccer',
   titleHighlight: 'Kelas Premium',
-  titleTail: 'di Serpong',
+  titleTail: 'di Pondok Jagung',
   description:
     'Dikelola oleh PT Manasya Anugerah Sejahtera, menghadirkan pengalaman main bola lebih nyaman dengan rumput sintetis berkualitas, pencahayaan malam optimal, dan fasilitas pendukung yang representatif.',
   image: unsplash('1459865264687-595d652de67e', 1200),
@@ -182,7 +183,7 @@ export const FIELD_CARDS = [
 export const SUPPORT_FACILITIES = [
   { icon: 'local_parking', tone: 'primary' as const, title: 'Parkir Luas', text: 'Motor & Mobil' },
   { icon: 'mosque', tone: 'secondary' as const, title: 'Musholla', text: 'Bersih & Nyaman' },
-  { icon: 'restaurant', tone: 'tertiary' as const, title: 'Kantin', text: 'Makanan & Minuman' },
+  { icon: 'shower', tone: 'tertiary' as const, title: 'Ruang Ganti', text: 'Shower & Loker' },
   { icon: 'wifi', tone: 'primary' as const, title: 'Free Wi-Fi', text: 'High-Speed' },
 ];
 
@@ -381,6 +382,6 @@ export const FAQS = [
   },
   {
     q: 'Di mana lokasi KM7 Minisoccer?',
-    a: 'Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan, Banten 15310 — mudah dijangkau dari BSD, Alam Sutera, dan Gading Serpong.',
+    a: 'Jl. Raya Serpong KM.7 No.28, Pondok Jagung, Serpong Utara, Tangerang Selatan, Banten 15326 - mudah dijangkau dari BSD, Alam Sutera, dan Gading Serpong.',
   },
 ];

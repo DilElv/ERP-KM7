@@ -14,6 +14,13 @@ export function todayISO(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: JAKARTA }).format(new Date());
 }
 
+/** Tanggal `YYYY-MM-DD` beberapa hari dari hari ini menurut WIB. */
+export function wibDateOffset(days: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: JAKARTA }).format(
+    new Date(Date.now() + days * 86_400_000)
+  );
+}
+
 /** Jam & menit (0-23, 0-59) saat ini menurut WIB. */
 export function nowWibHourMinute(date: Date = new Date()): { hour: number; minute: number } {
   const parts = new Intl.DateTimeFormat('en-GB', {

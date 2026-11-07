@@ -418,16 +418,16 @@ export async function runFallbackAgent(
   if (/(jam buka|buka jam|operasional|tutup jam)/.test(lower)) {
     return {
       replyText:
-        'Jam operasional KM7, Kak: weekday 08.00-23.00 WIB, weekend 07.00-23.00 WIB. Mau saya cek slot untuk tanggal tertentu?',
+        'Jam operasional KM7, Kak: setiap hari 06.00-24.00 WIB. Mau saya cek slot untuk tanggal tertentu?',
       toolCalls: [],
     };
   }
 
-  if (/(fasilitas|shower|kamar mandi|musholla|wifi|kantin|alamat|lokasi|dimana|di mana)/.test(lower)) {
+  if (/(fasilitas|shower|kamar mandi|musholla|wifi|alamat|lokasi|dimana|di mana)/.test(lower)) {
     return {
       replyText:
-        'KM7 Minisoccer ada di Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan, Kak. 🏟️\n' +
-        'Fasilitasnya: shower air hangat, ruang ganti ber-AC, musholla, free Wi-Fi, kantin, serta parkir mobil & motor yang luas.',
+        'KM7 Minisoccer ada di Jl. Raya Serpong KM.7 No.28, Pondok Jagung, Serpong Utara, Tangerang Selatan, Kak. 🏟️\n' +
+        'Fasilitasnya: shower, ruang ganti, musholla, free Wi-Fi, serta parkir mobil & motor yang luas.',
       toolCalls: [],
     };
   }

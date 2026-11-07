@@ -1,0 +1,671 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  dateInMonth,
+  shiftColorClass,
+  type MonthlyEmployeeSchedule,
+  type MonthlyShiftRow,
+} from '@/lib/hris-schedule';
+
+interface EmployeeRow {
+  id: string;
+  nama: string;
+  posisi: string;
+  phone: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  shift: string;
+}
+
+interface AttendanceRow {
+  id: string;
+  employeeId: string;
+  employeeName?: string;
+  clockInAt: string;
+  clockOutAt?: string;
+  photoUrl: string;
+  status: string;
+}
+
+interface HrisPanelProps {
+  selectedDate: string;
+}
+
+const EMPTY_FORM = { nama: '', phone: '', posisi: '' };
+
+const fmtWibTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+const shortMonth = (month: string) => {
+  const [year, value] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, value - 1, 1)).toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
+const codeForShift = (shift?: MonthlyShiftRow) => {
+  if (!shift) return 'L';
+  const label = shift.notes?.split('·')[0]?.trim().toLowerCase();
+  if (label === 'pagi') return 'P';
+  if (label === 'siang') return 'S';
+  if (label === 'sore') return 'So';
+  if (label === 'malam') return 'M';
+  // Shift manual tanpa catatan: tebak dari jam mulai.
+  if (shift.startTime < '10:00') return 'P';
+  if (shift.startTime < '14:00') return 'S';
+  if (shift.startTime < '18:00') return 'So';
+  return 'M';
+};
+
+export default function HrisPanel({ selectedDate }: HrisPanelProps) {
+  const [employees, setEmployees] = useState<EmployeeRow[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
+  const [month, setMonth] = useState(selectedDate.slice(0, 7));
+  const [schedule, setSchedule] = useState<MonthlyEmployeeSchedule[]>([]);
+  const [scheduleDays, setScheduleDays] = useState(30);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [manualOpen, setManualOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [shiftForm, setShiftForm] = useState({
+    employeeId: '',
+    date: selectedDate,
+    startTime: '08:00',
+    endTime: '16:00',
+    notes: '',
+  });
+
+  useEffect(() => {
+    setMonth(selectedDate.slice(0, 7));
+    setShiftForm((prev) => ({ ...prev, date: selectedDate }));
+  }, [selectedDate]);
+
+  const loadEmployees = useCallback(async (date: string) => {
+    const [employeeRes, attendanceRes] = await Promise.all([
+      fetch(`/api/v1/hris/employees?date=${date}`, { cache: 'no-store' }),
+      fetch(`/api/v1/hris/attendance?date=${date}`, { cache: 'no-store' }),
+    ]);
+    const employeeData = await employeeRes.json();
+    const attendanceData = await attendanceRes.json();
+    if (employeeData?.success) setEmployees(employeeData.employees as EmployeeRow[]);
+    if (attendanceData?.success) setAttendance(attendanceData.attendance as AttendanceRow[]);
+  }, []);
+
+  const loadMonth = useCallback(async (value: string) => {
+    if (!value) return;
+    const res = await fetch(`/api/v1/hris/shifts/month?month=${value}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (data?.success) {
+      setSchedule(data.employees as MonthlyEmployeeSchedule[]);
+      setScheduleDays(data.days as number);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadEmployees(selectedDate);
+  }, [selectedDate, loadEmployees]);
+
+  useEffect(() => {
+    void loadMonth(month);
+  }, [month, loadMonth]);
+
+  const attendanceByEmployee = useMemo(
+    () => new Map(attendance.map((row) => [row.employeeId, row])),
+    [attendance]
+  );
+
+  const groupedSchedule = useMemo(
+    () => ({
+      Security: schedule.filter((row) => row.label === 'Security'),
+      Lapangan: schedule.filter((row) => row.label === 'Petugas Lapangan'),
+    }),
+    [schedule]
+  );
+  const hasAnyShift = schedule.some((employee) => employee.shifts.length > 0);
+
+  const handleSubmitEmployee = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.nama.trim() || !form.phone.trim() || !form.posisi.trim()) {
+      setMessage('Nama, WhatsApp, dan posisi wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch(
+        editingId ? `/api/v1/hris/employees/${editingId}` : '/api/v1/hris/employees',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(form),
+        }
+      );
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Data karyawan disimpan.' : 'Gagal menyimpan.'));
+      if (data.success) {
+        setForm(EMPTY_FORM);
+        setEditingId(null);
+        await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+      }
+    } catch (err: any) {
+      setMessage(`Gagal menyimpan: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEdit = (employee: EmployeeRow) => {
+    setEditingId(employee.id);
+    setForm({ nama: employee.nama, phone: employee.phone, posisi: employee.posisi });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleStatus = async (employee: EmployeeRow) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const nextStatus = employee.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const res = await fetch(`/api/v1/hris/employees/${employee.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      setMessage(data.message ?? 'Status karyawan diperbarui.');
+      await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+    } catch (err: any) {
+      setMessage(`Gagal mengubah status: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (employees.length === 0) {
+      setMessage('Tambahkan karyawan terlebih dahulu.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Buat ulang jadwal ${shortMonth(month)}?\nShift manual pada bulan ini akan ditimpa (shift yang sudah punya absensi tetap dipertahankan).`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/v1/hris/shifts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month }),
+      });
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Jadwal dibuat.' : 'Gagal membuat jadwal.'));
+      if (data.success) {
+        await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+      }
+    } catch (err: any) {
+      setMessage(`Gagal membuat jadwal: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveShift = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!shiftForm.employeeId) {
+      setMessage('Pilih karyawan untuk diatur shift-nya.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/v1/hris/shifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(shiftForm),
+      });
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Shift disimpan.' : 'Gagal menyimpan shift.'));
+      if (data.success) {
+        await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+      }
+    } catch (err: any) {
+      setMessage(`Gagal menyimpan shift: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteShift = async () => {
+    if (!shiftForm.employeeId || !window.confirm('Hapus shift pada tanggal ini?')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch(
+        `/api/v1/hris/shifts?employeeId=${encodeURIComponent(shiftForm.employeeId)}&date=${shiftForm.date}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Shift dihapus.' : 'Gagal menghapus shift.'));
+      if (data.success) {
+        await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+      }
+    } catch (err: any) {
+      setMessage(`Gagal menghapus shift: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEditShift = (employee: EmployeeRow, shift?: MonthlyShiftRow) => {
+    setShiftForm({
+      employeeId: employee.id,
+      date: shift?.date ?? selectedDate,
+      startTime: shift?.startTime ?? '08:00',
+      endTime: shift?.endTime ?? '16:00',
+      notes: shift?.notes ?? '',
+    });
+    setManualOpen(true);
+    document
+      .getElementById('manual-shift-form')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const dayHeaders = Array.from({ length: scheduleDays }, (_, index) => index + 1);
+
+  return (
+    <div className="space-y-5 rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 sm:p-6">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div>
+          <h2 className="text-lg font-bold text-on-surface">Jadwal Shift Karyawan</h2>
+          <p className="text-xs text-on-surface-variant">
+            Kelola data karyawan, buat jadwal otomatis satu bulan, dan unduh laporan.
+          </p>
+        </div>
+        <details className="relative self-start">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg bg-tertiary-container px-3 py-1.5 text-xs font-bold text-on-tertiary-container transition hover:bg-tertiary hover:text-on-tertiary">
+            <span className="material-symbols-outlined text-[16px]">download</span>
+            Export Laporan
+            <span className="material-symbols-outlined text-[16px]">expand_more</span>
+          </summary>
+          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-outline-variant bg-white p-2 shadow-xl">
+            <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Absensi {selectedDate}
+            </p>
+            <a
+              href={`/api/v1/hris/attendance/export?date=${selectedDate}&format=xlsx`}
+              className="block rounded-lg px-2 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Absensi — Excel
+            </a>
+            <a
+              href={`/api/v1/hris/attendance/export?date=${selectedDate}&format=pdf`}
+              className="block rounded-lg px-2 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Absensi — PDF
+            </a>
+            <div className="my-1 border-t border-outline-variant" />
+            <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Jadwal {shortMonth(month)}
+            </p>
+            <a
+              href={`/api/v1/hris/shifts/export?month=${month}&format=xlsx`}
+              className="block rounded-lg px-2 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Jadwal Shift — Excel
+            </a>
+            <a
+              href={`/api/v1/hris/shifts/export?month=${month}&format=pdf`}
+              className="block rounded-lg px-2 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Jadwal Shift — PDF
+            </a>
+          </div>
+        </details>
+      </div>
+
+      {message && (
+        <p className="rounded-lg bg-surface-container px-3 py-2 text-xs text-on-surface-variant">
+          {message}
+        </p>
+      )}
+
+      <form
+        onSubmit={handleSubmitEmployee}
+        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-4"
+      >
+        <input
+          value={form.nama}
+          onChange={(event) => setForm({ ...form, nama: event.target.value })}
+          placeholder="Nama karyawan"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <input
+          value={form.phone}
+          onChange={(event) => setForm({ ...form, phone: event.target.value })}
+          placeholder="No. WhatsApp (62812…)"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <input
+          value={form.posisi}
+          onChange={(event) => setForm({ ...form, posisi: event.target.value })}
+          placeholder="Posisi: Petugas Lapangan / Security"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex-1 rounded-lg bg-secondary py-2 text-xs font-bold text-on-secondary transition hover:opacity-90 disabled:opacity-50"
+          >
+            {editingId ? 'Simpan Perubahan' : '+ Tambah Karyawan'}
+          </button>
+          {editingId && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+              }}
+              className="rounded-lg bg-surface-container px-3 text-xs font-bold text-on-surface-variant"
+            >
+              Batal
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="overflow-x-auto rounded-xl border border-outline-variant/20 bg-white">
+        <table className="w-full min-w-[760px] text-left text-xs">
+          <thead className="border-b border-outline-variant bg-surface-container text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+            <tr>
+              <th className="px-4 py-3">Karyawan</th>
+              <th className="px-4 py-3">WhatsApp</th>
+              <th className="px-4 py-3">Posisi</th>
+              <th className="px-4 py-3">Shift Hari Ini</th>
+              <th className="px-4 py-3">Absensi</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-outline-variant">
+            {employees.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-on-surface-variant">
+                  Belum ada karyawan. Tambahkan lewat form di atas.
+                </td>
+              </tr>
+            ) : (
+              employees.map((employee) => {
+                const att = attendanceByEmployee.get(employee.id);
+                return (
+                  <tr key={employee.id} className="transition hover:bg-surface-container/40">
+                    <td className="px-4 py-3 font-bold text-on-surface">{employee.nama}</td>
+                    <td className="px-4 py-3 font-mono text-on-surface-variant">{employee.phone}</td>
+                    <td className="px-4 py-3 text-on-surface-variant">{employee.posisi}</td>
+                    <td className="px-4 py-3 font-semibold text-secondary">
+                      {employee.shift || 'Libur / belum diatur'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {att ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="font-mono text-on-surface">{fmtWibTime(att.clockInAt)}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                              att.status === 'LATE'
+                                ? 'bg-tertiary-container text-on-tertiary-container'
+                                : 'bg-secondary-container text-on-secondary-container'
+                            }`}
+                          >
+                            {att.status === 'LATE' ? 'Terlambat' : 'Tepat Waktu'}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-on-surface-variant">Belum absen</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(employee)}
+                        disabled={busy}
+                        className={`rounded-full px-2 py-1 text-[10px] font-bold disabled:opacity-50 ${
+                          employee.status === 'ACTIVE'
+                            ? 'bg-secondary-container text-on-secondary-container'
+                            : 'bg-surface-container-high text-on-surface-variant'
+                        }`}
+                      >
+                        {employee.status}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(employee)}
+                          className="rounded-lg px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary-container"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditShift(employee)}
+                          className="rounded-lg px-2 py-1 text-[11px] font-bold text-secondary hover:bg-secondary-container"
+                        >
+                          Atur Shift
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-outline-variant/20 bg-white p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-on-surface">Jadwal Bulanan</h3>
+            <p className="text-[11px] text-on-surface-variant">
+              Lapangan: Pagi 06–14, Siang 12–20, Sore 15–23 ×3, libur. Security: Pagi 06–14,
+              Siang 14–22, Malam 22–06, libur.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Bulan
+              <input
+                type="month"
+                value={month}
+                onChange={(event) => setMonth(event.target.value)}
+                className="mt-1 block rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleGenerate}
+              disabled={busy || !month}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-bold text-on-secondary transition hover:opacity-90 disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+              {busy ? 'Memproses...' : 'Generate Jadwal Otomatis'}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 text-[10px] text-on-surface-variant">
+          <span className="font-semibold uppercase tracking-wide">Keterangan:</span>
+          {[
+            ['P', 'Pagi'],
+            ['S', 'Siang'],
+            ['So', 'Sore'],
+            ['M', 'Malam'],
+            ['L', 'Libur'],
+          ].map(([code, label]) => (
+            <span key={code} className="inline-flex items-center gap-1">
+              <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}>
+                {code}
+              </span>
+              {label}
+            </span>
+          ))}
+        </div>
+
+        {schedule.length === 0 || !hasAnyShift ? (
+          <p className="rounded-lg border border-dashed border-outline-variant p-6 text-center text-xs text-on-surface-variant">
+            Belum ada jadwal untuk {shortMonth(month)}. Klik Generate Jadwal Otomatis.
+          </p>
+        ) : (
+          <div className="space-y-5">
+            {(['Security', 'Lapangan'] as const).map((group) => {
+              const rows = groupedSchedule[group];
+              if (rows.length === 0) return null;
+              return (
+                <div key={group}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
+                      {group === 'Security' ? 'Security' : 'Petugas Lapangan'}
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant">{rows.length} karyawan</span>
+                  </div>
+                  <div className="overflow-x-auto rounded-lg border border-outline-variant">
+                    <table className="min-w-max text-center text-[10px]">
+                      <thead>
+                        <tr className="bg-surface-container">
+                          <th className="sticky left-0 z-10 min-w-[160px] border-r border-outline-variant bg-surface-container px-3 py-2 text-left font-bold text-on-surface">
+                            Karyawan
+                          </th>
+                          {dayHeaders.map((day) => (
+                            <th
+                              key={day}
+                              className="min-w-[32px] border-r border-outline-variant px-1 py-2 font-bold text-on-surface-variant last:border-r-0"
+                            >
+                              {String(day).padStart(2, '0')}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((employee) => {
+                          const shiftByDate = new Map(employee.shifts.map((shift) => [shift.date, shift]));
+                          return (
+                            <tr key={employee.id} className="border-t border-outline-variant">
+                              <td className="sticky left-0 z-10 border-r border-outline-variant bg-white px-3 py-2 text-left font-semibold text-on-surface">
+                                {employee.nama}
+                              </td>
+                              {dayHeaders.map((day) => {
+                                const date = dateInMonth(month, day);
+                                const shift = shiftByDate.get(date);
+                                const code = codeForShift(shift);
+                                return (
+                                  <td
+                                    key={date}
+                                    className="border-r border-outline-variant p-1 last:border-r-0"
+                                    title={
+                                      shift
+                                        ? `${date} · ${shift.startTime}–${shift.endTime}`
+                                        : `${date} · Libur`
+                                    }
+                                  >
+                                    <span
+                                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}
+                                    >
+                                      {code}
+                                    </span>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <details
+        id="manual-shift-form"
+        open={manualOpen}
+        onToggle={(event) => setManualOpen(event.currentTarget.open)}
+        className="rounded-xl border border-outline-variant/20 bg-white p-4"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-bold text-on-surface">
+          <span className="material-symbols-outlined text-[17px]">edit_calendar</span>
+          Atur / Perbaiki Shift Manual
+          <span className="material-symbols-outlined ml-auto text-[17px]">expand_more</span>
+        </summary>
+        <form onSubmit={handleSaveShift} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          <select
+            value={shiftForm.employeeId}
+            onChange={(event) => setShiftForm({ ...shiftForm, employeeId: event.target.value })}
+            className="rounded-lg border border-outline-variant bg-surface-container px-2.5 py-2 text-xs text-on-surface lg:col-span-2"
+          >
+            <option value="">Pilih karyawan</option>
+            {employees.map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.nama}
+              </option>
+            ))}
+          </select>
+          <input
+            type="date"
+            value={shiftForm.date}
+            onChange={(event) => setShiftForm({ ...shiftForm, date: event.target.value })}
+            className="rounded-lg border border-outline-variant bg-surface-container px-2.5 py-2 text-xs text-on-surface"
+          />
+          <input
+            type="time"
+            value={shiftForm.startTime}
+            onChange={(event) => setShiftForm({ ...shiftForm, startTime: event.target.value })}
+            className="rounded-lg border border-outline-variant bg-surface-container px-2.5 py-2 text-xs text-on-surface"
+          />
+          <input
+            type="time"
+            value={shiftForm.endTime}
+            onChange={(event) => setShiftForm({ ...shiftForm, endTime: event.target.value })}
+            className="rounded-lg border border-outline-variant bg-surface-container px-2.5 py-2 text-xs text-on-surface"
+          />
+          <input
+            value={shiftForm.notes}
+            onChange={(event) => setShiftForm({ ...shiftForm, notes: event.target.value })}
+            placeholder="Catatan (opsional)"
+            className="rounded-lg border border-outline-variant bg-surface-container px-2.5 py-2 text-xs text-on-surface"
+          />
+          <div className="flex gap-2 sm:col-span-2 lg:col-span-6">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-lg bg-secondary px-3 py-2 text-xs font-bold text-on-secondary disabled:opacity-50"
+            >
+              Simpan Shift
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteShift}
+              disabled={busy}
+              className="rounded-lg bg-error-container px-3 py-2 text-xs font-bold text-on-error-container disabled:opacity-50"
+            >
+              Hapus Shift
+            </button>
+          </div>
+        </form>
+      </details>
+    </div>
+  );
+}

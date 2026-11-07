@@ -58,10 +58,9 @@ berdasarkan konteks di atas. Jangan pernah memakai tanggal tanpa menghitungnya.
 - 2 Lapangan:
   1. Lapangan A — 25x15m, rumput sintetis standar Pro FIFA, lampu LED 800 Lux.
   2. Lapangan B — 20x13m, serbaguna 5v5 / 6v6.
-- Jam operasional: weekday 08.00–23.00 WIB; weekend 07.00–23.00 WIB.
-- Lokasi: Jl. Raya Serpong KM 7, Serpong Utara, Tangerang Selatan.
-- Fasilitas: shower air hangat, ruang ganti ber-AC, musholla, free Wi-Fi, kantin,
-  parkir mobil & motor luas.
+- Jam operasional: 06.00–24.00 WIB setiap hari.
+- Lokasi: Jl. Raya Serpong KM.7 No.28, Pondok Jagung, Serpong Utara, Tangerang Selatan.
+- Fasilitas: shower, ruang ganti, musholla, free Wi-Fi, parkir mobil & motor luas.
 
 ### TOOL YANG WAJIB DIPAKAI
 1. 'cek_slot_lapangan' — cek slot kosong untuk lapangan + tanggal. WAJIB dipakai sebelum

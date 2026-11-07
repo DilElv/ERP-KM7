@@ -6,6 +6,7 @@ import { signOut } from 'next-auth/react';
 import { determineSlotColor } from '@/modules/calendar/color-logic';
 import type { TransactionExportRow } from '@/lib/types';
 import AiPanel from './ai-panel';
+import HrisPanel from './hris-panel';
 import { todayISO } from '@/lib/date';
 
 interface SlotData {
@@ -21,26 +22,6 @@ interface ApiSlot {
   status: 'AVAILABLE' | 'BOOKED' | 'BLOCKED';
   bookedBy?: string;
   price?: number;
-}
-
-/** Bentuk data karyawan & absensi dari API HRIS. */
-interface EmployeeRow {
-  id: string;
-  nama: string;
-  posisi: string;
-  phone: string;
-  status: string;
-  shift: string;
-}
-
-interface AttendanceRow {
-  id: string;
-  employeeId: string;
-  employeeName?: string;
-  clockInAt: string;
-  clockOutAt?: string;
-  photoUrl: string;
-  status: string;
 }
 
 /** Status pengirim WhatsApp dari `/api/v1/wa/status`. */
@@ -155,7 +136,7 @@ interface HolidayRow {
   name: string;
 }
 
-type AdminTab = 'CALENDAR' | 'FINANCE' | 'HRIS' | 'WA_SIMULATOR' | 'AI' | 'REVIEWS' | 'AUDIT';
+type AdminTab = 'DASHBOARD' | 'CALENDAR' | 'FINANCE' | 'HRIS' | 'WA_SIMULATOR' | 'AI' | 'REVIEWS' | 'AUDIT';
 
 const BOOKING_STATUS_LABEL: Record<string, string> = {
   PENDING: 'Menunggu',
@@ -189,6 +170,7 @@ const paymentStatusClass = (status: string | null) =>
       : 'bg-surface-container text-on-surface-variant';
 
 const ADMIN_NAV: Array<{ id: AdminTab; label: string; icon: string; group: 'OPERASIONAL' | 'SISTEM' }> = [
+  { id: 'DASHBOARD', label: 'Dashboard', icon: 'dashboard', group: 'OPERASIONAL' },
   { id: 'CALENDAR', label: 'Jadwal Lapangan', icon: 'calendar_month', group: 'OPERASIONAL' },
   { id: 'FINANCE', label: 'Keuangan', icon: 'query_stats', group: 'OPERASIONAL' },
   { id: 'HRIS', label: 'Karyawan & Shift', icon: 'badge', group: 'OPERASIONAL' },
@@ -243,9 +225,14 @@ export default function AdminDashboardPage() {
   const [expenseProof, setExpenseProof] = useState<File | null>(null);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [reviewStatus, setReviewStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>(
-    'PENDING'
+    'ALL'
   );
   const [reviewNotice, setReviewNotice] = useState('');
+  const [adminReviewForm, setAdminReviewForm] = useState({
+    nama: '',
+    rating: 5,
+    komentar: '',
+  });
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [adminBookings, setAdminBookings] = useState<AdminBookingRow[]>([]);
@@ -258,20 +245,8 @@ export default function AdminDashboardPage() {
   const [newHoliday, setNewHoliday] = useState({ date: '', name: '' });
   const [holidayNotice, setHolidayNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [employees, setEmployees] = useState<EmployeeRow[]>([]);
-  const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
-  const [newEmp, setNewEmp] = useState({ nama: '', phone: '', posisi: '' });
-  const [empMessage, setEmpMessage] = useState('');
-  // Form atur shift: hanya satu karyawan yang diedit pada satu waktu.
-  const [shiftEditor, setShiftEditor] = useState<{
-    employeeId: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    notes: string;
-  } | null>(null);
 
-  // Muat kalender + ringkasan keuangan + daftar transaksi + HRIS dari server.
+  // Muat kalender + ringkasan keuangan + daftar transaksi dari server.
   const loadDashboard = useCallback(async (date: string) => {
     setIsLoading(true);
     try {
@@ -287,12 +262,10 @@ export default function AdminDashboardPage() {
         summaryQuery = `start=${iso(start)}&end=${iso(end)}&period=${summaryPeriod}`;
       }
 
-      const [calRes, sumRes, txRes, empRes, attRes, expRes, bookRes, holRes] = await Promise.all([
+      const [calRes, sumRes, txRes, expRes, bookRes, holRes] = await Promise.all([
         fetch(`/api/v1/calendar?date=${date}`),
         fetch(`/api/v1/analytics/summary?${summaryQuery}`),
         fetch(`/api/v1/analytics/transactions?date=${date}`),
-        fetch(`/api/v1/hris/employees?date=${date}`),
-        fetch(`/api/v1/hris/attendance?date=${date}`),
         fetch(`/api/v1/analytics/expenses?date=${date}`),
         fetch(`/api/v1/bookings?scope=admin&date=${date}`),
         fetch(`/api/v1/holidays`),
@@ -300,8 +273,6 @@ export default function AdminDashboardPage() {
       const cal = await calRes.json();
       const sum = await sumRes.json();
       const tx = await txRes.json();
-      const emp = await empRes.json();
-      const att = await attRes.json();
       const exp = await expRes.json();
       const book = await bookRes.json();
       const hol = await holRes.json();
@@ -321,8 +292,6 @@ export default function AdminDashboardPage() {
       if (exp?.success) setExpenses(exp.rows as ExpenseRow[]);
       if (book?.success) setAdminBookings(book.bookings as AdminBookingRow[]);
       if (hol?.success) setHolidays(hol.rows as HolidayRow[]);
-      if (emp?.success) setEmployees(emp.employees as EmployeeRow[]);
-      if (att?.success) setAttendance(att.attendance as AttendanceRow[]);
     } finally {
       setIsLoading(false);
     }
@@ -333,7 +302,7 @@ export default function AdminDashboardPage() {
   }, [selectedDate, loadDashboard]);
 
   // Tab aktif
-  const [activeTab, setActiveTab] = useState<AdminTab>('CALENDAR');
+  const [activeTab, setActiveTab] = useState<AdminTab>('DASHBOARD');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Simulator WhatsApp
@@ -518,6 +487,37 @@ export default function AdminDashboardPage() {
   const occupancyPct = totalSlots > 0 ? Math.round((occupiedCount / totalSlots) * 100) : 0;
   const bookedA = slotsFieldA.filter((s) => s.status === 'BOOKED').length;
   const bookedB = slotsFieldB.filter((s) => s.status === 'BOOKED').length;
+  const totalSlotsA = slotsFieldA.length || 1;
+  const totalSlotsB = slotsFieldB.length || 1;
+  const occupancyA = Math.round((bookedA / totalSlotsA) * 100);
+  const occupancyB = Math.round((bookedB / totalSlotsB) * 100);
+
+  // Komposisi pendapatan & status booking untuk dashboard ringkasan.
+  const parkingRevenueValue = financeSummary?.totalExternalRevenue.parking ?? 0;
+  const otherRevenueValue = financeSummary?.totalExternalRevenue.others ?? 0;
+  const revenueSegments = [
+    { label: 'Booking Lapangan', value: totalBookingRev, color: '#42834B' },
+    { label: 'Parkir', value: parkingRevenueValue, color: '#D97706' },
+    { label: 'Lainnya', value: otherRevenueValue, color: '#64748B' },
+  ].filter((segment) => segment.value > 0);
+  const revenueChartTotal = revenueSegments.reduce((sum, segment) => sum + segment.value, 0);
+  const revenueGradient = (() => {
+    if (revenueSegments.length === 0 || revenueChartTotal === 0) {
+      return 'conic-gradient(#E2E8F0 0% 100%)';
+    }
+    let cursor = 0;
+    const stops = revenueSegments.map((segment) => {
+      const start = cursor;
+      cursor += (segment.value / revenueChartTotal) * 100;
+      return `${segment.color} ${start}% ${cursor}%`;
+    });
+    return `conic-gradient(${stops.join(', ')})`;
+  })();
+  const bookingStatusCounts = {
+    PAID: adminBookings.filter((booking) => booking.status === 'PAID').length,
+    PENDING: adminBookings.filter((booking) => booking.status === 'PENDING').length,
+    CANCELLED: adminBookings.filter((booking) => booking.status === 'CANCELLED').length,
+  };
 
   // Navigasi tanggal operasional tanpa reload halaman.
   const shiftSelectedDate = (days: number) => {
@@ -545,6 +545,14 @@ export default function AdminDashboardPage() {
   );
   const visibleFields: Array<'A' | 'B'> =
     calendarField === 'ALL' ? ['A', 'B'] : [calendarField];
+  const holidayDateSet = new Set(holidays.map((holiday) => holiday.date));
+  const isHoliday = holidayDateSet.has(selectedDate);
+  const fieldAClosedAllDay =
+    (slotsFieldA.length > 0 && slotsFieldA.every((slot) => slot.status === 'BLOCKED')) ||
+    (isHoliday && bookedA === 0);
+  const fieldBClosedAllDay =
+    (slotsFieldB.length > 0 && slotsFieldB.every((slot) => slot.status === 'BLOCKED')) ||
+    (isHoliday && bookedB === 0);
 
   // Filter tabel transaksi (tampilan saja).
   const TX_PER_PAGE = 8;
@@ -815,71 +823,28 @@ export default function AdminDashboardPage() {
     await loadAudit();
   };
 
-  const handleAddEmployee = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newEmp.nama || !newEmp.phone || !newEmp.posisi) return;
-    setEmpMessage('');
-    const res = await fetch('/api/v1/hris/employees', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newEmp),
-    });
-    const data = await res.json();
-    setEmpMessage(data.message || '');
-    if (data.success) {
-      setNewEmp({ nama: '', phone: '', posisi: '' });
-      await loadDashboard(selectedDate);
+  // Admin boleh menambahkan ulasan langsung tanpa antrean verifikasi.
+  const handleCreateReview = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setReviewNotice('');
+    try {
+      const res = await fetch('/api/v1/reviews?scope=admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(adminReviewForm),
+      });
+      const data = await res.json();
+      setReviewNotice(data.message ?? (data.success ? 'Ulasan ditambahkan.' : 'Gagal menambahkan ulasan.'));
+      if (data.success) {
+        setAdminReviewForm({ nama: '', rating: 5, komentar: '' });
+        setReviewStatus('APPROVED');
+        await loadReviews('APPROVED');
+        await loadAudit();
+      }
+    } catch (err: any) {
+      setReviewNotice(`Gagal: ${err.message}`);
     }
   };
-
-  // Aktif/nonaktifkan karyawan.
-  const handleToggleEmployee = async (emp: EmployeeRow) => {
-    await fetch(`/api/v1/hris/employees/${emp.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: emp.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
-    });
-    await loadDashboard(selectedDate);
-  };
-
-  // Simpan shift karyawan pada tanggal yang sedang dilihat.
-  const handleSaveShift = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!shiftEditor) return;
-    setEmpMessage('');
-    const res = await fetch('/api/v1/hris/shifts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        employeeId: shiftEditor.employeeId,
-        date: shiftEditor.date,
-        startTime: shiftEditor.startTime,
-        endTime: shiftEditor.endTime,
-        notes: shiftEditor.notes || undefined,
-      }),
-    });
-    const data = await res.json();
-    setEmpMessage(data.message || (data.success ? 'Shift disimpan.' : 'Gagal menyimpan shift.'));
-    if (data.success) {
-      setShiftEditor(null);
-      await loadDashboard(selectedDate);
-    }
-  };
-
-  // Hapus shift pada tanggal yang sedang dilihat.
-  const handleDeleteShift = async (employeeId: string) => {
-    setEmpMessage('');
-    const res = await fetch(
-      `/api/v1/hris/shifts?employeeId=${encodeURIComponent(employeeId)}&date=${selectedDate}`,
-      { method: 'DELETE' }
-    );
-    const data = await res.json();
-    setEmpMessage(data.message || (data.success ? 'Shift dihapus.' : 'Gagal menghapus shift.'));
-    if (data.success) await loadDashboard(selectedDate);
-  };
-
-  // Peta absensi per karyawan (untuk tab HRIS).
-  const attendanceByEmployee = new Map(attendance.map((a) => [a.employeeId, a]));
 
   // Unduh berkas dari endpoint server (Content-Disposition sudah diatur server).
   const triggerDownload = (url: string) => {
@@ -904,11 +869,6 @@ export default function AdminDashboardPage() {
     triggerDownload(
       `/api/v1/analytics/export?start=${iso(start)}&end=${iso(end)}&format=${format}`
     );
-  };
-
-  // Export rekap absensi (Excel / PDF).
-  const handleExportAttendance = (format: 'xlsx' | 'pdf') => {
-    triggerDownload(`/api/v1/hris/attendance/export?date=${selectedDate}&format=${format}`);
   };
 
   // Kirim pesan ke WA agent/database asli tanpa mengirim chat keluar ke WA.
@@ -989,7 +949,7 @@ export default function AdminDashboardPage() {
 
       <div className="min-h-screen lg:pl-60">
         <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-outline-variant bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3"><button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container lg:hidden"><span className="material-symbols-outlined">menu</span></button><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Admin / {ADMIN_NAV.find((item) => item.id === activeTab)?.label}</p><h1 className="truncate text-lg font-extrabold tracking-tight text-on-surface">{activeTab === 'CALENDAR' ? 'Dashboard Operasional' : ADMIN_NAV.find((item) => item.id === activeTab)?.label}</h1></div></div>
+          <div className="flex min-w-0 items-center gap-3"><button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container lg:hidden"><span className="material-symbols-outlined">menu</span></button><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Admin / {ADMIN_NAV.find((item) => item.id === activeTab)?.label}</p><h1 className="truncate text-lg font-extrabold tracking-tight text-on-surface">{ADMIN_NAV.find((item) => item.id === activeTab)?.label}</h1></div></div>
           <div className="flex items-center gap-2">
             {isLoading && <span className="hidden text-[11px] font-semibold text-secondary sm:inline">Memuat data…</span>}
             <label className="sr-only" htmlFor="dashboard-date">Tanggal operasional</label>
@@ -1000,73 +960,266 @@ export default function AdminDashboardPage() {
 
         <main className="mx-auto max-w-[1540px] space-y-6 p-4 sm:p-6 lg:p-8">
         
-        {/* Ringkasan utama hanya untuk dashboard operasional, bukan setiap menu. */}
-        {activeTab === 'CALENDAR' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Total Revenue */}
-          <div className="bg-surface-container-low border border-outline-variant/15 p-5 rounded-2xl relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-secondary uppercase tracking-wider">Omzet</span>
-              <span className="material-symbols-outlined text-secondary">payments</span>
+        {/* TAB DASHBOARD: ringkasan operasional & laporan singkat */}
+        {activeTab === 'DASHBOARD' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-outline-variant bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold tracking-tight text-on-surface">Ringkasan Operasional</h2>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">
+                    {new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('id-ID', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1 rounded-lg border border-outline-variant p-1">
+                    <button
+                      type="button"
+                      onClick={() => shiftSelectedDate(-1)}
+                      aria-label="Hari sebelumnya"
+                      className="rounded-md p-1.5 text-on-surface-variant hover:bg-surface-container"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(todayISO())}
+                      className="rounded-md px-2.5 py-1.5 text-[11px] font-bold text-on-surface hover:bg-surface-container"
+                    >
+                      Hari ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => shiftSelectedDate(1)}
+                      aria-label="Hari berikutnya"
+                      className="rounded-md p-1.5 text-on-surface-variant hover:bg-surface-container"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 rounded-lg bg-surface-container p-1">
+                    {([
+                      { key: 'DAILY', label: 'Harian' },
+                      { key: 'WEEKLY', label: '7 Hari' },
+                      { key: 'MONTHLY', label: 'Bulan Ini' },
+                    ] as const).map((period) => (
+                      <button
+                        key={period.key}
+                        type="button"
+                        onClick={() => setSummaryPeriod(period.key)}
+                        className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          summaryPeriod === period.key
+                            ? 'bg-secondary text-on-secondary'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        {period.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-            {isLoading ? (
-              <Skeleton className="mt-3 h-7 w-36" />
-            ) : (
-              <p className="text-2xl font-extrabold text-on-surface mt-2">
-                Rp {grandTotalRev.toLocaleString('id-ID')}
-              </p>
-            )}
-              <p className="text-xs text-on-surface-variant mt-1">{periodLabel} · Booking Rp {totalBookingRev.toLocaleString('id-ID')}</p>
-          </div>
 
-          {/* Card 2: Parking Revenue (Synced via WhatsApp) */}
-          <div className="bg-surface-container-low border border-outline-variant/15 p-5 rounded-2xl relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Booking Lunas</span>
-              <span className="material-symbols-outlined text-secondary">confirmation_number</span>
-            </div>
-            {isLoading ? (
-              <Skeleton className="mt-3 h-7 w-32" />
-            ) : (
-              <p className="text-2xl font-extrabold text-on-surface mt-2">
-                {bookingCount}
-              </p>
-            )}
-            <p className="mt-1 text-[11px] text-on-surface-variant">Jumlah transaksi booking lunas · {periodLabel.toLowerCase()}</p>
-          </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-secondary">Omzet</span>
+                  <span className="material-symbols-outlined text-secondary">payments</span>
+                </div>
+                {isLoading ? (
+                  <Skeleton className="mt-3 h-7 w-36" />
+                ) : (
+                  <p className="mt-2 text-2xl font-extrabold text-on-surface">
+                    Rp {grandTotalRev.toLocaleString('id-ID')}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  {periodLabel} · Booking Rp {totalBookingRev.toLocaleString('id-ID')}
+                </p>
+              </div>
 
-          {/* Card 3: Pitch Occupancy */}
-          <div className="bg-surface-container-low border border-outline-variant/15 p-5 rounded-2xl relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-primary uppercase tracking-wider">Okupansi Lapangan</span>
-              <span className="material-symbols-outlined text-primary">sports_soccer</span>
-            </div>
-            {isLoading ? (
-              <Skeleton className="mt-3 h-7 w-28" />
-            ) : (
-              <p className="text-2xl font-extrabold text-on-surface mt-2">{occupancyPct}% Terisi</p>
-            )}
-            <p className="text-xs text-on-surface-variant mt-1">
-              Lapangan A: {bookedA} slot | Lapangan B: {bookedB} slot
-            </p>
-          </div>
+              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    Booking Lunas
+                  </span>
+                  <span className="material-symbols-outlined text-secondary">confirmation_number</span>
+                </div>
+                {isLoading ? (
+                  <Skeleton className="mt-3 h-7 w-32" />
+                ) : (
+                  <p className="mt-2 text-2xl font-extrabold text-on-surface">{bookingCount}</p>
+                )}
+                <p className="mt-1 text-[11px] text-on-surface-variant">
+                  Jumlah transaksi booking lunas · {periodLabel.toLowerCase()}
+                </p>
+              </div>
 
-          {/* Card 4: Staf & Shift */}
-          <div className="bg-surface-container-low border border-outline-variant/15 p-5 rounded-2xl relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Saldo Bersih</span>
-              <span className="material-symbols-outlined text-on-surface-variant">account_balance_wallet</span>
+              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                    Okupansi Lapangan
+                  </span>
+                  <span className="material-symbols-outlined text-primary">sports_soccer</span>
+                </div>
+                {isLoading ? (
+                  <Skeleton className="mt-3 h-7 w-28" />
+                ) : (
+                  <p className="mt-2 text-2xl font-extrabold text-on-surface">{occupancyPct}% Terisi</p>
+                )}
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Lapangan A: {bookedA} slot | Lapangan B: {bookedB} slot
+                </p>
+              </div>
+
+              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    Saldo Bersih
+                  </span>
+                  <span className="material-symbols-outlined text-on-surface-variant">
+                    account_balance_wallet
+                  </span>
+                </div>
+                {isLoading ? (
+                  <Skeleton className="mt-3 h-7 w-28" />
+                ) : (
+                  <p
+                    className={`mt-2 text-2xl font-extrabold ${
+                      netBalance >= 0 ? 'text-on-surface' : 'text-error'
+                    }`}
+                  >
+                    Rp {netBalance.toLocaleString('id-ID')}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Pendapatan dikurangi pengeluaran · {periodLabel}
+                </p>
+              </div>
             </div>
-            {isLoading ? (
-              <Skeleton className="mt-3 h-7 w-28" />
-            ) : (
-              <p className="text-2xl font-extrabold text-on-surface mt-2">
-                Rp {netBalance.toLocaleString('id-ID')}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-on-surface-variant">Pendapatan dikurangi pengeluaran · {periodLabel}</p>
+
+            <div className="grid gap-4 xl:grid-cols-3">
+              <div className="rounded-2xl border border-outline-variant bg-white p-5 xl:col-span-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-on-surface">Komposisi Pendapatan</h3>
+                    <p className="text-[11px] text-on-surface-variant">{periodLabel}</p>
+                  </div>
+                  <span className="material-symbols-outlined text-secondary">donut_large</span>
+                </div>
+                <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+                  <div
+                    className="relative h-44 w-44 shrink-0 rounded-full"
+                    style={{ background: revenueGradient }}
+                    role="img"
+                    aria-label={`Total pendapatan Rp ${revenueChartTotal.toLocaleString('id-ID')}`}
+                  >
+                    <div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-white text-center">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Total
+                      </span>
+                      <span className="text-lg font-extrabold text-on-surface">
+                        Rp {revenueChartTotal.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full space-y-3">
+                    {revenueSegments.length === 0 ? (
+                      <p className="rounded-lg bg-surface-container px-3 py-4 text-center text-xs text-on-surface-variant">
+                        Belum ada pendapatan pada periode ini.
+                      </p>
+                    ) : (
+                      revenueSegments.map((segment) => (
+                        <div key={segment.label}>
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <span className="flex items-center gap-2 font-semibold text-on-surface">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: segment.color }}
+                              />
+                              {segment.label}
+                            </span>
+                            <span className="font-mono font-bold text-on-surface">
+                              Rp {segment.value.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-container">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${revenueChartTotal ? (segment.value / revenueChartTotal) * 100 : 0}%`,
+                                backgroundColor: segment.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-outline-variant bg-white p-5">
+                <h3 className="text-sm font-extrabold text-on-surface">Status Booking</h3>
+                <p className="text-[11px] text-on-surface-variant">Berdasarkan tanggal terpilih</p>
+                <div className="mt-4 space-y-3">
+                  {[
+                    { key: 'PAID', label: 'Lunas', color: 'bg-secondary', value: bookingStatusCounts.PAID },
+                    { key: 'PENDING', label: 'Menunggu', color: 'bg-tertiary', value: bookingStatusCounts.PENDING },
+                    { key: 'CANCELLED', label: 'Dibatalkan', color: 'bg-slate-400', value: bookingStatusCounts.CANCELLED },
+                  ].map((status) => {
+                    const total = Math.max(adminBookings.length, 1);
+                    return (
+                      <div key={status.key}>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-on-surface">{status.label}</span>
+                          <span className="font-mono font-bold text-on-surface">{status.value}</span>
+                        </div>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-container">
+                          <div
+                            className={`h-full rounded-full ${status.color}`}
+                            style={{ width: `${(status.value / total) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-5 rounded-xl bg-surface-container p-3 text-[11px] text-on-surface-variant">
+                  Total booking: <strong className="text-on-surface">{adminBookings.length}</strong> · Transaksi:{' '}
+                  <strong className="text-on-surface">{recentTransactions.length}</strong> · Pengeluaran:{' '}
+                  <strong className="text-on-surface">{expenses.length}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              {[
+                { label: 'Lapangan A', booked: bookedA, total: totalSlotsA, pct: occupancyA, tone: 'bg-secondary' },
+                { label: 'Lapangan B', booked: bookedB, total: totalSlotsB, pct: occupancyB, tone: 'bg-primary' },
+              ].map((field) => (
+                <div key={field.label} className="rounded-2xl border border-outline-variant bg-white p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-extrabold text-on-surface">{field.label}</h3>
+                    <span className="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface-variant">
+                      {field.booked} / {field.total} slot
+                    </span>
+                  </div>
+                  <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-surface-container">
+                    <div className={`h-full rounded-full ${field.tone}`} style={{ width: `${field.pct}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-on-surface-variant">{field.pct}% terisi pada tanggal terpilih.</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
         )}
 
         {/* TAB 1: ADVANCED CALENDAR WITH COLOR CODING */}
@@ -1151,7 +1304,15 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-3.5 h-3.5 rounded bg-zinc-950 border border-zinc-700"></span>
-                  <span>Hitam = Tutup / Maintenance (Manual Block)</span>
+                  <span>Hitam = Libur / Tidak Ada Kegiatan Sehari Penuh</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-amber-200 border border-amber-400"></span>
+                  <span>Amber = Blokir Manual Jam Ganjil</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-orange-200 border border-orange-400"></span>
+                  <span>Oranye = Blokir Manual Jam Genap</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-3.5 h-3.5 rounded bg-blue-600"></span>
@@ -1163,7 +1324,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               <div className="text-[11px] text-on-surface-variant">
-                *Klik slot kosong/tutup untuk mengubah status blokir manual.
+                *Klik slot kosong/blokir manual untuk mengubah status. Hitam otomatis untuk hari libur atau lapangan tutup sehari penuh.
               </div>
             </div>
 
@@ -1185,7 +1346,7 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {slotsFieldA.map((slot) => {
-                    const colorData = determineSlotColor(slot.status, slot.hour);
+                    const colorData = determineSlotColor(slot.status, slot.hour, fieldAClosedAllDay);
                     return (
                       <button
                         key={slot.hour}
@@ -1235,7 +1396,7 @@ export default function AdminDashboardPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {slotsFieldB.map((slot) => {
-                    const colorData = determineSlotColor(slot.status, slot.hour);
+                    const colorData = determineSlotColor(slot.status, slot.hour, fieldBClosedAllDay);
                     return (
                       <button
                         key={slot.hour}
@@ -1658,102 +1819,117 @@ export default function AdminDashboardPage() {
         {/* TAB 2: FINANCIAL ANALYTICS & GOOGLE SHEETS RECONCILIATION */}
         {activeTab === 'FINANCE' && (
           <div className="space-y-6 rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 sm:p-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-              <div className="min-w-0">
-                <h2 className="font-bold text-lg text-on-surface">Rekap Transaksi &amp; Sinkronisasi Keuangan</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Setiap transaksi booking lunas &amp; laporan parkir otomatis dialirkan ke master Google Sheets melalui webhook n8n.
-                </p>
-              </div>
+            <details className="group rounded-xl border border-outline-variant/20 bg-white">
+              <summary className="flex cursor-pointer list-none flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="font-bold text-lg text-on-surface">
+                    Rekap Transaksi &amp; Sinkronisasi
+                  </h2>
+                  <p className="text-xs text-on-surface-variant">
+                    Buka untuk mengatur Google Sheets, ekspor laporan, dan sinkronisasi.
+                  </p>
+                </div>
+                <span className="material-symbols-outlined text-on-surface-variant transition-transform group-open:rotate-180">
+                  expand_more
+                </span>
+              </summary>
 
-              <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-                <button
-                  onClick={() => handleToggleService('sheets')}
-                  disabled={serviceBusy !== null}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 ${
-                    serviceSettings?.sheetsSyncEnabled
-                      ? 'bg-secondary text-on-secondary'
-                      : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
-                  }`}
-                  title="Aktifkan hanya setelah Admin login"
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    {serviceSettings?.sheetsSyncEnabled ? 'toggle_on' : 'toggle_off'}
-                  </span>
-                  <span>
-                    {serviceBusy === 'sheets'
-                      ? 'Menyimpan...'
-                      : serviceSettings?.sheetsSyncEnabled
-                        ? 'Sheets Aktif'
-                        : 'Sheets Nonaktif'}
-                  </span>
-                </button>
-                <div
-                  className={`flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-surface-container px-3 py-1.5 text-[11px] font-medium ${
-                    n8nActive ? 'text-secondary' : 'text-on-surface-variant'
-                  }`}
-                  title={syncInfo?.logs[0]?.message ?? ''}
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    {n8nActive ? 'cloud_done' : 'cloud_off'}
-                  </span>
-                  <span>
-                    {!syncInfo
-                      ? 'Memeriksa sinkronisasi...'
-                      : n8nActive
-                        ? `Sinkron Sheets aktif · ${syncInfo.stats.total - syncInfo.stats.failed}/${syncInfo.stats.total} sukses`
-                        : syncInfo.configured.sheets
-                          ? 'Sinkron Sheets dinonaktifkan Admin'
-                          : 'Webhook Google Sheets belum dikonfigurasi'}
-                  </span>
+              <div className="border-t border-outline-variant/20 p-4">
+                <div className="flex w-full flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => handleToggleService('sheets')}
+                    disabled={serviceBusy !== null}
+                    aria-pressed={Boolean(serviceSettings?.sheetsSyncEnabled)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 ${
+                      serviceSettings?.sheetsSyncEnabled
+                        ? 'bg-secondary text-on-secondary'
+                        : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
+                    }`}
+                    title="Aktifkan hanya setelah Admin login"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">
+                      {serviceSettings?.sheetsSyncEnabled ? 'toggle_on' : 'toggle_off'}
+                    </span>
+                    <span>
+                      {serviceBusy === 'sheets'
+                        ? 'Menyimpan...'
+                        : serviceSettings?.sheetsSyncEnabled
+                          ? 'Sheets Aktif'
+                          : 'Sheets Nonaktif'}
+                    </span>
+                  </button>
+                  <div
+                    className={`flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-surface-container px-3 py-1.5 text-[11px] font-medium ${
+                      n8nActive ? 'text-secondary' : 'text-on-surface-variant'
+                    }`}
+                    title={syncInfo?.logs[0]?.message ?? ''}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">
+                      {n8nActive ? 'cloud_done' : 'cloud_off'}
+                    </span>
+                    <span>
+                      {!syncInfo
+                        ? 'Memeriksa sinkronisasi...'
+                        : n8nActive
+                          ? `Sinkronisasi Sheets AKTIF · ${syncInfo.stats.total - syncInfo.stats.failed}/${syncInfo.stats.total} sukses`
+                          : syncInfo.configured.sheets
+                            ? 'Sinkronisasi Sheets NONAKTIF'
+                            : 'Webhook Google Sheets belum dikonfigurasi'}
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleTestWebhook}
+                    disabled={syncTesting}
+                    className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">bolt</span>
+                    <span>{syncTesting ? 'Menguji...' : 'Uji Webhook'}</span>
+                  </button>
+                  <button
+                    onClick={handleSyncSheets}
+                    disabled={syncBusy || !serviceSettings?.sheetsSyncEnabled}
+                    className="px-3 py-1.5 rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    title={
+                      serviceSettings?.sheetsSyncEnabled
+                        ? 'Kirim transaksi yang belum tersinkron ke Google Sheets via n8n'
+                        : 'Aktifkan sakelar Sheets terlebih dahulu'
+                    }
+                  >
+                    <span className="material-symbols-outlined text-[16px]">sync</span>
+                    <span>
+                      {syncBusy
+                        ? 'Menyinkronkan...'
+                        : `Sinkron Sheets${
+                            syncInfo?.pending
+                              ? ` (${syncInfo.pending.revenue + syncInfo.pending.expense})`
+                              : ''
+                          }`}
+                    </span>
+                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-container">
+                    {([
+                      { key: 'csv', label: 'CSV' },
+                      { key: 'xlsx', label: 'Excel' },
+                      { key: 'pdf', label: 'PDF' },
+                    ] as const).map((f) => (
+                      <button
+                        key={f.key}
+                        onClick={() => handleExportFinance(f.key)}
+                        className="px-3 py-1.5 bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <span>{f.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <button
-                  onClick={handleTestWebhook}
-                  disabled={syncTesting}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                >
-                  <span className="material-symbols-outlined text-[16px]">bolt</span>
-                  <span>{syncTesting ? 'Menguji...' : 'Uji Webhook'}</span>
-                </button>
-                <button
-                  onClick={handleSyncSheets}
-                  disabled={syncBusy || !serviceSettings?.sheetsSyncEnabled}
-                  className="px-3 py-1.5 rounded-lg bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                  title={
-                    serviceSettings?.sheetsSyncEnabled
-                      ? 'Kirim transaksi yang belum tersinkron ke Google Sheets via n8n'
-                      : 'Aktifkan sakelar Sheets terlebih dahulu'
-                  }
-                >
-                  <span className="material-symbols-outlined text-[16px]">sync</span>
-                  <span>
-                    {syncBusy
-                      ? 'Menyinkronkan...'
-                      : `Sinkron Sheets${
-                          syncInfo?.pending
-                            ? ` (${syncInfo.pending.revenue + syncInfo.pending.expense})`
-                            : ''
-                        }`}
-                  </span>
-                </button>
-                <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-container">
-                  {([
-                    { key: 'csv', label: 'CSV' },
-                    { key: 'xlsx', label: 'Excel' },
-                    { key: 'pdf', label: 'PDF' },
-                  ] as const).map((f) => (
-                    <button
-                      key={f.key}
-                      onClick={() => handleExportFinance(f.key)}
-                      className="px-3 py-1.5 bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">download</span>
-                      <span>{f.label}</span>
-                    </button>
-                  ))}
-                </div>
+                {syncNotice && (
+                  <p className="mt-3 rounded-lg bg-surface-container p-2.5 text-xs text-on-surface-variant">
+                    {syncNotice}
+                  </p>
+                )}
               </div>
-            </div>
+            </details>
 
             {/* Ringkasan arus kas (ledger) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2151,68 +2327,6 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            {/* Panel sinkronisasi n8n */}
-            <div className="rounded-xl border border-outline-variant/20 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-bold text-sm text-on-surface">Riwayat Sinkronisasi n8n</h3>
-                <button
-                  onClick={loadSync}
-                  className="text-xs text-secondary font-semibold hover:underline flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-[14px]">refresh</span>
-                  <span>Muat ulang</span>
-                </button>
-              </div>
-
-              {syncNotice && (
-                <p className="text-xs text-on-surface-variant bg-surface-container rounded-lg p-2.5">
-                  {syncNotice}
-                </p>
-              )}
-
-              {serviceNotice && (
-                <p className="text-xs text-on-surface-variant bg-surface-container rounded-lg p-2.5">
-                  {serviceNotice}
-                </p>
-              )}
-
-              {!syncInfo || syncInfo.logs.length === 0 ? (
-                <p className="text-xs text-on-surface-variant">
-                  Belum ada riwayat sinkronisasi. Klik <strong>Uji Webhook</strong> untuk mencoba.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {syncInfo.logs.map((l) => (
-                    <li
-                      key={l.id}
-                      className="flex items-start justify-between gap-3 text-xs bg-surface-container/60 rounded-lg p-2.5"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`material-symbols-outlined text-[15px] ${
-                              l.ok ? 'text-secondary' : 'text-error'
-                            }`}
-                          >
-                            {l.ok ? 'check_circle' : 'error'}
-                          </span>
-                          <span className="font-bold text-on-surface">{l.event}</span>
-                          {l.targetHost && (
-                            <span className="text-on-surface-variant font-mono">→ {l.targetHost}</span>
-                          )}
-                        </div>
-                        <p className="text-on-surface-variant">{l.message}</p>
-                      </div>
-                      <div className="text-right text-[11px] text-on-surface-variant whitespace-nowrap">
-                        <div>{fmtWibTime(l.createdAt)} WIB</div>
-                        <div>{l.attempts}x · {l.durationMs ?? 0} ms</div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
             {/* Hari libur → tarif WEEKEND_HOLIDAY */}
             <div className="space-y-3 border-t border-outline-variant/20 pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2280,235 +2394,8 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 3: MINI-HRIS & ATTENDANCE */}
-        {activeTab === 'HRIS' && (
-          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="font-bold text-lg text-on-surface">Mini-HRIS: Jadwal Shift &amp; Log Kehadiran Karyawan</h2>
-                <p className="text-xs text-on-surface-variant">
-                  Presensi berbasis foto selfie dengan verifikasi timestamp server (anti-backdating).
-                </p>
-              </div>
-              <span className="text-xs px-3 py-1.5 rounded-lg bg-surface-container text-on-surface-variant">
-                {employees.length} karyawan
-              </span>
-            </div>
-
-            {/* Export rekap absensi */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-on-surface-variant">Export absensi {selectedDate}:</span>
-              {([
-                { key: 'xlsx', label: 'Excel' },
-                { key: 'pdf', label: 'PDF' },
-              ] as const).map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => handleExportAttendance(f.key)}
-                  className="px-3 py-1.5 bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all"
-                >
-                  <span className="material-symbols-outlined text-[16px]">download</span>
-                  <span>{f.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Form tambah karyawan */}
-            <form
-              onSubmit={handleAddEmployee}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-surface-container border border-outline-variant/20"
-            >
-              <input
-                value={newEmp.nama}
-                onChange={(e) => setNewEmp({ ...newEmp, nama: e.target.value })}
-                placeholder="Nama karyawan"
-                className="bg-surface-container-low border border-outline-variant/30 rounded-lg px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-secondary"
-              />
-              <input
-                value={newEmp.phone}
-                onChange={(e) => setNewEmp({ ...newEmp, phone: e.target.value })}
-                placeholder="No. WhatsApp (62812…)"
-                className="bg-surface-container-low border border-outline-variant/30 rounded-lg px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-secondary"
-              />
-              <input
-                value={newEmp.posisi}
-                onChange={(e) => setNewEmp({ ...newEmp, posisi: e.target.value })}
-                placeholder="Posisi"
-                className="bg-surface-container-low border border-outline-variant/30 rounded-lg px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-secondary"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-secondary text-on-secondary text-xs font-bold hover:opacity-90 transition-opacity py-2"
-              >
-                + Tambah Karyawan
-              </button>
-            </form>
-            {empMessage && <p className="text-xs text-secondary">{empMessage}</p>}
-
-            {/* Kartu karyawan dinamis */}
-            {employees.length === 0 ? (
-              <p className="text-xs text-on-surface-variant">Belum ada karyawan.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {employees.map((emp) => {
-                  const att = attendanceByEmployee.get(emp.id);
-                  const initials = emp.nama
-                    .split(' ')
-                    .map((w) => w[0])
-                    .slice(0, 2)
-                    .join('')
-                    .toUpperCase();
-                  return (
-                    <div
-                      key={emp.id}
-                      className="p-4 rounded-xl bg-surface-container border border-outline-variant/20 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold flex-shrink-0">
-                            {initials}
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="font-bold text-sm text-on-surface truncate">{emp.nama}</h3>
-                            <p className="text-xs text-on-surface-variant truncate">{emp.posisi}</p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => handleToggleEmployee(emp)}
-                          title={emp.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
-                          className={`text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 ${
-                            emp.status === 'ACTIVE'
-                              ? 'bg-secondary-container text-on-secondary-container'
-                              : 'bg-surface-container-high text-on-surface-variant'
-                          }`}
-                        >
-                          {emp.status}
-                        </button>
-                      </div>
-
-                      {/* Penjadwalan shift (PRD G-4) */}
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-on-surface-variant">Shift {selectedDate}:</span>
-                        <span className="flex items-center gap-2">
-                          <button
-                            onClick={() =>
-                              setShiftEditor({
-                                employeeId: emp.id,
-                                date: selectedDate,
-                                startTime: '08:00',
-                                endTime: '16:00',
-                                notes: '',
-                              })
-                            }
-                            className="font-bold text-primary hover:underline"
-                          >
-                            Atur Shift
-                          </button>
-                          {emp.shift && (
-                            <button
-                              onClick={() => handleDeleteShift(emp.id)}
-                              className="font-bold text-error hover:underline"
-                            >
-                              Hapus
-                            </button>
-                          )}
-                        </span>
-                      </div>
-
-                      {shiftEditor?.employeeId === emp.id && (
-                        <form
-                          onSubmit={handleSaveShift}
-                          className="space-y-2 rounded-lg bg-surface-container-high/50 p-3"
-                        >
-                          <input
-                            type="date"
-                            value={shiftEditor.date}
-                            onChange={(e) => setShiftEditor({ ...shiftEditor, date: e.target.value })}
-                            className="w-full bg-surface-container-low border border-outline-variant/30 rounded-lg px-2 py-1.5 text-xs text-on-surface"
-                          />
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="time"
-                              value={shiftEditor.startTime}
-                              onChange={(e) =>
-                                setShiftEditor({ ...shiftEditor, startTime: e.target.value })
-                              }
-                              className="bg-surface-container-low border border-outline-variant/30 rounded-lg px-2 py-1.5 text-xs text-on-surface"
-                            />
-                            <input
-                              type="time"
-                              value={shiftEditor.endTime}
-                              onChange={(e) =>
-                                setShiftEditor({ ...shiftEditor, endTime: e.target.value })
-                              }
-                              className="bg-surface-container-low border border-outline-variant/30 rounded-lg px-2 py-1.5 text-xs text-on-surface"
-                            />
-                          </div>
-                          <input
-                            value={shiftEditor.notes}
-                            onChange={(e) => setShiftEditor({ ...shiftEditor, notes: e.target.value })}
-                            placeholder="Catatan (opsional)"
-                            className="w-full bg-surface-container-low border border-outline-variant/30 rounded-lg px-2 py-1.5 text-xs text-on-surface"
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              type="submit"
-                              className="flex-1 rounded-lg bg-secondary text-on-secondary text-xs font-bold py-1.5 hover:opacity-90"
-                            >
-                              Simpan
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShiftEditor(null)}
-                              className="flex-1 rounded-lg bg-surface-container text-on-surface text-xs font-bold py-1.5 hover:bg-surface-container-high"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        </form>
-                      )}
-
-                      <div className="border-t border-outline-variant/15 pt-2 text-xs space-y-1">
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-variant">Shift Hari Ini:</span>
-                          <span className="font-semibold text-secondary">{emp.shift || '—'}</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-on-surface-variant">Clock-In:</span>
-                          <span className="font-mono text-on-surface flex items-center gap-2">
-                            {att ? fmtWibTime(att.clockInAt) : 'Belum absen'}
-                            {att?.photoUrl && (
-                              <a href={att.photoUrl} target="_blank" rel="noreferrer" title="Lihat foto selfie">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={att.photoUrl}
-                                  alt="Selfie absensi"
-                                  className="w-7 h-7 rounded object-cover border border-outline-variant/30"
-                                />
-                              </a>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-variant">Clock-Out:</span>
-                          <span className="font-mono text-on-surface">
-                            {att?.clockOutAt ? fmtWibTime(att.clockOutAt) : '—'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-variant">Status:</span>
-                          <span className={`font-bold ${att?.status === 'LATE' ? 'text-tertiary' : 'text-secondary'}`}>
-                            {att ? (att.status === 'LATE' ? 'Terlambat' : 'Tepat Waktu') : 'Belum Hadir'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+        {/* TAB 3: JADWAL SHIFT KARYAWAN */}
+        {activeTab === 'HRIS' && <HrisPanel selectedDate={selectedDate} />}
 
         {/* TAB 4: WHATSAPP BOT */}
         {activeTab === 'WA_SIMULATOR' && (
@@ -2679,10 +2566,10 @@ export default function AdminDashboardPage() {
           <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-bold text-lg text-on-surface">Verifikasi Ulasan</h2>
+                <h2 className="font-bold text-lg text-on-surface">Kelola Ulasan</h2>
                 <p className="text-xs text-on-surface-variant">
-                  Hanya ulasan berstatus <strong>APPROVED</strong> yang tampil di halaman publik
-                  <span className="font-mono"> /ulasan</span>.
+                  Ulasan yang ditambahkan admin langsung tampil di halaman publik{' '}
+                  <span className="font-mono">/ulasan</span> tanpa perlu verifikasi.
                 </p>
               </div>
               <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-container">
@@ -2707,6 +2594,47 @@ export default function AdminDashboardPage() {
                 {reviewNotice}
               </p>
             )}
+
+            <form
+              onSubmit={handleCreateReview}
+              className="grid gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-6"
+            >
+              <input
+                value={adminReviewForm.nama}
+                onChange={(event) =>
+                  setAdminReviewForm({ ...adminReviewForm, nama: event.target.value })
+                }
+                placeholder="Nama pelanggan"
+                className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary sm:col-span-2"
+              />
+              <select
+                value={adminReviewForm.rating}
+                onChange={(event) =>
+                  setAdminReviewForm({ ...adminReviewForm, rating: Number(event.target.value) })
+                }
+                className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary"
+              >
+                {[5, 4, 3, 2, 1].map((rating) => (
+                  <option key={rating} value={rating}>
+                    {'★'.repeat(rating)} ({rating})
+                  </option>
+                ))}
+              </select>
+              <input
+                value={adminReviewForm.komentar}
+                onChange={(event) =>
+                  setAdminReviewForm({ ...adminReviewForm, komentar: event.target.value })
+                }
+                placeholder="Isi ulasan (langsung tayang)"
+                className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary sm:col-span-2"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-secondary px-3 py-2 text-xs font-bold text-on-secondary transition hover:opacity-90"
+              >
+                + Tambah Ulasan
+              </button>
+            </form>
 
             {reviews.length === 0 ? (
               <p className="rounded-xl border border-dashed border-outline-variant/30 p-8 text-center text-xs text-on-surface-variant">

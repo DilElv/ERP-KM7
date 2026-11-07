@@ -5,10 +5,11 @@
  * Meliputi verifikasi selfie dan proteksi anti-backdating.
  */
 
-import { nowWibHourMinute, todayISO } from '@/lib/date';
+import { nowWibHourMinute, todayISO, wibDateOffset } from '@/lib/date';
 import {
   createAttendance,
   findAttendance,
+  getShiftForEmployeeDate,
   setClockOut,
   type AttendanceView,
 } from '@/lib/repo/hris.repo';
@@ -81,7 +82,24 @@ export class AttendanceService {
     }
 
     const { hour, minute } = nowWibHourMinute(serverTime);
-    const isLate = hour > LATE_AFTER.hour || (hour === LATE_AFTER.hour && minute > LATE_AFTER.minute);
+
+    // Toleransi mengikuti jam mulai shift hari itu (Pagi/Siang/Sore/Malam).
+    // Bila belum ada jadwal, gunakan batas lama 08:15.
+    const shift = await getShiftForEmployeeDate(input.employeeId, dateStr);
+    let lateHour = LATE_AFTER.hour;
+    let lateMinute = LATE_AFTER.minute;
+    if (shift) {
+      const [startHour, startMinute] = shift.startTime.split(':').map(Number);
+      if (Number.isFinite(startHour) && Number.isFinite(startMinute)) {
+        lateHour = startHour;
+        lateMinute = startMinute + 15;
+        if (lateMinute >= 60) {
+          lateHour += Math.floor(lateMinute / 60);
+          lateMinute %= 60;
+        }
+      }
+    }
+    const isLate = hour > lateHour || (hour === lateHour && minute > lateMinute);
 
     const view = await createAttendance({
       employeeId: input.employeeId,
@@ -105,7 +123,18 @@ export class AttendanceService {
   /** Catat kepulangan (clock-out). */
   async clockOut(employeeId: string): Promise<{ success: boolean; message: string }> {
     const dateStr = todayISO();
-    const existing = await findAttendance(employeeId, dateStr);
+    let existing = await findAttendance(employeeId, dateStr);
+
+    // Shift malam (22:00–06:00) clock-out setelah tengah malam: cari absensi
+    // hari sebelumnya yang masih terbuka dan belum melewati 16 jam.
+    if (!existing) {
+      const previous = await findAttendance(employeeId, wibDateOffset(-1));
+      const openShift =
+        previous &&
+        !previous.clockOutAt &&
+        Date.now() - new Date(previous.clockInAt).getTime() <= 16 * 60 * 60 * 1000;
+      if (openShift) existing = previous;
+    }
 
     if (!existing) {
       return { success: false, message: 'Belum ada data clock-in untuk hari ini.' };

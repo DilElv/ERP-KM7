@@ -53,8 +53,8 @@ export function ReviewForm() {
     >
       <h3 className="text-lg font-bold text-[#0A1A2F]">Tulis Ulasan</h3>
       <p className="mt-1 text-[13px] leading-relaxed text-[#5C6B7F]">
-        Ulasan akan tampil setelah diverifikasi admin. Sertakan kode booking agar ulasan
-        ditandai sebagai pelanggan terverifikasi.
+        Ulasan akan ditampilkan setelah dikelola admin. Sertakan kode booking agar ulasan
+        ditandai sebagai pelanggan KM7.
       </p>
 
       <div className="mt-5">

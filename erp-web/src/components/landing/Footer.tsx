@@ -4,7 +4,6 @@ import { BRAND, CONTACT_WA, NAV_LINKS, OPERATING_HOURS } from '@/lib/landing-dat
 const SOCIAL = [
   { icon: 'photo_camera', href: BRAND.instagram, title: 'Instagram' },
   { icon: 'chat', href: CONTACT_WA, title: 'WhatsApp' },
-  { icon: 'mail', href: `mailto:${BRAND.email}`, title: 'Email' },
 ];
 
 /** Footer navy dengan brand, navigasi, kontak, dan jam operasional. */
@@ -90,11 +89,11 @@ export function Footer() {
                 {BRAND.phoneDisplay}
               </a>
               <a
-                href={`mailto:${BRAND.email}`}
+                href={CONTACT_WA}
                 className="flex items-center gap-2.5 text-sm text-white/65 transition-colors hover:text-[#3DDCAB]"
               >
-                <span className="material-symbols-outlined text-[18px] text-[#12B886]">mail</span>
-                {BRAND.email}
+                <span className="material-symbols-outlined text-[18px] text-[#12B886]">chat</span>
+                WhatsApp Resmi
               </a>
             </div>
 

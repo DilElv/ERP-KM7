@@ -6,7 +6,6 @@ const CONTACTS = [
   { icon: 'location_on', label: 'Alamat', value: BRAND.address },
   { icon: 'phone', label: 'Telepon', value: BRAND.phoneDisplay, href: `tel:+${BRAND.phoneRaw}` },
   { icon: 'chat', label: 'WhatsApp', value: BRAND.phoneDisplay, href: CONTACT_WA },
-  { icon: 'mail', label: 'Email', value: BRAND.email, href: `mailto:${BRAND.email}` },
   { icon: 'public', label: 'Instagram', value: '@km7minisoccer', href: BRAND.instagram },
 ];
 

@@ -6,7 +6,7 @@ import { getApprovedReviews, getReviewStats, type ReviewRecord, type ReviewStats
 export const metadata: Metadata = {
   title: 'Ulasan Komunitas — KM7 Minisoccer Arena',
   description:
-    'Ulasan terverifikasi komunitas sepak bola yang bermain di KM7 Minisoccer Arena, Serpong Utara, Tangerang Selatan.',
+    'Ulasan komunitas sepak bola yang bermain di KM7 Minisoccer Arena, Pondok Jagung, Serpong Utara, Tangerang Selatan.',
 };
 
 // Ulasan dibaca dari database setiap request agar hasil verifikasi admin
@@ -73,8 +73,8 @@ export default async function UlasanPage() {
                   </div>
                   <p className="mt-1.5 text-xs text-[#5C6B7F]">
                     {stats.count > 0
-                      ? `${stats.count} ulasan terverifikasi`
-                      : 'Belum ada ulasan terverifikasi'}
+                      ? `${stats.count} ulasan ditampilkan`
+                      : 'Belum ada ulasan'}
                   </p>
                 </div>
 
@@ -113,8 +113,8 @@ export default async function UlasanPage() {
                   </span>
                   <h3 className="mt-3 text-lg font-bold text-[#0A1A2F]">Belum ada ulasan</h3>
                   <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5C6B7F]">
-                    Jadilah yang pertama berbagi pengalaman. Ulasan akan tampil di sini setelah
-                    disetujui admin.
+                    Jadilah yang pertama berbagi pengalaman. Ulasan yang ditampilkan dikelola
+                    langsung oleh admin KM7.
                   </p>
                 </div>
               ) : (
@@ -140,9 +140,9 @@ export default async function UlasanPage() {
                           <Stars value={r.rating} />
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F7F1] px-2 py-0.5 text-[10px] font-bold text-[#0B7A5C]">
                             <span className="material-symbols-outlined text-[12px]">
-                              verified
+                              reviews
                             </span>
-                            Terverifikasi
+                            Ulasan KM7
                           </span>
                         </div>
                       </div>

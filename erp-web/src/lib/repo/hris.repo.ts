@@ -202,6 +202,23 @@ export async function listShifts(
   }));
 }
 
+/** Shift seorang karyawan pada satu tanggal (untuk toleransi absensi). */
+export async function getShiftForEmployeeDate(
+  employeeId: string,
+  date: string
+): Promise<ShiftView | undefined> {
+  const row = await prisma.shift.findFirst({
+    where: { employeeId, shiftDate: toDbDate(date) },
+  });
+  if (!row) return undefined;
+  return {
+    date: fromDbDate(row.shiftDate),
+    startTime: row.startTime,
+    endTime: row.endTime,
+    notes: row.notes ?? undefined,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Absensi                                                             */
 /* ------------------------------------------------------------------ */

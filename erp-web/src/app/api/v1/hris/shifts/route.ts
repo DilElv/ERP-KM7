@@ -58,7 +58,15 @@ export async function POST(req: Request) {
     if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime)) {
       return badRequest('Format jam harus HH:MM (24 jam).');
     }
-    if (endTime <= startTime) return badRequest('Jam selesai harus setelah jam mulai.');
+    // Shift malam security berakhir pukul 06:00 pada hari berikutnya.
+    const overnight = endTime < startTime;
+    if (overnight) {
+      if (startTime < '18:00' || endTime > '12:00') {
+        return badRequest('Shift lintas hari hanya diizinkan untuk jam malam (mulai ≥18:00, selesai ≤12:00).');
+      }
+    } else if (endTime <= startTime) {
+      return badRequest('Jam selesai harus setelah jam mulai.');
+    }
 
     const employee = await getEmployeeById(employeeId, date);
     if (!employee) {
