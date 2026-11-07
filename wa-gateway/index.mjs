@@ -140,19 +140,19 @@ async function handleInboundMessage(message, activeSock) {
     return;
   }
 
-  const text = inboundText(message.message)?.trim();
-  if (!text) {
-    log(`Pesan masuk dari ${phoneJid} bukan teks/caption, diabaikan.`);
-    return;
+  const text = inboundText(message.message)?.trim() ?? '';
+  const unsupportedMedia = !text;
+  if (unsupportedMedia) {
+    log(`Pesan masuk dari ${phoneJid} tanpa teks/caption; minta pelanggan mengetik.`);
   }
   const fromPhone = phoneJid.replace(/@s\.whatsapp\.net$/, '');
-  log(`Pesan masuk diterima dari ${fromPhone}: ${text.slice(0, 80)}`);
+  log(`Pesan masuk diterima dari ${fromPhone}: ${text ? text.slice(0, 80) : '[media tanpa teks]'}`);
 
   try {
     const res = await fetch(ERP_INBOUND_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
-      body: JSON.stringify({ fromPhone, messageText: text, messageId: key.id }),
+      body: JSON.stringify({ fromPhone, messageText: text, messageId: key.id, unsupportedMedia }),
       // Next.js dev dapat perlu >45 dtk pada request pertama untuk compile
       // route agent. Jangan membatalkan pesan pelanggan sebelum ERP selesai.
       signal: AbortSignal.timeout(120_000),

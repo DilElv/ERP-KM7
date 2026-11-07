@@ -36,7 +36,8 @@ async function saveAssistantMessage(phone: string, text: string) {
   }
 }
 
-async function notifyAdmins(fromPhone: string, messageText: string) {  const admins = await prisma.user.findMany({
+async function notifyAdmins(fromPhone: string, messageText: string) {
+  const admins = await prisma.user.findMany({
     where: { role: 'ADMIN', isActive: true },
     select: { phone: true },
   });
@@ -61,7 +62,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const fromPhone = normalizePhone(String(body.fromPhone ?? ''));
     const messageText = String(body.messageText ?? '').trim();
-    if (!/^62\d{7,14}$/.test(fromPhone) || !messageText) {
+    const unsupportedMedia = body.unsupportedMedia === true;
+    if (!/^62\d{7,14}$/.test(fromPhone) || (!messageText && !unsupportedMedia)) {
       return NextResponse.json({ success: false, message: 'Nomor atau pesan tidak valid.' }, { status: 400 });
     }
 
@@ -81,7 +83,11 @@ export async function POST(req: Request) {
       }));
 
     await prisma.whatsAppMessage.create({
-      data: { phone: fromPhone, role: 'user', content: messageText.slice(0, 4_000) },
+      data: {
+        phone: fromPhone,
+        role: 'user',
+        content: (messageText || '[Media tanpa teks]').slice(0, 4_000),
+      },
     });
 
     // Auto-reply hanya berjalan setelah Admin mengaktifkannya dari dashboard.
@@ -117,7 +123,7 @@ export async function POST(req: Request) {
     }
 
     if (conversation.botPaused) {
-      if (BOT_COMMAND.test(messageText)) {
+      if (messageText && BOT_COMMAND.test(messageText)) {
         await prisma.whatsAppConversation.update({
           where: { phone: fromPhone },
           data: { botPaused: false, pausedAt: null },
@@ -140,6 +146,17 @@ export async function POST(req: Request) {
         reply,
         paused: true,
       });
+    }
+
+    // Stiker, foto tanpa caption, atau voice note tidak bisa dibaca agent.
+    // Tetap balas supaya pelanggan tahu harus mengirim pesan teks.
+    if (unsupportedMedia) {
+      const reply =
+        'Maaf Kak, saya belum bisa membaca stiker, gambar tanpa caption, atau voice note. ' +
+        'Kirim pesan dalam bentuk teks ya, misalnya: “Cek jadwal Lapangan A besok jam 19.” ⚽' +
+        HELP_FOOTER;
+      await saveAssistantMessage(fromPhone, reply);
+      return NextResponse.json({ success: true, reply, unsupportedMedia: true });
     }
 
     const result = await processWhatsAppMessage({ fromPhone, messageText, history });
