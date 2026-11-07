@@ -1,53 +1,75 @@
 import Link from 'next/link';
 import { HERO } from '@/lib/landing-data';
 import { QuickSchedulePanel } from './QuickSchedulePanel';
+import { Reveal } from './Reveal';
 
-/**
- * Hero utama — tema terang.
- *
- * Teks di kiri, foto arena dalam kartu di kanan, lalu strip fakta
- * dengan latar abu sangat muda. Navy hanya dipakai untuk teks.
- */
+/** Hero dengan fokus langsung ke nilai arena dan konversi booking. */
 export function Hero() {
   return (
-    <section id="beranda" className="relative isolate min-h-[790px] overflow-hidden bg-[#1B271D] pb-12 pt-28 text-white md:min-h-[820px] md:pt-36">
+    <section id="beranda" className="relative isolate overflow-hidden bg-[#0F1D12] pb-10 pt-24 text-white sm:pb-14 md:pt-32">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={HERO.image} alt="Suasana lapangan KM7 Minisoccer" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover" />
-      <div className="absolute inset-0 -z-10 bg-[#102014]/[0.62]" />
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-[#122015]/80 to-transparent" />
+      <img src={HERO.image} alt="Suasana lapangan KM7 Minisoccer" fetchPriority="high" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
+      <div className="absolute inset-0 -z-20 bg-[#0C1710]/75" />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_22%,rgba(123,190,102,0.22),transparent_28%),linear-gradient(90deg,rgba(9,19,12,0.92)_0%,rgba(9,19,12,0.68)_48%,rgba(9,19,12,0.24)_100%)]" />
+      <div className="pointer-events-none absolute -right-20 top-20 -z-10 h-72 w-72 rounded-full border border-white/10" />
+      <div className="pointer-events-none absolute -right-8 top-32 -z-10 h-52 w-52 rounded-full border border-white/[0.07]" />
 
-      <div className="mx-auto flex max-w-[1240px] flex-col px-4 lg:px-6">
-        <div className="grid flex-1 items-center gap-8 pt-12 lg:grid-cols-[1fr_330px] lg:pt-20">
+      <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
+        <div className="grid min-h-[560px] items-end gap-8 pb-10 pt-12 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-center lg:pb-20 lg:pt-20">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8ECA86]" />
-              KM7 Minisoccer · Serpong Utara
-            </span>
-            <h1 className="mt-6 max-w-3xl text-[42px] font-extrabold leading-[1.02] tracking-[-0.045em] sm:text-[58px] lg:text-[76px]">
-              Lapangan Pilihan untuk Setiap Pertandingan.
-            </h1>
-            <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-white/78 sm:text-[17px]">
-              Arena dua lapangan untuk sparing, latihan, dan pertandingan komunitas. Pilih jadwal yang sesuai, lalu lanjutkan booking dengan mudah.
-            </p>
-            <Link href="#cek-jadwal" className="mt-8 inline-flex items-center gap-3 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#263027] transition duration-200 hover:bg-[#F2F4EE] focus:outline-none focus:ring-4 focus:ring-white/30">
-              Cek Jadwal
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#42834B] text-white"><span className="material-symbols-outlined text-[17px]">arrow_outward</span></span>
-            </Link>
+            <Reveal>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.09] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/90 backdrop-blur-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#A7DF77] shadow-[0_0_12px_#A7DF77]" />
+                {HERO.badge}
+              </span>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <h1 className="mt-6 max-w-3xl text-[43px] font-extrabold leading-[0.98] tracking-[-0.055em] text-white sm:text-[62px] lg:text-[78px]">
+                Main lebih siap.
+                <span className="block text-[#B4E884]">Booking lebih mudah.</span>
+              </h1>
+            </Reveal>
+            <Reveal delay={0.16}>
+              <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-white/78 sm:text-[17px]">
+                Dua pilihan lapangan untuk sparing, latihan, dan pertandingan komunitas di Serpong Utara. Tentukan waktu mainmu, lalu cek slot secara langsung.
+              </p>
+            </Reveal>
+            <Reveal delay={0.22} className="mt-8 flex flex-wrap gap-3">
+              <Link href="#cek-jadwal" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#B4E884] px-5 py-3 text-sm font-extrabold text-[#152416] transition duration-200 hover:-translate-y-0.5 hover:bg-[#C7F39E] hover:shadow-[0_14px_32px_rgba(180,232,132,0.25)] focus:outline-none focus:ring-4 focus:ring-[#B4E884]/35">
+                Cek Jadwal &amp; Booking
+                <span className="material-symbols-outlined text-[19px]">arrow_outward</span>
+              </Link>
+              <Link href="#lapangan" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-5 py-3 text-sm font-bold text-white transition hover:border-white/45 hover:bg-white/[0.12] focus:outline-none focus:ring-4 focus:ring-white/20">
+                Lihat Lapangan
+                <span className="material-symbols-outlined text-[18px]">stadium</span>
+              </Link>
+            </Reveal>
           </div>
 
-          <aside className="self-end rounded-[24px] border border-white/25 bg-[#F8F7F2]/95 p-5 text-[#252924] shadow-[0_20px_55px_rgba(0,0,0,0.25)] backdrop-blur-md lg:mb-10">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF2E9] text-[#42834B]"><span className="material-symbols-outlined">stadium</span></span>
-              <div><p className="text-base font-extrabold">2 Lapangan Minisoccer</p><p className="mt-0.5 text-xs text-[#657065]">Lapangan A dan B</p></div>
-            </div>
-            <p className="mt-5 text-sm leading-relaxed text-[#596359]">Pilih ukuran lapangan yang sesuai untuk format permainan dan tim Anda.</p>
-            <Link href="#lapangan" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#35713E] hover:text-[#285A30]">Lihat lapangan <span className="material-symbols-outlined text-[18px]">arrow_outward</span></Link>
-          </aside>
+          <Reveal delay={0.18} className="self-end lg:mb-2">
+            <aside className="rounded-[24px] border border-white/20 bg-[#F7F8F3]/95 p-5 text-[#202A21] shadow-[0_24px_65px_rgba(0,0,0,0.28)] backdrop-blur-md">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E4F2D9] text-[#367440]">
+                  <span className="material-symbols-outlined">stadium</span>
+                </span>
+                <div>
+                  <p className="text-base font-extrabold tracking-tight">Pilih arena yang sesuai</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#627063]">Lapangan A untuk format 7v7, Lapangan B untuk 5v5 atau 6v6.</p>
+                </div>
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#DDE5DA] pt-4 text-xs">
+                <span className="rounded-xl bg-white px-3 py-2.5 font-bold text-[#3E513F]">A · 25×15m</span>
+                <span className="rounded-xl bg-white px-3 py-2.5 font-bold text-[#3E513F]">B · 20×13m</span>
+              </div>
+            </aside>
+          </Reveal>
         </div>
 
-        <div id="cek-jadwal" className="scroll-mt-24 pt-12">
-          <QuickSchedulePanel />
-        </div>
+        <Reveal delay={0.28} className="scroll-mt-24 pb-2" >
+          <div id="cek-jadwal">
+            <QuickSchedulePanel />
+          </div>
+        </Reveal>
       </div>
     </section>
   );

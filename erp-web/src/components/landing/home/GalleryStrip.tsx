@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { GALLERY } from '@/lib/landing-data';
 
 /** Galeri & aktivitas — tiga kartu foto dengan keterangan (tema terang). */
 export function GalleryStrip() {
   const [active, setActive] = useState<number | null>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (active === null) return;
@@ -19,21 +21,21 @@ export function GalleryStrip() {
   }, [active]);
 
   return (
-    <section id="galeri" className="scroll-mt-20 bg-[#F8F7F2] py-20 md:py-28">
+    <section id="galeri" className="scroll-mt-20 bg-[#F8F7F2] py-16 md:py-24">
       <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-5">
+        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }} className="flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-xl"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#42834B]">Galeri</p><h2 className="mt-4 text-4xl font-extrabold tracking-[-0.04em] text-[#252924] sm:text-5xl">Suasana Lapangan KM7</h2></div>
           <p className="max-w-sm text-[15px] leading-relaxed text-[#667066]">Lihat detail lapangan dan suasana bermain melalui koleksi foto yang tersedia.</p>
-        </div>
+        </motion.div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-12">
           {GALLERY.map((g, index) => (
-            <button key={g.title} type="button" onClick={() => setActive(index)} className={`group relative overflow-hidden rounded-[22px] text-left outline-none ring-offset-4 transition focus:ring-2 focus:ring-[#42834B] ${index === 0 ? 'md:col-span-6 md:row-span-2' : 'md:col-span-3'}`}>
+            <motion.button key={g.title} type="button" onClick={() => setActive(index)} initial={reduceMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.42, delay: reduceMotion ? 0 : index * 0.07, ease: [0.22, 1, 0.36, 1] }} whileHover={reduceMotion ? undefined : { y: -3 }} className={`group relative overflow-hidden rounded-[22px] text-left outline-none ring-offset-4 transition focus:ring-2 focus:ring-[#42834B] ${index === 0 ? 'md:col-span-6 md:row-span-2' : 'md:col-span-3'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={g.image} alt={`${g.title} — buka foto`} loading="lazy" className={`w-full object-cover transition duration-500 group-hover:scale-[1.035] ${index === 0 ? 'h-[360px] md:h-full' : 'h-[220px]'}`} />
               <span className="absolute inset-x-0 bottom-0 bg-[#142116]/70 p-4 text-white"><span className="block text-sm font-bold">{g.title}</span><span className="mt-0.5 block text-xs text-white/75">{g.sub}</span></span>
               <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#35713E] opacity-0 transition group-hover:opacity-100"><span className="material-symbols-outlined text-[18px]">open_in_full</span></span>
-            </button>
+            </motion.button>
           ))}
         </div>
       </div>

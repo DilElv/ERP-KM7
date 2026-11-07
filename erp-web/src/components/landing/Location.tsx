@@ -8,6 +8,7 @@ const CONTACTS = [
   { icon: 'chat', label: 'WhatsApp', value: BRAND.phoneDisplay, href: CONTACT_WA },
   { icon: 'public', label: 'Instagram', value: '@km7minisoccer', href: BRAND.instagram },
 ];
+const MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(BRAND.address)}`;
 
 /** Section "Lokasi": peta + informasi kontak. */
 export function Location() {
@@ -30,7 +31,7 @@ export function Location() {
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-5">
           <Reveal className="lg:col-span-3">
-            <div className="h-[340px] overflow-hidden rounded-2xl border border-[#E5ECF3] bg-[#F7FAF9] lg:h-[440px]">
+            <div className="relative h-[320px] overflow-hidden rounded-[24px] border border-[#E5ECF3] bg-[#F7FAF9] lg:h-[440px]">
               <iframe
                 src={BRAND.mapsEmbed}
                 className="h-full w-full"
@@ -39,6 +40,21 @@ export function Location() {
                 referrerPolicy="no-referrer-when-downgrade"
                 title="Lokasi KM7 Minisoccer Serpong"
               />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#102014]/85 to-transparent p-4 pt-14">
+                <div className="text-white">
+                  <p className="text-sm font-extrabold">KM7 Minisoccer Arena</p>
+                  <p className="mt-0.5 text-xs text-white/75">Pondok Jagung, Serpong Utara</p>
+                </div>
+                <a
+                  href={MAP_LINK}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pointer-events-auto inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#1F3321] transition hover:bg-[#EAF2E9] focus:outline-none focus:ring-4 focus:ring-white/30"
+                >
+                  Buka Maps
+                  <span className="material-symbols-outlined text-[16px]">arrow_outward</span>
+                </a>
+              </div>
             </div>
           </Reveal>
 

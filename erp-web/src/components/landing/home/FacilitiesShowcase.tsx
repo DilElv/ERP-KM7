@@ -1,4 +1,5 @@
 import { FIELD_CARDS, HERO, HOME_FACILITY_HIGHLIGHTS } from '@/lib/landing-data';
+import { Reveal } from '../Reveal';
 
 /**
  * Blok fasilitas: kartu abu sangat muda berisi sorotan + mosaik foto.
@@ -6,9 +7,10 @@ import { FIELD_CARDS, HERO, HOME_FACILITY_HIGHLIGHTS } from '@/lib/landing-data'
  */
 export function FacilitiesShowcase() {
   return (
-    <section id="tentang" className="relative scroll-mt-20 bg-white py-20 md:py-28">
+    <section id="tentang" className="relative scroll-mt-20 bg-white py-16 md:py-24">
       <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
-        <div className="rounded-[28px] bg-[#EEF1EA] p-6 sm:p-10 lg:p-12">
+        <Reveal>
+        <div className="rounded-[30px] border border-[#E1E8DD] bg-[#EEF1EA] p-6 sm:p-10 lg:p-12">
           <div className="grid gap-10 lg:grid-cols-[1.05fr_1fr] lg:items-center">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-[#42834B]/20 bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#35713E]">
@@ -26,7 +28,7 @@ export function FacilitiesShowcase() {
 
               <div id="fasilitas" className="mt-7 grid scroll-mt-24 gap-4 sm:grid-cols-2">
                 {HOME_FACILITY_HIGHLIGHTS.map((f) => (
-                  <div key={f.title} className="flex gap-3">
+                  <div key={f.title} className="flex gap-3 rounded-2xl p-1 transition hover:bg-white/55">
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#42834B] shadow-sm">
                       <span className="material-symbols-outlined text-[19px]">{f.icon}</span>
                     </span>
@@ -70,6 +72,7 @@ export function FacilitiesShowcase() {
             </div>
           </div>
         </div>
+        </Reveal>
       </div>
     </section>
   );

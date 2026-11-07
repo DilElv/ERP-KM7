@@ -9,9 +9,9 @@ const SOCIAL = [
 /** Footer navy dengan brand, navigasi, kontak, dan jam operasional. */
 export function Footer() {
   return (
-    <footer className="w-full bg-[#071120]">
-      <div className="mx-auto max-w-[1200px] px-4 py-14 lg:px-6 lg:py-16">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+    <footer className="w-full bg-[#08150D] text-white">
+      <div className="mx-auto max-w-[1240px] px-4 py-14 lg:px-6 lg:py-[72px]">
+        <div className="grid grid-cols-1 gap-11 border-b border-white/10 pb-11 md:grid-cols-12">
           <div className="space-y-5 md:col-span-5">
             <div className="flex items-center gap-2">
               <div className="rounded-lg bg-[#12283F] p-1.5">
@@ -27,12 +27,12 @@ export function Footer() {
               </div>
             </div>
 
-            <p className="max-w-sm text-sm leading-relaxed text-white/55">
+            <p className="max-w-sm text-sm leading-relaxed text-white/65">
               Dikelola oleh {BRAND.company}. Arena minisoccer premium di Serpong Utara dengan
               lapangan berkualitas dan fasilitas lengkap.
             </p>
 
-            <div className="flex items-start gap-2.5 text-sm text-white/55">
+            <div className="flex items-start gap-2.5 text-sm text-white/65">
               <span className="material-symbols-outlined mt-0.5 text-[18px] text-[#12B886]">
                 location_on
               </span>
@@ -55,19 +55,19 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="space-y-4 md:col-span-3">
+            <div className="space-y-4 md:col-span-3">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/40">
               Navigasi
             </h4>
-            <div className="flex flex-col gap-2.5">
-              <Link href="/" className="text-sm text-white/65 transition-colors hover:text-[#3DDCAB]">
+              <div className="flex flex-col gap-3">
+                <Link href="/" className="text-sm text-white/70 transition-colors hover:text-[#B4E884]">
                 Beranda
               </Link>
               {NAV_LINKS.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
-                  className="text-sm text-white/65 transition-colors hover:text-[#3DDCAB]"
+                  className="text-sm text-white/70 transition-colors hover:text-[#B4E884]"
                 >
                   {l.label}
                 </Link>
@@ -83,21 +83,21 @@ export function Footer() {
             <div className="space-y-2.5">
               <a
                 href={`tel:+${BRAND.phoneRaw}`}
-                className="flex items-center gap-2.5 text-sm text-white/65 transition-colors hover:text-[#3DDCAB]"
+                className="flex items-center gap-2.5 text-sm text-white/70 transition-colors hover:text-[#B4E884]"
               >
                 <span className="material-symbols-outlined text-[18px] text-[#12B886]">phone</span>
                 {BRAND.phoneDisplay}
               </a>
               <a
                 href={CONTACT_WA}
-                className="flex items-center gap-2.5 text-sm text-white/65 transition-colors hover:text-[#3DDCAB]"
+                className="flex items-center gap-2.5 text-sm text-white/70 transition-colors hover:text-[#B4E884]"
               >
                 <span className="material-symbols-outlined text-[18px] text-[#12B886]">chat</span>
                 WhatsApp Resmi
               </a>
             </div>
 
-            <div className="mt-2 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mt-2 space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
               {OPERATING_HOURS.map((h) => (
                 <div key={h.label} className="flex items-center justify-between gap-4">
                   <span className="text-[13px] text-white/50">{h.label}</span>
@@ -108,7 +108,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 sm:flex-row">
+        <div className="mt-7 flex flex-col items-center justify-between gap-2 sm:flex-row">
           <span className="text-xs text-white/40">
             © {new Date().getFullYear()} {BRAND.name} — {BRAND.company}. All rights reserved.
           </span>

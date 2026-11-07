@@ -48,15 +48,15 @@ export function QuickSchedulePanel() {
   return (
     <form
       onSubmit={submit}
-      className="rounded-[24px] border border-white/35 bg-white/95 p-3 shadow-[0_22px_55px_rgba(20,31,22,0.22)] backdrop-blur-md sm:p-4"
+      className="rounded-[24px] border border-white/30 bg-[#F9FAF6]/95 p-3 shadow-[0_22px_55px_rgba(0,0,0,0.28)] backdrop-blur-md sm:p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <div>
           <p className="text-sm font-bold text-[#252924]">Cek jadwal pertandingan</p>
-          <p className="text-xs text-[#667066]">Pilih detail, lalu lanjutkan ke form booking.</p>
+          <p className="text-xs text-[#667066]">Pilih detail, lalu cek ketersediaan slot terbaru.</p>
         </div>
         <span className="rounded-full bg-[#EAF2E9] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#35713E]">
-          KM7 Serpong
+          Slot Live
         </span>
       </div>
 
@@ -103,7 +103,7 @@ export function QuickSchedulePanel() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#42834B] px-4 py-3 text-sm font-bold text-white transition duration-200 hover:bg-[#356C3D] hover:shadow-[0_10px_22px_rgba(66,131,75,0.25)] focus:outline-none focus:ring-4 focus:ring-[#42834B]/30 disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#367440] px-4 py-3 text-sm font-extrabold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#285A30] hover:shadow-[0_10px_22px_rgba(54,116,64,0.30)] focus:outline-none focus:ring-4 focus:ring-[#B4E884]/35 disabled:cursor-wait disabled:opacity-70"
           >
             {loading ? 'Membuka form…' : 'Cek Ketersediaan'}
             {!loading && <span className="material-symbols-outlined text-[18px]">arrow_outward</span>}
