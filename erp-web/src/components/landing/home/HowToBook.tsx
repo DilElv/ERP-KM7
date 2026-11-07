@@ -2,49 +2,39 @@ import Link from 'next/link';
 import { BOOKING_STEPS } from '@/lib/landing-data';
 import { Reveal } from '../Reveal';
 
-/** Empat langkah booking (kartu terang + garis penghubung). */
+/** Penjelasan alur booking sebagai product flow, bukan grid kartu generik. */
 export function HowToBook() {
   return (
-    <section className="bg-white py-14 md:py-20">
-      <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
-        <div className="rounded-[28px] border border-[#E4EBF2] bg-[#F6F8F7] p-6 sm:p-10">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#12B886]/25 bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0B7A5C]">
-                <span className="material-symbols-outlined text-[15px] leading-none">route</span>
-                <span>Cara Booking</span>
-              </span>
-              <h2 className="mt-4 text-[26px] font-extrabold leading-[1.15] tracking-tight text-[#0A1A2F] sm:text-[34px]">
-                Empat Langkah, <span className="text-[#0B8A66]">Lapangan Siap</span> Dipakai
-              </h2>
-            </div>
-
-            <Link
-              href="/jadwal-tarif"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#DCE5EE] bg-white px-5 py-3 text-sm font-semibold text-[#0A1A2F] transition-colors hover:border-[#0B8A66]/40 hover:text-[#0B8A66]"
-            >
-              Mulai booking
-              <span className="material-symbols-outlined text-[18px]">arrow_outward</span>
+    <section className="overflow-hidden bg-[#102014] py-16 text-white md:py-28">
+      <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
+        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+          <Reveal>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#B4E884]">Booking Flow</p>
+            <h2 className="mt-4 max-w-md text-[40px] font-extrabold leading-[0.98] tracking-[-0.055em] sm:text-[58px]">
+              Dari pilih waktu sampai lapangan siap dipakai.
+            </h2>
+            <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/68">
+              Tentukan detail pertandingan terlebih dahulu. Sistem akan memeriksa slot dan meneruskan proses booking dari data yang dipilih.
+            </p>
+            <Link href="/jadwal-tarif" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#B4E884] px-5 py-3 text-sm font-extrabold text-[#183D23] transition hover:-translate-y-0.5 hover:bg-[#C7F39E] focus:outline-none focus:ring-4 focus:ring-[#B4E884]/30">
+              Mulai Booking <span className="material-symbols-outlined text-[18px]">arrow_outward</span>
             </Link>
-          </div>
+          </Reveal>
 
-          <div className="relative mt-9">
-            <span className="pointer-events-none absolute left-[12%] right-[12%] top-5 hidden border-t border-dashed border-[#CBD6E2] lg:block" />
-
-            <ol className="relative grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {BOOKING_STEPS.map((step, i) => (
-                <Reveal key={step.title} delay={i * 0.07}>
-                  <li className="flex flex-col items-start">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#12B886]/40 bg-white text-sm font-extrabold text-[#0B8A66]">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <h3 className="mt-4 text-sm font-bold text-[#0A1A2F]">{step.title}</h3>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#5C6B7F]">{step.text}</p>
-                  </li>
-                </Reveal>
-              ))}
-            </ol>
-          </div>
+          <ol className="border-t border-white/15">
+            {BOOKING_STEPS.map((step, index) => (
+              <Reveal key={step.title} delay={index * 0.08}>
+                <li className="group grid grid-cols-[52px_1fr_auto] items-center gap-4 border-b border-white/15 py-5 sm:gap-6 sm:py-6">
+                  <span className="font-mono text-sm font-bold text-[#B4E884]">{String(index + 1).padStart(2, '0')}</span>
+                  <div>
+                    <h3 className="text-lg font-extrabold tracking-tight text-white">{step.title}</h3>
+                    <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-white/62">{step.text}</p>
+                  </div>
+                  <span className="material-symbols-outlined text-white/30 transition duration-200 group-hover:translate-x-1 group-hover:text-[#B4E884]">arrow_outward</span>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
         </div>
       </div>
     </section>
