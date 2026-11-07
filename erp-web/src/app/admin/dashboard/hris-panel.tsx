@@ -12,7 +12,7 @@ interface EmployeeRow {
   id: string;
   nama: string;
   posisi: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   shift: string;
@@ -133,8 +133,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
 
   const handleSubmitEmployee = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!form.nama.trim() || !form.phone.trim() || !form.posisi.trim()) {
-      setMessage('Nama, WhatsApp, dan posisi wajib diisi.');
+    if (!form.nama.trim() || !form.posisi.trim()) {
+      setMessage('Nama dan posisi wajib diisi. Nomor WhatsApp boleh diisi nanti.');
       return;
     }
     if (form.password && form.password.length < 8) {
@@ -170,7 +170,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     setEditingId(employee.id);
     setForm({
       nama: employee.nama,
-      phone: employee.phone,
+      phone: employee.phone ?? '',
       email: employee.email ?? '',
       password: '',
       posisi: employee.posisi,
@@ -363,7 +363,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         <input
           value={form.phone}
           onChange={(event) => setForm({ ...form, phone: event.target.value })}
-          placeholder="No. WhatsApp (62812…)"
+          placeholder="No. WhatsApp (opsional, bisa diisi nanti)"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
         <input
@@ -440,7 +440,9 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                         {employee.email || 'Email belum diatur'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-on-surface-variant">{employee.phone}</td>
+                    <td className="px-4 py-3 font-mono text-on-surface-variant">
+                      {employee.phone || 'Belum diisi'}
+                    </td>
                     <td className="px-4 py-3 text-on-surface-variant">{employee.posisi}</td>
                     <td className="px-4 py-3 font-semibold text-secondary">
                       {employee.shift || 'Libur / belum diatur'}

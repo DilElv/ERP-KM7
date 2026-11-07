@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma';
 import type { AttendanceStatus } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { todayISO } from '@/lib/date';
 import { hashPassword } from '@/lib/password';
 
@@ -17,6 +18,8 @@ const normalizeEmployeePhone = (raw: string) => {
   if (digits.startsWith('8')) return `62${digits}`;
   return digits;
 };
+const PENDING_PHONE_PREFIX = '__PENDING_EMPLOYEE_PHONE__';
+const isPendingEmployeePhone = (phone: string) => phone.startsWith(PENDING_PHONE_PREFIX);
 
 /* ------------------------------------------------------------------ */
 /* Karyawan                                                            */
@@ -27,7 +30,7 @@ export interface EmployeeView {
   userId: string;
   nama: string;
   posisi: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   /** Shift hari ini (mis. "07:00 - 15:00 WIB"), kosong bila tidak ada. */
@@ -47,7 +50,7 @@ const mapEmployee = (e: RawEmployee): EmployeeView => ({
   userId: e.user.id,
   nama: e.user.fullName,
   posisi: e.position,
-  phone: e.user.phone,
+  phone: isPendingEmployeePhone(e.user.phone) ? null : e.user.phone,
   email: e.user.email,
   status: e.isActive ? 'ACTIVE' : 'INACTIVE',
   shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
@@ -96,7 +99,7 @@ export async function getEmployeeById(
 
 export interface UpsertEmployeeInput {
   nama: string;
-  phone: string;
+  phone?: string;
   posisi: string;
   email?: string;
   password?: string;
@@ -105,8 +108,14 @@ export interface UpsertEmployeeInput {
 
 /** Tambah karyawan baru (sekaligus membuat akun User-nya). */
 export async function createEmployee(input: UpsertEmployeeInput): Promise<EmployeeView> {
-  const phone = normalizeEmployeePhone(input.phone);
-  if (!/^62\d{7,14}$/.test(phone)) throw new Error('Nomor WhatsApp karyawan tidak valid.');
+  const requestedPhone = normalizeEmployeePhone(input.phone ?? '');
+  if (requestedPhone && !/^62\d{7,14}$/.test(requestedPhone)) {
+    throw new Error('Nomor WhatsApp karyawan tidak valid.');
+  }
+  // Kolom phone pada User masih wajib demi kompatibilitas booking pelanggan.
+  // Untuk karyawan yang belum diberi nomor, pakai penanda internal unik dan
+  // sembunyikan dari HRIS sampai Admin mengisinya.
+  const phone = requestedPhone || `${PENDING_PHONE_PREFIX}${randomUUID()}`;
   const email = input.email?.trim().toLowerCase() || null;
   const passwordHash = input.password ? hashPassword(input.password) : undefined;
   const user = await prisma.user.upsert({
@@ -151,7 +160,7 @@ export async function updateEmployee(
 
   const userData: Record<string, unknown> = {};
   if (input.nama !== undefined) userData.fullName = input.nama;
-  if (input.phone !== undefined) {
+  if (input.phone?.trim()) {
     const phone = normalizeEmployeePhone(input.phone);
     if (!/^62\d{7,14}$/.test(phone)) throw new Error('Nomor WhatsApp karyawan tidak valid.');
     userData.phone = phone;

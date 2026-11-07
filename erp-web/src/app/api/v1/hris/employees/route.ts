@@ -30,9 +30,9 @@ export async function POST(req: Request) {
 
   try {
     const { nama, phone, posisi, email, password, status } = await req.json();
-    if (!nama || !phone || !posisi) {
+    if (!nama || !posisi) {
       return NextResponse.json(
-        { success: false, message: 'nama, phone, dan posisi wajib diisi.' },
+        { success: false, message: 'nama dan posisi wajib diisi.' },
         { status: 400 }
       );
     }
