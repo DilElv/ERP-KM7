@@ -8,9 +8,9 @@ export function Hero() {
   return (
     <section id="beranda" className="relative isolate overflow-hidden bg-[#0F1D12] pb-10 pt-24 text-white sm:pb-14 md:pt-32">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={HERO.image} alt="Suasana lapangan KM7 Minisoccer" fetchPriority="high" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
-      <div className="absolute inset-0 -z-20 bg-[#0C1710]/75" />
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_22%,rgba(123,190,102,0.22),transparent_28%),linear-gradient(90deg,rgba(9,19,12,0.92)_0%,rgba(9,19,12,0.68)_48%,rgba(9,19,12,0.24)_100%)]" />
+      <img src="/background.jpg" alt="Lapangan KM7 Minisoccer pada malam hari" fetchPriority="high" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
+      <div className="absolute inset-0 -z-20 bg-[#0C1710]/60" />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_22%,rgba(123,190,102,0.20),transparent_28%),linear-gradient(90deg,rgba(9,19,12,0.90)_0%,rgba(9,19,12,0.62)_50%,rgba(9,19,12,0.20)_100%)]" />
       <div className="pointer-events-none absolute -right-20 top-20 -z-10 h-72 w-72 rounded-full border border-white/10" />
       <div className="pointer-events-none absolute -right-8 top-32 -z-10 h-52 w-52 rounded-full border border-white/[0.07]" />
 
