@@ -142,7 +142,7 @@ export async function updatePayroll(
       expenseId = expense.id;
     } else if (nextStatus === 'PAID' && expenseId) {
       // Nominal berubah setelah dibayar → sesuaikan expense terkait.
-      await tx.expense.updateMany({ where: { id: expenseId }, data: { amount: netAmount } });
+      await tx.expense.updateMany({ where: { id: expenseId }, data: { amount: netAmount, syncedToSheets: false } });
     }
 
     if (nextStatus === 'PENDING' && existing.status === 'PAID' && expenseId) {
