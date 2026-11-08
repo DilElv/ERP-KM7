@@ -76,7 +76,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-on-surface flex items-center justify-center px-4">
+    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#08150D] px-4 text-on-surface">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/background.jpg" alt="" aria-hidden="true" className="absolute inset-0 -z-30 h-full w-full object-cover" />
+      <div className="absolute inset-0 -z-20 bg-[#08150D]/85" />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_80%_20%,rgba(180,232,132,0.16),transparent_28%)]" />
       <div className="w-full max-w-md">
         <Link
           href="/"

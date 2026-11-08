@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:fast": "next dev --turbopack",
-    "build": "next build",
+    "build": "next build && node scripts/sync-next-css.mjs",
     "build:fast": "next build --turbopack",
     "start": "next start",
     "lint": "next lint",

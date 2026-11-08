@@ -10,6 +10,7 @@ const KEYS = new Set([
   'landing_hero_badge',
   'landing_hero_title',
   'landing_hero_description',
+  'landing_page_background_url',
 ]);
 
 export async function GET(req: Request) {
