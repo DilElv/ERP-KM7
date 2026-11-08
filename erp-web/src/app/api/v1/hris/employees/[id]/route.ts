@@ -42,3 +42,31 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ success: false, message: err.message }, { status: 400 });
   }
 }
+
+/**
+ * Soft delete: jejak shift/absensi dan transaksi karyawan tidak dihapus.
+ * Akun serta profil dibuat nonaktif dan masih dapat diaktifkan kembali Admin.
+ */
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdminAccess(req);
+  if (denied) return denied;
+
+  try {
+    const { id } = await params;
+    const employee = await updateEmployee(id, { status: 'INACTIVE' });
+    const actor = await getActor(req);
+    await recordAudit({
+      action: 'EMPLOYEE_ARCHIVE',
+      entity: 'employee',
+      entityId: id,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      ip: clientIp(req),
+      metadata: { nama: employee.nama, reason: 'Soft delete dari HRIS' },
+    });
+    return NextResponse.json({ success: true, employee, message: `${employee.nama} dinonaktifkan. Riwayat tetap tersimpan.` });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 400 });
+  }
+}

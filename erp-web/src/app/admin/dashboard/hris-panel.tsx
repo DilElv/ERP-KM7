@@ -198,6 +198,22 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     }
   };
 
+  const handleArchiveEmployee = async (employee: EmployeeRow) => {
+    if (!window.confirm(`Nonaktifkan ${employee.nama}? Akun dan nomor WhatsApp tidak dapat dipakai sampai diaktifkan kembali, tetapi riwayat tetap tersimpan.`)) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch(`/api/v1/hris/employees/${employee.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Karyawan dinonaktifkan.' : 'Gagal menonaktifkan karyawan.'));
+      if (data.success) await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+    } catch (err: any) {
+      setMessage(`Gagal menonaktifkan karyawan: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleGenerate = async () => {
     if (employees.length === 0) {
       setMessage('Tambahkan karyawan terlebih dahulu.');
@@ -277,7 +293,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     }
   };
 
-  const startEditShift = (employee: EmployeeRow, shift?: MonthlyShiftRow) => {
+  const startEditShift = (employee: Pick<EmployeeRow, 'id' | 'nama'>, shift?: MonthlyShiftRow) => {
     setShiftForm({
       employeeId: employee.id,
       date: shift?.date ?? selectedDate,
@@ -495,6 +511,16 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                         >
                           Atur Shift
                         </button>
+                        {employee.status === 'ACTIVE' && (
+                          <button
+                            type="button"
+                            onClick={() => handleArchiveEmployee(employee)}
+                            disabled={busy}
+                            className="rounded-lg px-2 py-1 text-[11px] font-bold text-error hover:bg-error-container disabled:opacity-50"
+                          >
+                            Nonaktifkan
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -610,11 +636,14 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                                         : `${date} · Libur`
                                     }
                                   >
-                                    <span
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditShift(employee, shift)}
                                       className={`inline-flex h-6 min-w-6 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}
+                                      aria-label={`Atur shift ${employee.nama} pada ${date}`}
                                     >
                                       {code}
-                                    </span>
+                                    </button>
                                   </td>
                                 );
                               })}
