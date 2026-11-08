@@ -3,7 +3,9 @@ import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
 import { getInstallments, submitInstallmentProof, verifyInstallment, voidInstallment } from '@/lib/repo/booking-installment.repo';
 import { recordAudit } from '@/lib/repo/audit.repo';
 
-export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ code: string }> }) {
+  const denied = await requireAdminAccess(req);
+  if (denied) return denied;
   const { code } = await params;
   const data = await getInstallments(code);
   if (!data) return NextResponse.json({ success: false, message: 'Booking tidak ditemukan.' }, { status: 404 });

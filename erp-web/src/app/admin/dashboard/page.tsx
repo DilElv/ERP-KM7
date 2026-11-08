@@ -234,6 +234,7 @@ export default function AdminDashboardPage() {
   const [bookingPage, setBookingPage] = useState(1);
   const [txSearch, setTxSearch] = useState('');
   const [txCategory, setTxCategory] = useState('ALL');
+  const [txLedger, setTxLedger] = useState<'ALL' | 'KAS_PARKIR' | 'KAS_LAPANGAN'>('ALL');
   const [txPage, setTxPage] = useState(1);
 
   // Periode ringkasan keuangan: harian, 7 hari terakhir, atau bulan berjalan.
@@ -624,6 +625,10 @@ export default function AdminDashboardPage() {
   const normalizedTxSearch = txSearch.trim().toLowerCase();
   const filteredTransactions = recentTransactions.filter((tx) => {
     if (txCategory !== 'ALL' && tx.Kategori !== txCategory) return false;
+    const ledger = String(tx.Kategori).toUpperCase().includes('PARKIR')
+      ? 'KAS_PARKIR'
+      : 'KAS_LAPANGAN';
+    if (txLedger !== 'ALL' && ledger !== txLedger) return false;
     if (!normalizedTxSearch) return true;
     return [tx.Deskripsi, tx.Sumber, tx.Metode, tx.Tanggal]
       .join(' ')
@@ -2763,6 +2768,21 @@ export default function AdminDashboardPage() {
                           {category}
                         </option>
                       ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">
+                    Buku Kas
+                    <select
+                      value={txLedger}
+                      onChange={(e) => {
+                        setTxLedger(e.target.value as 'ALL' | 'KAS_PARKIR' | 'KAS_LAPANGAN');
+                        setTxPage(1);
+                      }}
+                      className="mt-1 block rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+                    >
+                      <option value="ALL">Semua</option>
+                      <option value="KAS_PARKIR">Kas Parkir</option>
+                      <option value="KAS_LAPANGAN">Kas Lapangan</option>
                     </select>
                   </label>
                 </div>
