@@ -81,6 +81,11 @@ export async function voidInstallment(
       where: { id: booking.id },
       data: { status: remainingVerified >= booking.totalAmount ? 'PAID' : 'PENDING' },
     });
+    // Reversal mengembalikan status tagihan lama ke belum lunas.
+    await tx.payment.updateMany({
+      where: { bookingId: booking.id },
+      data: { status: 'PENDING', paidAt: null },
+    });
 
     return { booking, installment: updated, remainingVerified };
   });
@@ -119,6 +124,20 @@ export async function verifyInstallment(
     // Enum booking lama dipertahankan demi kompatibilitas. DP tervalidasi
     // disimpan pada installment VERIFIED; booking menjadi PAID setelah lunas.
     await tx.booking.update({ where: { id: booking.id }, data: { status: fullyPaid ? 'PAID' : 'PENDING' } });
+    if (fullyPaid) {
+      // Sinkronkan baris Payment lama agar tabel admin tidak menampilkan
+      // "Belum dibayar" padahal seluruh tahap sudah lunas.
+      await tx.payment.updateMany({
+        where: { bookingId: booking.id },
+        data: {
+          status: 'PAID',
+          paymentMethod: opts.method,
+          paidAt: verifiedAt,
+          confirmedBy: opts.verifiedBy,
+          ...(opts.proofUrl ? { proofUrl: opts.proofUrl } : {}),
+        },
+      });
+    }
     // DP dicatat sebagai kas nyata saat diverifikasi. Pelunasan memakai bookingId
     // agar kompatibel dengan ledger lama yang membatasi satu relasi booking.
     await tx.transaction.create({
