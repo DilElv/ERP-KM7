@@ -140,8 +140,26 @@ interface AdminBookingRow {
   confirmedBy: string | null;
 }
 
-/** Hari libur dari `/api/v1/holidays`. */
-interface HolidayRow {
+/** Tahap pembayaran DP/pelunasan dari `/api/v1/bookings/[code]/installments`. */
+interface BookingInstallmentRow {
+  id: string;
+  kind: 'DP' | 'SETTLEMENT';
+  amount: number;
+  status: string;
+  paymentMethod: string | null;
+  proofUrl: string | null;
+  note: string | null;
+  verifiedBy: string | null;
+}
+
+interface BookingInstallmentInfo {
+  totalAmount: number;
+  verifiedAmount: number;
+  remainingAmount: number;
+  installments: BookingInstallmentRow[];
+}
+
+/** Hari libur dari `/api/v1/holidays`. */interface HolidayRow {
   id: string;
   date: string;
   name: string;
@@ -264,6 +282,8 @@ export default function AdminDashboardPage() {
   });
   const [paymentConfirmId, setPaymentConfirmId] = useState<string | null>(null);
   const [manualPayment, setManualPayment] = useState({ method: 'TRANSFER', note: '', proof: null as File | null });
+  const [installmentInfo, setInstallmentInfo] = useState<Record<string, BookingInstallmentInfo>>({});
+  const [paymentStage, setPaymentStage] = useState<'DP' | 'SETTLEMENT'>('DP');
   const [holidays, setHolidays] = useState<HolidayRow[]>([]);
   const [newHoliday, setNewHoliday] = useState({ date: '', name: '' });
   const [holidayNotice, setHolidayNotice] = useState('');
@@ -797,6 +817,35 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const loadInstallments = async (bookingCode: string) => {
+    try {
+      const res = await fetch(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data.success) {
+        setInstallmentInfo((prev) => ({
+          ...prev,
+          [bookingCode]: {
+            totalAmount: data.totalAmount,
+            verifiedAmount: data.verifiedAmount,
+            remainingAmount: data.remainingAmount,
+            installments: data.installments,
+          },
+        }));
+        const dp = data.installments.find((item: BookingInstallmentRow) => item.kind === 'DP');
+        const settlement = data.installments.find(
+          (item: BookingInstallmentRow) => item.kind === 'SETTLEMENT'
+        );
+        setPaymentStage(
+          dp && dp.status !== 'VERIFIED' ? 'DP' : settlement ? 'SETTLEMENT' : 'DP'
+        );
+      }
+    } catch {
+      /* detail pembayaran opsional; form tetap bisa dipakai */
+    }
+  };
+
   // Konfirmasi pembayaran manual: upload bukti opsional, lalu tandai lunas.
   const handleConfirmManualPayment = async (e: React.FormEvent, b: AdminBookingRow) => {
     e.preventDefault();
@@ -816,7 +865,7 @@ export default function AdminDashboardPage() {
       const res = await fetch(`/api/v1/bookings/${encodeURIComponent(b.bookingCode)}/confirm-payment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentMethod: manualPayment.method, proofUrl, note: manualPayment.note }),
+        body: JSON.stringify({ paymentMethod: manualPayment.method, proofUrl, note: manualPayment.note, paymentStage }),
       });
       const data = await res.json();
       setBookingNotice(data.message ?? (data.success ? 'Pembayaran dikonfirmasi.' : 'Gagal mengonfirmasi.'));
@@ -1823,12 +1872,16 @@ export default function AdminDashboardPage() {
                                 {b.status === 'PENDING' && (
                                   <button
                                     onClick={() => {
-                                      setPaymentConfirmId(paymentConfirmId === b.id ? null : b.id);
+                                      const next = paymentConfirmId === b.id ? null : b.id;
+                                      setPaymentConfirmId(next);
                                       setManualPayment({ method: 'TRANSFER', note: '', proof: null });
+                                      if (next) void loadInstallments(b.bookingCode);
                                     }}
                                     className="rounded-lg bg-secondary px-2.5 py-1.5 text-[11px] font-bold text-on-secondary transition hover:opacity-90"
                                   >
-                                    Tandai Lunas
+                                    {installmentInfo[b.bookingCode]?.verifiedAmount
+                                      ? 'Verifikasi Pelunasan'
+                                      : 'Verifikasi DP'}
                                   </button>
                                 )}
                                 {b.status !== 'CANCELLED' && (
@@ -1866,6 +1919,53 @@ export default function AdminDashboardPage() {
                                     onSubmit={(e) => handleConfirmManualPayment(e, b)}
                                     className="grid grid-cols-1 gap-2 sm:grid-cols-4"
                                   >
+                                    <div className="rounded-lg border border-outline-variant/20 bg-white p-3 sm:col-span-4">
+                                      <p className="text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+                                        Rincian pembayaran
+                                      </p>
+                                      {installmentInfo[b.bookingCode] ? (
+                                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                                          {installmentInfo[b.bookingCode].installments.map((item) => (
+                                            <span
+                                              key={item.id}
+                                              className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                                                item.status === 'VERIFIED'
+                                                  ? 'bg-secondary-container text-on-secondary-container'
+                                                  : item.status === 'REJECTED'
+                                                    ? 'bg-error-container text-on-error-container'
+                                                    : 'bg-tertiary-container text-on-tertiary-container'
+                                              }`}
+                                            >
+                                              {item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp{' '}
+                                              {item.amount.toLocaleString('id-ID')} · {item.status}
+                                            </span>
+                                          ))}
+                                          <span className="text-[10px] text-on-surface-variant">
+                                            Terverifikasi Rp{' '}
+                                            {installmentInfo[b.bookingCode].verifiedAmount.toLocaleString('id-ID')} ·
+                                            Sisa Rp{' '}
+                                            {installmentInfo[b.bookingCode].remainingAmount.toLocaleString('id-ID')}
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <p className="mt-1 text-[10px] text-on-surface-variant">
+                                          Memuat rincian DP/pelunasan…
+                                        </p>
+                                      )}
+                                    </div>
+                                    <label className="text-[10px] font-semibold text-on-surface-variant">
+                                      Tahap diverifikasi
+                                      <select
+                                        value={paymentStage}
+                                        onChange={(e) =>
+                                          setPaymentStage(e.target.value === 'SETTLEMENT' ? 'SETTLEMENT' : 'DP')
+                                        }
+                                        className="mt-0.5 block w-full rounded-lg border border-outline-variant bg-white px-2 py-1.5 text-xs text-on-surface"
+                                      >
+                                        <option value="DP">DP (min. Rp300.000)</option>
+                                        <option value="SETTLEMENT">Pelunasan</option>
+                                      </select>
+                                    </label>
                                     <label className="text-[10px] font-semibold text-on-surface-variant">
                                       Metode
                                       <select
@@ -1908,8 +2008,16 @@ export default function AdminDashboardPage() {
                                     </label>
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:col-span-4">
                                       <span className="text-on-surface-variant">
-                                        Konfirmasi Rp {b.totalAmount.toLocaleString('id-ID')} untuk{' '}
-                                        {b.bookingCode}. Aksi ini membuat ledger pendapatan.
+                                        {(() => {
+                                          const info = installmentInfo[b.bookingCode];
+                                          const stage = info?.installments.find(
+                                            (item) => item.kind === paymentStage
+                                          );
+                                          const amount = stage?.amount ?? b.totalAmount;
+                                          return `Verifikasi ${
+                                            paymentStage === 'DP' ? 'DP' : 'pelunasan'
+                                          } Rp ${amount.toLocaleString('id-ID')} untuk ${b.bookingCode}. Ledger Kas Lapangan bertambah setelah diverifikasi.`;
+                                        })()}
                                       </span>
                                       <span className="flex gap-2">
                                         <button
@@ -1923,7 +2031,7 @@ export default function AdminDashboardPage() {
                                           type="submit"
                                           className="rounded-lg bg-secondary px-3 py-1.5 font-bold text-on-secondary"
                                         >
-                                          Konfirmasi Lunas
+                                          {paymentStage === 'DP' ? 'Verifikasi DP' : 'Verifikasi Pelunasan'}
                                         </button>
                                       </span>
                                     </div>
