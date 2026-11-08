@@ -8,6 +8,8 @@ import type { TransactionExportRow } from '@/lib/types';
 import AiPanel from './ai-panel';
 import HrisPanel from './hris-panel';
 import PayrollPanel from './payroll-panel';
+import FinanceOpsPanel from './finance-ops-panel';
+import SecurityPanel from './security-panel';
 import LandingCmsPanel from './landing-cms-panel';
 import { todayISO } from '@/lib/date';
 
@@ -225,6 +227,18 @@ function Skeleton({ className = '' }: { className?: string }) {
 }
 
 export default function AdminDashboardPage() {
+  // Deteksi sesi yang diputus (kick-all-devices) saat dashboard dibuka.
+  useEffect(() => {
+    fetch('/api/auth/session-check', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.valid === false) {
+          void signOut({ callbackUrl: '/login?reason=session-revoked' });
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
   // Tanggal operasional aktif mengikuti WIB, bukan tanggal contoh lama.
   const [selectedDate, setSelectedDate] = useState(todayISO);
   // Filter tampilan operasional (tidak mengubah data yang dimuat).
@@ -2342,6 +2356,8 @@ export default function AdminDashboardPage() {
               </div>
             </details>
 
+            <FinanceOpsPanel selectedDate={selectedDate} />
+
             {/* Ringkasan arus kas (ledger) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-on-surface">Ringkasan Arus Kas</h3>
@@ -3308,6 +3324,13 @@ export default function AdminDashboardPage() {
                 <span className="material-symbols-outlined text-[16px]">refresh</span>
                 {auditLoading ? 'Memuat…' : 'Muat ulang'}
               </button>
+              <a
+                href="/api/v1/audit/export?format=csv&limit=5000"
+                className="flex items-center gap-1.5 rounded-lg bg-tertiary-container px-3 py-1.5 text-xs font-bold text-on-tertiary-container hover:bg-tertiary hover:text-on-tertiary"
+              >
+                <span className="material-symbols-outlined text-[16px]">download</span>
+                Ekspor CSV
+              </a>
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-outline-variant/20">
@@ -3364,6 +3387,8 @@ export default function AdminDashboardPage() {
                 </tbody>
               </table>
             </div>
+
+            <SecurityPanel />
           </div>
         )}
 

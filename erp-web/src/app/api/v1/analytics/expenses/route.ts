@@ -23,6 +23,7 @@ import { recordAudit } from '@/lib/repo/audit.repo';
 
 const CATEGORIES = new Set(['OPERASIONAL', 'GAJI', 'LISTRIK', 'PERAWATAN', 'LAINNYA']);
 const METHODS = new Set(['TUNAI', 'TRANSFER', 'QRIS']);
+const LEDGERS = new Set(['KAS_PARKIR', 'KAS_LAPANGAN']);
 
 export async function GET(req: Request) {
   const denied = await requireAdminAccess(req);
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
     const nominal = Number(body?.nominal);
     const metode = String(body?.metode ?? 'TUNAI').toUpperCase();
     const status = String(body?.status ?? 'VERIFIED').toUpperCase();
+    const ledgerCode = String(body?.ledgerCode ?? 'KAS_LAPANGAN').toUpperCase();
     const tanggal = body?.tanggal ? String(body.tanggal) : todayISO();
 
     if (!CATEGORIES.has(kategori)) {
@@ -83,6 +85,12 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (!LEDGERS.has(ledgerCode)) {
+      return NextResponse.json(
+        { success: false, message: 'Buku kas harus KAS_PARKIR atau KAS_LAPANGAN.' },
+        { status: 400 }
+      );
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
       return NextResponse.json(
         { success: false, message: 'Format tanggal harus YYYY-MM-DD.' },
@@ -97,6 +105,7 @@ export async function POST(req: Request) {
       tanggal,
       metode,
       status: status === 'PENDING' ? 'PENDING' : 'VERIFIED',
+      ledgerCode,
       aktorName: body?.aktorName ? String(body.aktorName) : 'ADMIN',
       bukti: body?.bukti ? String(body.bukti) : undefined,
     });
@@ -136,6 +145,7 @@ export async function PATCH(req: Request) {
       nominal?: number;
       metode?: string;
       status?: string;
+      ledgerCode?: string;
       tanggal?: string;
       bukti?: string;
     } = {};
@@ -170,6 +180,13 @@ export async function PATCH(req: Request) {
     }
     if (body?.status !== undefined) {
       patch.status = String(body.status).toUpperCase() === 'PENDING' ? 'PENDING' : 'VERIFIED';
+    }
+    if (body?.ledgerCode !== undefined) {
+      const ledgerCode = String(body.ledgerCode).toUpperCase();
+      if (!LEDGERS.has(ledgerCode)) {
+        return NextResponse.json({ success: false, message: 'Buku kas tidak valid.' }, { status: 400 });
+      }
+      patch.ledgerCode = ledgerCode;
     }
     if (body?.tanggal !== undefined) {
       const tanggal = String(body.tanggal);

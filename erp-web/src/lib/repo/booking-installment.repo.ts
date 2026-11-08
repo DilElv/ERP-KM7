@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { MINIMUM_DP_AMOUNT } from './booking.repo';
 import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
+import { syncPendingSheets } from '@/modules/automation/sheets-sync.service';
 
 export async function getInstallments(bookingCode: string) {
   const booking = await prisma.booking.findUnique({
@@ -87,6 +88,9 @@ export async function voidInstallment(
       where: { bookingId: booking.id },
       data: { status: 'PENDING', paidAt: null },
     });
+
+    // Baris reversal juga perlu dikirim ke Sheets.
+    void syncPendingSheets(100).catch(() => undefined);
 
     return { booking, installment: updated, remainingVerified };
   });
@@ -179,6 +183,8 @@ export async function verifyInstallment(
       'Ketik *ADMIN* bila perlu bantuan.',
     ];
     void sendWhatsAppMessage(result.booking.user.phone, lines.join('\n')).catch(() => undefined);
+    // Kirim baris ledger baru ke Google Sheets secara otomatis (best effort).
+    void syncPendingSheets(100).catch(() => undefined);
   }
 
   return result;

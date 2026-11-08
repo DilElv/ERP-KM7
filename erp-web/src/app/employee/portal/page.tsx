@@ -147,6 +147,35 @@ export default function EmployeePortalPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  /** Ambil koordinat GPS (dipakai validasi geofence server). */
+  const getPosition = () =>
+    new Promise<{ latitude: number; longitude: number } | null>((resolve) => {
+      if (!navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 8_000, maximumAge: 30_000 }
+      );
+    });
+
+  /**
+   * Deteksi wajah best-effort memakai FaceDetector API (Chromium).
+   * Bila API tidak tersedia, absensi tetap dapat dilakukan (tidak semua
+   * browser/HP mendukung). Ini bukan anti-spoofing penuh.
+   */
+  const detectFace = async (file: File): Promise<'OK' | 'NO_FACE' | 'UNSUPPORTED'> => {
+    const Detector = (window as unknown as { FaceDetector?: new (opts?: unknown) => { detect: (source: unknown) => Promise<unknown[]> } }).FaceDetector;
+    if (!Detector) return 'UNSUPPORTED';
+    try {
+      const bitmap = await createImageBitmap(file);
+      const faces = await new Detector({ fastMode: true, maxDetectedFaces: 1 }).detect(bitmap);
+      bitmap.close?.();
+      return faces.length > 0 ? 'OK' : 'NO_FACE';
+    } catch {
+      return 'UNSUPPORTED';
+    }
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -208,6 +237,14 @@ export default function EmployeePortalPage() {
     try {
       setBusy(true);
       if (!profile?.employee.id) throw new Error('Profil karyawan belum tersedia.');
+      const face = await detectFace(file);
+      if (face === 'NO_FACE') {
+        setError('Wajah tidak terdeteksi. Pastikan hanya satu wajah terlihat jelas dan pencahayaan cukup.');
+        return;
+      }
+      if (face === 'UNSUPPORTED') {
+        setMessage('Browser ini belum mendukung deteksi wajah otomatis. Foto tetap diverifikasi manual oleh admin.');
+      }
       const serverTimestamp = await getServerTimestamp();
       const stamped = await stampAttendancePhoto(file, type, serverTimestamp, profile.employee.id);
       if (type === 'CHECK-IN') {
@@ -243,11 +280,17 @@ export default function EmployeePortalPage() {
         return;
       }
 
-      // 2) Catat absensi memakai URL foto hasil unggahan.
+      // 2) Catat absensi memakai URL foto hasil unggahan + koordinat GPS.
+      const position = await getPosition();
       const res = await fetch('/api/v1/hris/clock-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoUrl: upData.url, deviceTimestamp: photoTimestamp || new Date().toISOString() }),
+        body: JSON.stringify({
+          photoUrl: upData.url,
+          deviceTimestamp: photoTimestamp || new Date().toISOString(),
+          latitude: position?.latitude,
+          longitude: position?.longitude,
+        }),
       });
       const data = await res.json();
       if (!data.success) {
@@ -277,10 +320,16 @@ export default function EmployeePortalPage() {
       const upRes = await fetch('/api/v1/uploads', { method: 'POST', body: form });
       const upData = await upRes.json();
       if (!upData.success) throw new Error(upData.message || 'Gagal mengunggah foto check-out.');
+      const position = await getPosition();
       const res = await fetch('/api/v1/hris/clock-out', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoUrl: upData.url, deviceTimestamp: clockOutTimestamp || new Date().toISOString() }),
+        body: JSON.stringify({
+          photoUrl: upData.url,
+          deviceTimestamp: clockOutTimestamp || new Date().toISOString(),
+          latitude: position?.latitude,
+          longitude: position?.longitude,
+        }),
       });
       const data = await res.json();
       if (!data.success) {

@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
-    const { nama, phone, posisi, email, password, status } = await req.json();
+    const { nama, phone, posisi, email, password, status, dailyRate } = await req.json();
     if (!nama || !posisi) {
       return NextResponse.json(
         { success: false, message: 'nama dan posisi wajib diisi.' },
@@ -45,7 +45,15 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const employee = await createEmployee({ nama, phone, posisi, email, password, status });
+    const employee = await createEmployee({
+      nama,
+      phone,
+      posisi,
+      email,
+      password,
+      status,
+      dailyRate: Number(dailyRate) || 0,
+    });
 
     const actor = await getActor(req);
     await recordAudit({

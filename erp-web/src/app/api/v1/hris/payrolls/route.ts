@@ -69,6 +69,11 @@ export async function POST(req: Request) {
       baseSalary: asNonNegative(body?.baseSalary),
       allowance: asNonNegative(body?.allowance),
       deduction: asNonNegative(body?.deduction),
+      bpjsKesehatan: asNonNegative(body?.bpjsKesehatan),
+      bpjsKetenagakerjaan: asNonNegative(body?.bpjsKetenagakerjaan),
+      taxPph21: asNonNegative(body?.taxPph21),
+      workDays: Math.round(asNonNegative(body?.workDays)),
+      ledgerCode: String(body?.ledgerCode ?? '').toUpperCase() === 'KAS_PARKIR' ? 'KAS_PARKIR' : 'KAS_LAPANGAN',
       note: body?.note ? String(body.note) : undefined,
       createdBy: actor.name,
     });
@@ -113,6 +118,13 @@ export async function PATCH(req: Request) {
         ...(body?.baseSalary !== undefined ? { baseSalary: asNonNegative(body.baseSalary) } : {}),
         ...(body?.allowance !== undefined ? { allowance: asNonNegative(body.allowance) } : {}),
         ...(body?.deduction !== undefined ? { deduction: asNonNegative(body.deduction) } : {}),
+        ...(body?.bpjsKesehatan !== undefined ? { bpjsKesehatan: asNonNegative(body.bpjsKesehatan) } : {}),
+        ...(body?.bpjsKetenagakerjaan !== undefined ? { bpjsKetenagakerjaan: asNonNegative(body.bpjsKetenagakerjaan) } : {}),
+        ...(body?.taxPph21 !== undefined ? { taxPph21: asNonNegative(body.taxPph21) } : {}),
+        ...(body?.workDays !== undefined ? { workDays: Math.round(asNonNegative(body.workDays)) } : {}),
+        ...(body?.ledgerCode !== undefined
+          ? { ledgerCode: String(body.ledgerCode).toUpperCase() === 'KAS_PARKIR' ? 'KAS_PARKIR' : 'KAS_LAPANGAN' }
+          : {}),
         ...(body?.note !== undefined ? { note: String(body.note) } : {}),
         ...(body?.status !== undefined
           ? { status: String(body.status).toUpperCase() === 'PAID' ? 'PAID' : 'PENDING' }

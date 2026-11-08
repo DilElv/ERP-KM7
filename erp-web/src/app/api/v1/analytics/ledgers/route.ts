@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/auth';
 import { todayISO } from '@/lib/date';
-import { CASH_LEDGERS, getCashLedgerSummary } from '@/lib/repo/finance.repo';
+import {
+  CASH_LEDGERS,
+  getCashLedgerSummary,
+  getCashLedgerTrend,
+  getLedgerOpeningBalance,
+  listLedgerClosings,
+} from '@/lib/repo/finance.repo';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -26,11 +32,24 @@ export async function GET(req: Request) {
   }
 
   try {
-    const ledgers = await getCashLedgerSummary(start, end);
+    const [ledgers, trend, openingParkir, openingLapangan, closings] = await Promise.all([
+      getCashLedgerSummary(start, end),
+      getCashLedgerTrend(start, end),
+      getLedgerOpeningBalance('KAS_PARKIR', start),
+      getLedgerOpeningBalance('KAS_LAPANGAN', start),
+      listLedgerClosings(start, end),
+    ]);
     return NextResponse.json({
       success: true,
       range: { start, end },
-      ledgers,
+      ledgers: ledgers.map((row) => ({
+        ...row,
+        openingBalance: row.ledgerId === 'KAS_PARKIR' ? openingParkir : openingLapangan,
+        endingBalance:
+          (row.ledgerId === 'KAS_PARKIR' ? openingParkir : openingLapangan) + row.net,
+      })),
+      trend,
+      closings,
       definitions: CASH_LEDGERS,
     });
   } catch (err: any) {

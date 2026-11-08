@@ -15,6 +15,8 @@ import { prisma } from '@/lib/prisma';
 import { normalizePhone } from '@/lib/otp';
 import { verifyPassword } from '@/lib/password';
 import { checkRateLimit, requestIp } from '@/lib/rate-limit';
+import { decryptSecret } from '@/lib/ai-crypto';
+import { consumeBackupCode, verifyTotp } from '@/lib/totp';
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -24,6 +26,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
+        totp: { label: 'Kode 2FA', type: 'text' },
       },
       async authorize(credentials, request) {
         const ipLimit = await checkRateLimit(`login:ip:${requestIp(request)}`, 12, 15 * 60 * 1000);
@@ -50,11 +53,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !user.isActive) return null;
         if (!verifyPassword(password, user.passwordHash)) return null;
 
+        // 2FA wajib untuk akun admin yang mengaktifkannya.
+        if (user.twoFactorEnabled) {
+          const token = String(credentials?.totp ?? '').trim();
+          if (!token) return null;
+          let valid = false;
+          if (/^\d{6}$/.test(token.replace(/\s+/g, '')) && user.twoFactorSecret) {
+            try {
+              valid = verifyTotp(decryptSecret(user.twoFactorSecret), token);
+            } catch {
+              valid = false;
+            }
+          }
+          if (!valid) {
+            const remaining = consumeBackupCode(user.twoFactorBackupCodes, token);
+            if (remaining) {
+              await prisma.user.update({
+                where: { id: user.id },
+                data: { twoFactorBackupCodes: remaining },
+              });
+              valid = true;
+            }
+          }
+          if (!valid) return null;
+        }
+
         return {
           id: user.id,
           name: user.fullName,
           email: user.email ?? undefined,
           role: user.role,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
@@ -72,6 +101,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
+    /**
+     * Cek berkala `sessionVersion` untuk mendukung "putuskan semua perangkat".
+     * Dicek maksimal tiap 5 menit agar tidak membebani database.
+     */
+    async jwt({ token, user }) {
+      if (user) {
+        token.uid = (user as { id?: string }).id;
+        token.role = (user as { role?: string }).role;
+        token.sessionVersion = (user as { sessionVersion?: number }).sessionVersion ?? 0;
+        token.svCheckedAt = Date.now();
+        return token;
+      }
+
+      const uid = token.uid as string | undefined;
+      if (!uid) return token;
+      const last = Number(token.svCheckedAt ?? 0);
+      if (Date.now() - last < 5 * 60 * 1000) return token;
+
+      const dbUser = await prisma.user.findUnique({
+        where: { id: uid },
+        select: { isActive: true, role: true, sessionVersion: true },
+      });
+      if (!dbUser || !dbUser.isActive || Number(token.sessionVersion ?? 0) !== dbUser.sessionVersion) {
+        token.uid = '';
+        token.role = 'USER';
+        token.revoked = true;
+      } else {
+        token.role = dbUser.role;
+        token.sessionVersion = dbUser.sessionVersion;
+      }
+      token.svCheckedAt = Date.now();
+      return token;
+    },
     async signIn({ user, account, profile }) {
       if (account?.provider !== 'google') return true;
 
@@ -83,13 +145,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!dbUser || !dbUser.isActive || (dbUser.role !== 'ADMIN' && dbUser.role !== 'EMPLOYEE')) {
         return false;
       }
+      // Akun ber-2FA harus login lewat email+password+TOTP, bukan OAuth.
+      if (dbUser.twoFactorEnabled) return false;
 
       // JWT callback memakai data ini agar role Google tidak pernah dipercaya
       // dari profile OAuth, melainkan selalu dari database KM7.
-      const appUser = user as typeof user & { role?: string };
+      const appUser = user as typeof user & { role?: string; sessionVersion?: number };
       appUser.id = dbUser.id;
       appUser.name = dbUser.fullName;
       appUser.role = dbUser.role;
+      appUser.sessionVersion = dbUser.sessionVersion;
       return true;
     },
   },

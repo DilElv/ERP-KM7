@@ -12,6 +12,23 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [needs2fa, setNeeds2fa] = useState(false);
+  const [totp, setTotp] = useState('');
+
+  const check2fa = async (identifier: string) => {
+    if (!identifier.trim()) return;
+    try {
+      const res = await fetch('/api/auth/2fa-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+      });
+      const data = await res.json();
+      setNeeds2fa(Boolean(data?.enabled));
+    } catch {
+      setNeeds2fa(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/auth/providers')
@@ -50,9 +67,22 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await signIn('credentials', { email, password, redirect: false });
+      const res = await signIn('credentials', { email, password, totp, redirect: false });
       if (res?.error) {
-        setError('Email atau password salah.');
+        const enabled = await fetch('/api/auth/2fa-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: email }),
+        })
+          .then((r) => r.json())
+          .then((data) => Boolean(data?.enabled))
+          .catch(() => needs2fa);
+        setNeeds2fa(enabled);
+        setError(
+          enabled
+            ? 'Email/password atau kode 2FA salah. Masukkan 6 digit dari aplikasi authenticator atau kode cadangan.'
+            : 'Email atau password salah.'
+        );
         return;
       }
       await finishLogin();
@@ -128,7 +158,11 @@ export default function LoginPage() {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setNeeds2fa(false);
+                }}
+                onBlur={(e) => void check2fa(e.target.value)}
                 placeholder="nama@email.com"
                 autoComplete="username"
                 autoFocus
@@ -151,6 +185,27 @@ export default function LoginPage() {
                 className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
               />
             </div>
+
+            {needs2fa && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
+                  Kode 2FA
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value)}
+                  placeholder="6 digit / kode cadangan"
+                  required
+                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
+                />
+                <p className="text-[11px] text-on-surface-variant">
+                  Buka aplikasi authenticator (Google Authenticator/Authy). Kode cadangan juga dapat dipakai sekali.
+                </p>
+              </div>
+            )}
 
             {error && <p className="text-xs text-error">{error}</p>}
 

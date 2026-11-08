@@ -344,6 +344,27 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
                   <span className="material-symbols-outlined text-[16px]">open_in_new</span>
                 </a>
               )}
+              {result.success && result.bookingCode && (
+                <div className="mt-3 space-y-3">
+                  <div className="rounded-xl border border-[#12B886]/30 bg-white/70 p-3 text-[12px] leading-relaxed text-[#0A1A2F]">
+                    <p className="font-semibold">Pembayaran DP / pelunasan</p>
+                    <p className="mt-1 text-[#5C6B7F]">
+                      DP minimal{' '}
+                      <strong className="text-[#0B7A5C]">
+                        {rupiah(Math.min(300_000, result.totalAmount ?? 0))}
+                      </strong>
+                      . Unggah bukti transfer Anda di halaman rincian booking. Admin memverifikasi manual.
+                    </p>
+                  </div>
+                  <a
+                    href={`/booking/${encodeURIComponent(result.bookingCode)}?phone=${encodeURIComponent(phone)}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#12B886]/40 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B7A5C] hover:bg-[#E8F7F1]"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                    Lihat Rincian &amp; Unggah Bukti
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </div>

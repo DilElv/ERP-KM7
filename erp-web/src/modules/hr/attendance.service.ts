@@ -6,6 +6,7 @@
  */
 
 import { nowWibHourMinute, todayISO, wibDateOffset } from '@/lib/date';
+import { validateAttendanceLocation } from '@/lib/geo';
 import {
   createAttendance,
   findAttendance,
@@ -75,6 +76,11 @@ export class AttendanceService {
       return { success: false, message: 'Foto selfie bukti kehadiran wajib disertakan.' };
     }
 
+    const location = await validateAttendanceLocation(input.latitude, input.longitude);
+    if (!location.ok) {
+      return { success: false, message: location.message };
+    }
+
     const dateStr = todayISO();
     const existing = await findAttendance(input.employeeId, dateStr);
     if (existing) {
@@ -123,7 +129,7 @@ export class AttendanceService {
   /** Catat kepulangan (clock-out). */
   async clockOut(
     employeeId: string,
-    input: { photoUrl: string; deviceTimestamp: string }
+    input: { photoUrl: string; deviceTimestamp: string; latitude?: number; longitude?: number }
   ): Promise<{ success: boolean; message: string }> {
     const serverTime = new Date();
     const clientTime = new Date(input.deviceTimestamp);
@@ -132,6 +138,8 @@ export class AttendanceService {
       return { success: false, message: 'Gagal clock-out: waktu perangkat tidak sinkron dengan server.' };
     }
     if (!input.photoUrl) return { success: false, message: 'Foto selfie check-out wajib disertakan.' };
+    const location = await validateAttendanceLocation(input.latitude, input.longitude);
+    if (!location.ok) return { success: false, message: location.message };
     const dateStr = todayISO();
     let existing = await findAttendance(employeeId, dateStr);
 

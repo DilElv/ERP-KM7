@@ -33,6 +33,8 @@ export interface EmployeeView {
   phone: string | null;
   email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
+  /** Upah harian (IDR) untuk payroll otomatis. */
+  dailyRate: number;
   /** Shift hari ini (mis. "07:00 - 15:00 WIB"), kosong bila tidak ada. */
   shift: string;
 }
@@ -41,6 +43,7 @@ type RawEmployee = {
   id: string;
   position: string;
   isActive: boolean;
+  dailyRate: number;
   user: { id: string; fullName: string; phone: string; email: string | null };
   shifts: { startTime: string; endTime: string }[];
 };
@@ -53,6 +56,7 @@ const mapEmployee = (e: RawEmployee): EmployeeView => ({
   phone: isPendingEmployeePhone(e.user.phone) ? null : e.user.phone,
   email: e.user.email,
   status: e.isActive ? 'ACTIVE' : 'INACTIVE',
+  dailyRate: e.dailyRate ?? 0,
   shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
 });
 
@@ -104,6 +108,7 @@ export interface UpsertEmployeeInput {
   email?: string;
   password?: string;
   status?: 'ACTIVE' | 'INACTIVE';
+  dailyRate?: number;
 }
 
 /** Tambah karyawan baru (sekaligus membuat akun User-nya). */
@@ -138,10 +143,15 @@ export async function createEmployee(input: UpsertEmployeeInput): Promise<Employ
   });
   const employee = await prisma.employee.upsert({
     where: { userId: user.id },
-    update: { position: input.posisi, isActive: (input.status ?? 'ACTIVE') === 'ACTIVE' },
+    update: {
+      position: input.posisi,
+      isActive: (input.status ?? 'ACTIVE') === 'ACTIVE',
+      ...(typeof input.dailyRate === 'number' ? { dailyRate: Math.max(0, Math.round(input.dailyRate)) } : {}),
+    },
     create: {
       userId: user.id,
       position: input.posisi,
+      dailyRate: Math.max(0, Math.round(input.dailyRate ?? 0)),
       joinDate: toDbDate(todayISO()),
       isActive: (input.status ?? 'ACTIVE') === 'ACTIVE',
     },
@@ -175,6 +185,7 @@ export async function updateEmployee(
   const empData: Record<string, unknown> = {};
   if (input.posisi !== undefined) empData.position = input.posisi;
   if (input.status !== undefined) empData.isActive = input.status === 'ACTIVE';
+  if (input.dailyRate !== undefined) empData.dailyRate = Math.max(0, Math.round(input.dailyRate));
   if (Object.keys(empData).length) {
     await prisma.employee.update({ where: { id }, data: empData });
   }

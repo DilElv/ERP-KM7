@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AttendanceOpsPanel from './attendance-ops-panel';
 import {
   dateInMonth,
   shiftColorClass,
@@ -15,6 +16,7 @@ interface EmployeeRow {
   phone: string | null;
   email: string | null;
   status: 'ACTIVE' | 'INACTIVE';
+  dailyRate: number;
   shift: string;
 }
 
@@ -32,7 +34,7 @@ interface HrisPanelProps {
   selectedDate: string;
 }
 
-const EMPTY_FORM = { nama: '', phone: '', email: '', password: '', posisi: '' };
+const EMPTY_FORM = { nama: '', phone: '', email: '', password: '', posisi: '', dailyRate: '' };
 
 const fmtWibTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('id-ID', {
@@ -217,6 +219,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
       email: employee.email ?? '',
       password: '',
       posisi: employee.posisi,
+      dailyRate: String(employee.dailyRate ?? 0),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -521,7 +524,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
 
       <form
         onSubmit={handleSubmitEmployee}
-        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-2 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-2 lg:grid-cols-7"
       >
         <input
           value={form.nama}
@@ -553,6 +556,15 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           value={form.posisi}
           onChange={(event) => setForm({ ...form, posisi: event.target.value })}
           placeholder="Posisi: Petugas Lapangan / Security"
+          className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
+        />
+        <input
+          value={form.dailyRate}
+          onChange={(event) =>
+            setForm({ ...form, dailyRate: event.target.value.replace(/[^\d]/g, '') })
+          }
+          inputMode="numeric"
+          placeholder="Upah harian (Rp)"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
         <div className="flex gap-2">
@@ -880,6 +892,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           </div>
         </form>
       </details>
+
+      <AttendanceOpsPanel selectedDate={selectedDate} />
     </div>
   );
 }

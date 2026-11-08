@@ -19,6 +19,7 @@ export interface ExpenseRecord {
   nominal: number;
   metode: string;
   status: string;
+  ledgerCode: string;
   aktor: string | null;
   bukti: string | null;
   createdAt: string;
@@ -31,6 +32,7 @@ type RawExpense = {
   amount: number;
   method: string;
   status: string;
+  ledgerCode: string;
   actorName: string | null;
   proofUrl: string | null;
   expenseDate: Date;
@@ -45,6 +47,7 @@ const mapExpense = (r: RawExpense): ExpenseRecord => ({
   nominal: r.amount,
   metode: r.method,
   status: r.status,
+  ledgerCode: r.ledgerCode ?? 'KAS_LAPANGAN',
   aktor: r.actorName,
   bukti: r.proofUrl,
   createdAt: r.createdAt.toISOString(),
@@ -57,6 +60,7 @@ export interface CreateExpenseInput {
   tanggal?: string;
   metode?: string;
   status?: string;
+  ledgerCode?: string;
   aktorId?: string;
   aktorName?: string;
   bukti?: string;
@@ -70,6 +74,7 @@ export async function createExpense(input: CreateExpenseInput): Promise<ExpenseR
       amount: input.nominal,
       method: input.metode ?? 'TUNAI',
       status: input.status ?? 'VERIFIED',
+      ledgerCode: input.ledgerCode === 'KAS_PARKIR' ? 'KAS_PARKIR' : 'KAS_LAPANGAN',
       actorId: input.aktorId ?? null,
       actorName: input.aktorName ?? null,
       proofUrl: input.bukti ?? null,
@@ -127,6 +132,9 @@ export async function updateExpense(
       ...(typeof input.nominal === 'number' ? { amount: input.nominal } : {}),
       ...(input.metode ? { method: input.metode } : {}),
       ...(input.status ? { status: input.status } : {}),
+      ...(input.ledgerCode
+        ? { ledgerCode: input.ledgerCode === 'KAS_PARKIR' ? 'KAS_PARKIR' : 'KAS_LAPANGAN' }
+        : {}),
       ...(input.bukti ? { proofUrl: input.bukti } : {}),
       ...(input.tanggal ? { expenseDate: toDbDate(input.tanggal) } : {}),
       // Perubahan nominal/kategori membuat baris harus disinkronkan ulang.
