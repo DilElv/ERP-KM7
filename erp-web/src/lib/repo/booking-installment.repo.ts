@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { MINIMUM_DP_AMOUNT } from './booking.repo';
+import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
 
 export async function getInstallments(bookingCode: string) {
   const booking = await prisma.booking.findUnique({
@@ -40,7 +41,7 @@ export async function voidInstallment(
   return prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { bookingCode },
-      include: { installments: true, field: { select: { name: true } } },
+      include: { installments: true, field: { select: { name: true } }, user: { select: { fullName: true, phone: true } } },
     });
     if (!booking || booking.status === 'CANCELLED') return null;
     const installment = booking.installments.find((item) => item.id === installmentId);
@@ -96,10 +97,10 @@ export async function verifyInstallment(
   installmentId: string,
   opts: { method: string; verifiedBy: string; note?: string; proofUrl?: string; approved: boolean }
 ) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findUnique({
       where: { bookingCode },
-      include: { installments: true, field: { select: { name: true } } },
+      include: { installments: true, field: { select: { name: true } }, user: { select: { fullName: true, phone: true } } },
     });
     if (!booking || booking.status === 'CANCELLED') return null;
     const installment = booking.installments.find((item) => item.id === installmentId);
@@ -108,7 +109,7 @@ export async function verifyInstallment(
 
     if (!opts.approved) {
       await tx.bookingInstallment.update({ where: { id: installment.id }, data: { status: 'REJECTED', verifiedBy: opts.verifiedBy, verifiedAt: new Date(), note: opts.note?.slice(0, 500) || installment.note } });
-      return { booking, installment: { ...installment, status: 'REJECTED' }, fullyPaid: false };
+      return { booking, installment: { ...installment, status: 'REJECTED' }, fullyPaid: false, remainingAmount: booking.totalAmount - booking.installments.filter((item) => item.status === 'VERIFIED').reduce((total, item) => total + item.amount, 0) };
     }
 
     const verifiedAt = new Date();
@@ -153,6 +154,32 @@ export async function verifyInstallment(
         transactionDate: verifiedAt,
       },
     });
-    return { booking, installment: updated, fullyPaid, minimumDp: MINIMUM_DP_AMOUNT };
+    return {
+      booking,
+      installment: updated,
+      fullyPaid,
+      minimumDp: MINIMUM_DP_AMOUNT,
+      remainingAmount: Math.max(booking.totalAmount - totalVerified, 0),
+    };
   });
+
+  // Notifikasi WhatsApp setelah transaksi commit; kegagalan WA tidak
+  // membatalkan pembayaran yang sudah sah.
+  if (result && result.installment.status === 'VERIFIED') {
+    const label = result.installment.kind === 'DP' ? 'DP' : 'Pelunasan';
+    const bookingDate = result.booking.bookingDate.toISOString().slice(0, 10);
+    const lines = [
+      `${label} diterima ✅`,
+      `Kode booking: ${result.booking.bookingCode}`,
+      `${result.booking.field.name} · ${bookingDate} · ${String(result.booking.startHour).padStart(2, '0')}:00-${String(result.booking.endHour).padStart(2, '0')}:00`,
+      `${label}: Rp ${result.installment.amount.toLocaleString('id-ID')}`,
+      result.fullyPaid
+        ? 'Status: LUNAS. Terima kasih!'
+        : `Sisa pelunasan: Rp ${result.remainingAmount.toLocaleString('id-ID')}`,
+      'Ketik *ADMIN* bila perlu bantuan.',
+    ];
+    void sendWhatsAppMessage(result.booking.user.phone, lines.join('\n')).catch(() => undefined);
+  }
+
+  return result;
 }
