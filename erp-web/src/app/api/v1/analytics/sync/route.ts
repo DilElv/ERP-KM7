@@ -81,13 +81,30 @@ export async function POST(req: Request) {
     let ok = false;
     let message = '';
 
+    // Payload menyertakan nama snake_case agar kontrak n8n/Sheets stabil,
+    // sekaligus tetap kompatibel dengan field lama.
+    const sheetRows = rows.map((row) => ({
+      ...row,
+      transaction_id: row.transactionId,
+      ledger_id: row.ledgerId,
+      cash_ledger: row.cashLedger,
+      sheet_tab: row.sheetTab,
+    }));
+    const ledgers = Array.from(new Set(rows.map((row) => row.ledgerId))).map((ledgerId) => ({
+      ledger_id: ledgerId,
+      cash_ledger: ledgerId,
+      sheet_tab: rows.find((row) => row.ledgerId === ledgerId)?.sheetTab ?? ledgerId,
+      row_count: rows.filter((row) => row.ledgerId === ledgerId).length,
+    }));
+
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event: 'SHEETS_SYNC',
-          rows,
+          rows: sheetRows,
+          ledgers,
           timestamp: new Date().toISOString(),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -124,7 +141,7 @@ export async function POST(req: Request) {
           attempts: 1,
           durationMs,
           message,
-          payload: { rowCount: rows.length },
+          payload: { rowCount: rows.length, ledgers },
         },
       });
     } catch {
@@ -146,7 +163,7 @@ export async function POST(req: Request) {
       actorName: actor.name,
       actorRole: actor.role,
       ip: clientIp(req),
-      metadata: { rowCount: rows.length, ok, httpStatus, message },
+      metadata: { rowCount: rows.length, ledgers, ok, httpStatus, message },
     });
 
     return NextResponse.json({
@@ -154,6 +171,7 @@ export async function POST(req: Request) {
       mode: 'SENT',
       sent: ok ? rows.length : 0,
       pending: ok ? 0 : rows.length,
+      ledgers,
       message,
     });
   } catch (err: any) {

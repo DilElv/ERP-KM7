@@ -34,6 +34,11 @@ export interface ExternalRevenuePayload {
   description: string;
   reportedByPhone: string;
   reportedAt: string;
+  /** ID buku kas tujuan (KAS_PARKIR / KAS_LAPANGAN). */
+  ledgerId?: string;
+  cashLedger?: string;
+  /** Tab spreadsheet tujuan. */
+  sheetTab?: string;
 }
 
 export type N8nEvent = 'BOOKING_PAID' | 'EXTERNAL_REVENUE_RECORDED';

@@ -41,6 +41,9 @@ export async function POST(req: Request) {
     description: record.deskripsi,
     reportedByPhone: reportedByPhone || 'ADMIN',
     reportedAt: new Date().toISOString(),
+    ledgerId: record.kategori === 'PARKING' ? 'KAS_PARKIR' : 'KAS_LAPANGAN',
+    cashLedger: record.kategori === 'PARKING' ? 'KAS_PARKIR' : 'KAS_LAPANGAN',
+    sheetTab: record.kategori === 'PARKING' ? 'Kas Parkir' : 'Kas Lapangan',
   });
 
   // Hanya tandai tersinkron bila n8n benar-benar menerima (bukan mode mock).

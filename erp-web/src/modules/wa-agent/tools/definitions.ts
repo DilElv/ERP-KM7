@@ -169,6 +169,9 @@ export function createLaporPendapatanParkirTool(fromPhone: string) {
         description: record.deskripsi,
         reportedByPhone: cleanPhone,
         reportedAt: new Date().toISOString(),
+        ledgerId: 'KAS_PARKIR',
+        cashLedger: 'KAS_PARKIR',
+        sheetTab: 'Kas Parkir',
       });
 
       return {

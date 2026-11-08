@@ -124,6 +124,9 @@ async function handleParking(text: string, fromPhone: string) {
     description: record.deskripsi,
     reportedByPhone: phone,
     reportedAt: new Date().toISOString(),
+    ledgerId: 'KAS_PARKIR',
+    cashLedger: 'KAS_PARKIR',
+    sheetTab: 'Kas Parkir',
   });
   return `Siap Kak, setoran parkir ${rupiah(record.nominal)} sudah saya catat di ERP KM7. Terima kasih ya! 🚗`;
 }

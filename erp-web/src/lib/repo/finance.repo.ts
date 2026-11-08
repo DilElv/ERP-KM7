@@ -202,12 +202,110 @@ export async function countBookingRevenueByDate(date: string): Promise<number> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Dua buku kas: Kas Parkir & Kas Lapangan                              */
+/* ------------------------------------------------------------------ */
+
+export type CashLedgerCode = 'KAS_PARKIR' | 'KAS_LAPANGAN';
+
+export interface CashLedgerDefinition {
+  /** ID stabil yang juga dipakai di payload Sheets. */
+  id: CashLedgerCode;
+  name: string;
+  /** Nama tab pada spreadsheet Google Sheets. */
+  sheetTab: string;
+  description: string;
+}
+
+export const CASH_LEDGERS: Record<CashLedgerCode, CashLedgerDefinition> = {
+  KAS_PARKIR: {
+    id: 'KAS_PARKIR',
+    name: 'Kas Parkir',
+    sheetTab: 'Kas Parkir',
+    description: 'Seluruh penerimaan parkir.',
+  },
+  KAS_LAPANGAN: {
+    id: 'KAS_LAPANGAN',
+    name: 'Kas Lapangan',
+    sheetTab: 'Kas Lapangan',
+    description: 'Pendapatan sewa lapangan dan kas operasional lapangan.',
+  },
+};
+
+/**
+ * Tentukan buku kas dari kategori ledger / tipe pendapatan.
+ * Parkir selalu masuk Kas Parkir; selain itu Kas Lapangan.
+ */
+export function resolveCashLedger(input: { category?: string | null; type?: string | null }): CashLedgerCode {
+  const haystack = `${input.category ?? ''} ${input.type ?? ''}`.toUpperCase();
+  return haystack.includes('PARKIR') ? 'KAS_PARKIR' : 'KAS_LAPANGAN';
+}
+
+export interface CashLedgerSummary {
+  ledgerId: CashLedgerCode;
+  name: string;
+  sheetTab: string;
+  income: number;
+  expense: number;
+  net: number;
+  transactions: number;
+}
+
+/** Ringkasan saldo per buku kas dalam rentang tanggal. */
+export async function getCashLedgerSummary(
+  startDate: string,
+  endDate: string
+): Promise<CashLedgerSummary[]> {
+  const [ledger, expenses] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { transactionDate: { gte: toDbDate(startDate), lte: toDbDate(endDate) } },
+      select: { category: true, amount: true },
+    }),
+    prisma.expense.findMany({
+      where: { expenseDate: { gte: toDbDate(startDate), lte: toDbDate(endDate) } },
+      select: { amount: true },
+    }),
+  ]);
+
+  const summary: Record<CashLedgerCode, CashLedgerSummary> = {
+    KAS_PARKIR: { ledgerId: 'KAS_PARKIR', name: CASH_LEDGERS.KAS_PARKIR.name, sheetTab: CASH_LEDGERS.KAS_PARKIR.sheetTab, income: 0, expense: 0, net: 0, transactions: 0 },
+    KAS_LAPANGAN: { ledgerId: 'KAS_LAPANGAN', name: CASH_LEDGERS.KAS_LAPANGAN.name, sheetTab: CASH_LEDGERS.KAS_LAPANGAN.sheetTab, income: 0, expense: 0, net: 0, transactions: 0 },
+  };
+
+  for (const row of ledger) {
+    const code = resolveCashLedger({ category: row.category });
+    summary[code].income += row.amount;
+    summary[code].transactions += 1;
+  }
+
+  // Pengeluaran operasional dibebankan ke Kas Lapangan (satu-satunya kas
+  // operasional pada model dua buku ini).
+  for (const row of expenses) {
+    summary.KAS_LAPANGAN.expense += row.amount;
+    summary.KAS_LAPANGAN.transactions += 1;
+  }
+
+  return Object.values(summary).map((item) => ({
+    ...item,
+    net: item.income - item.expense,
+  }));
+}
+
+/* ------------------------------------------------------------------ */
 /* Sinkronisasi Google Sheets                                          */
 /* ------------------------------------------------------------------ */
 
 export interface SheetSyncRow {
   id: string;
+  /** ID transaksi sumber di database (single source of truth). */
+  transactionId: string;
   kind: 'REVENUE' | 'EXPENSE';
+  ledgerId: CashLedgerCode;
+  ledgerName: string;
+  cashLedger: CashLedgerCode;
+  /** Tab tujuan pada spreadsheet. */
+  sheetTab: string;
+  /** Referensi booking/external revenue bila ada. */
+  referenceId: string | null;
   tanggal: string;
   kategori: string;
   deskripsi: string;
@@ -233,21 +331,36 @@ export async function getPendingSheetSync(limit = 200): Promise<SheetSyncRow[]> 
     }),
   ]);
 
-  const revenueRows: SheetSyncRow[] = ledger.map((r) => ({
-    id: r.id,
-    kind: 'REVENUE',
-    tanggal: fromDbDate(r.transactionDate),
-    kategori: r.category,
-    deskripsi: r.description,
-    nominal: r.amount,
-    sumber: r.source ?? 'ADMIN_MANUAL',
-    metode: r.method ?? '-',
-    status: r.status ?? '-',
-  }));
+  const revenueRows: SheetSyncRow[] = ledger.map((r) => {
+    const code = resolveCashLedger({ category: r.category, type: r.type });
+    return {
+      id: r.id,
+      transactionId: r.id,
+      kind: 'REVENUE',
+      ledgerId: code,
+      ledgerName: CASH_LEDGERS[code].name,
+      cashLedger: code,
+      sheetTab: CASH_LEDGERS[code].sheetTab,
+      referenceId: r.bookingId ?? r.externalRevenueId ?? null,
+      tanggal: fromDbDate(r.transactionDate),
+      kategori: r.category,
+      deskripsi: r.description,
+      nominal: r.amount,
+      sumber: r.source ?? 'ADMIN_MANUAL',
+      metode: r.method ?? '-',
+      status: r.status ?? '-',
+    };
+  });
 
   const expenseRows: SheetSyncRow[] = expenses.map((e) => ({
     id: e.id,
+    transactionId: e.id,
     kind: 'EXPENSE',
+    ledgerId: 'KAS_LAPANGAN',
+    ledgerName: CASH_LEDGERS.KAS_LAPANGAN.name,
+    cashLedger: 'KAS_LAPANGAN',
+    sheetTab: CASH_LEDGERS.KAS_LAPANGAN.sheetTab,
+    referenceId: null,
     tanggal: fromDbDate(e.expenseDate),
     kategori: `EXPENSE_${e.category}`,
     deskripsi: e.description,

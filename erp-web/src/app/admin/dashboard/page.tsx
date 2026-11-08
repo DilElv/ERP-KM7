@@ -71,8 +71,18 @@ interface FinanceSummary {
   bookingCount: number;
 }
 
-/** Baris pengeluaran dari `/api/v1/analytics/expenses`. */
-interface ExpenseRow {
+/** Ringkasan dua buku kas dari `/api/v1/analytics/ledgers`. */
+interface CashLedgerRow {
+  ledgerId: 'KAS_PARKIR' | 'KAS_LAPANGAN';
+  name: string;
+  sheetTab: string;
+  income: number;
+  expense: number;
+  net: number;
+  transactions: number;
+}
+
+/** Baris pengeluaran dari `/api/v1/analytics/expenses`. */interface ExpenseRow {
   id: string;
   tanggal: string;
   kategori: string;
@@ -217,6 +227,7 @@ export default function AdminDashboardPage() {
   const [parkingRevenue, setParkingRevenue] = useState(0);
   const [recentTransactions, setRecentTransactions] = useState<TransactionExportRow[]>([]);
   const [financeSummary, setFinanceSummary] = useState<FinanceSummary | null>(null);
+  const [cashLedgers, setCashLedgers] = useState<CashLedgerRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [newExpense, setNewExpense] = useState({
     kategori: 'OPERASIONAL',
@@ -264,6 +275,7 @@ export default function AdminDashboardPage() {
     try {
       // Bangun query ringkasan sesuai periode terpilih.
       let summaryQuery = `date=${date}`;
+      let ledgerQuery = `start=${date}&end=${date}`;
       if (summaryPeriod !== 'DAILY') {
         const end = new Date(`${date}T00:00:00.000Z`);
         const start =
@@ -272,15 +284,17 @@ export default function AdminDashboardPage() {
             : new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
         const iso = (d: Date) => d.toISOString().slice(0, 10);
         summaryQuery = `start=${iso(start)}&end=${iso(end)}&period=${summaryPeriod}`;
+        ledgerQuery = `start=${iso(start)}&end=${iso(end)}`;
       }
 
-      const [calRes, sumRes, txRes, expRes, bookRes, holRes] = await Promise.all([
+      const [calRes, sumRes, txRes, expRes, bookRes, holRes, ledgerRes] = await Promise.all([
         fetch(`/api/v1/calendar?date=${date}`),
         fetch(`/api/v1/analytics/summary?${summaryQuery}`),
         fetch(`/api/v1/analytics/transactions?date=${date}`),
         fetch(`/api/v1/analytics/expenses?date=${date}`),
         fetch(`/api/v1/bookings?scope=admin&date=${date}`),
         fetch(`/api/v1/holidays`),
+        fetch(`/api/v1/analytics/ledgers?${ledgerQuery}`),
       ]);
       const cal = await calRes.json();
       const sum = await sumRes.json();
@@ -288,6 +302,7 @@ export default function AdminDashboardPage() {
       const exp = await expRes.json();
       const book = await bookRes.json();
       const hol = await holRes.json();
+      const led = await ledgerRes.json();
 
       const toSlots = (arr: ApiSlot[]): SlotData[] =>
         arr.map((s) => ({ hour: s.hour, status: s.status, bookedBy: s.bookedBy, price: s.price }));
@@ -304,6 +319,7 @@ export default function AdminDashboardPage() {
       if (exp?.success) setExpenses(exp.rows as ExpenseRow[]);
       if (book?.success) setAdminBookings(book.bookings as AdminBookingRow[]);
       if (hol?.success) setHolidays(hol.rows as HolidayRow[]);
+      if (led?.success) setCashLedgers(led.ledgers as CashLedgerRow[]);
     } finally {
       setIsLoading(false);
     }
@@ -2199,6 +2215,56 @@ export default function AdminDashboardPage() {
                   {financeSummary?.bookingCount ?? 0} booking lunas
                 </p>
               </div>
+            </div>
+
+            {/* Dua buku kas terpisah */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(cashLedgers.length
+                ? cashLedgers
+                : [
+                    { ledgerId: 'KAS_PARKIR' as const, name: 'Kas Parkir', sheetTab: 'Kas Parkir', income: 0, expense: 0, net: 0, transactions: 0 },
+                    { ledgerId: 'KAS_LAPANGAN' as const, name: 'Kas Lapangan', sheetTab: 'Kas Lapangan', income: 0, expense: 0, net: 0, transactions: 0 },
+                  ]
+              ).map((ledger) => (
+                <div
+                  key={ledger.ledgerId}
+                  className="rounded-xl border border-outline-variant/20 bg-white p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-on-surface">{ledger.name}</p>
+                      <p className="text-[10px] text-on-surface-variant">
+                        Tab Sheets: {ledger.sheetTab} · {ledger.transactions} transaksi
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        ledger.ledgerId === 'KAS_PARKIR'
+                          ? 'bg-tertiary-container text-on-tertiary-container'
+                          : 'bg-secondary-container text-on-secondary-container'
+                      }`}
+                    >
+                      {ledger.ledgerId === 'KAS_PARKIR' ? 'Parkir' : 'Lapangan'}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-on-surface-variant">Masuk</p>
+                      <p className="text-sm font-bold text-secondary">Rp {ledger.income.toLocaleString('id-ID')}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-on-surface-variant">Keluar</p>
+                      <p className="text-sm font-bold text-error">Rp {ledger.expense.toLocaleString('id-ID')}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-on-surface-variant">Saldo</p>
+                      <p className={`text-sm font-bold ${ledger.net >= 0 ? 'text-on-surface' : 'text-error'}`}>
+                        Rp {ledger.net.toLocaleString('id-ID')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
 
             {/* Form pengeluaran */}
