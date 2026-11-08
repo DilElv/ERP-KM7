@@ -67,15 +67,21 @@ systemctl list-timers 'km7-erp-*'
 
 1. Pastikan `git status`, `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` bersih/lulus di lokal.
 2. Upload/pull source pada VPS.
-3. Pada VPS jalankan **sekali** setelah rilis skema:
+3. Pada VPS jalankan **sekali** setelah rilis skema (hanya bila role aplikasi adalah owner tabel yang berubah):
    ```bash
    cd /var/www/km7-erp
    npx prisma db push
+   npx prisma generate
    rm -rf .next
    npm run build
    systemctl restart km7-erp
    ```
-4. Verifikasi `/api/v1/cron/health` dan login admin/karyawan. Jangan menjalankan `db:seed` di produksi.
+4. Bila `prisma db push` berhenti pada `must be owner`, **jangan** memakai `--force-reset` dan jangan menjalankan seed. Minta DBA/root untuk menerapkan SQL aditif hasil berikut, lalu set owner tabel baru ke role aplikasi (`km7_app`):
+   ```bash
+   npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --script
+   ```
+   Review SQL tersebut terlebih dahulu; hanya `ADD COLUMN`, `CREATE TABLE`, dan indeks yang boleh diterapkan tanpa approval perubahan data.
+5. Verifikasi `/api/v1/cron/health` dan login admin/karyawan. Jangan menjalankan `db:seed` di produksi.
 
 ## Pemulihan
 
