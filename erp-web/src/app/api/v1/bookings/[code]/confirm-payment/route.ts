@@ -5,6 +5,7 @@ import { recordAudit } from '@/lib/repo/audit.repo';
 import { n8nAutomationService } from '@/modules/automation/n8n.service';
 import { markBookingLedgerSynced } from '@/lib/repo/finance.repo';
 import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
+import { getInstallments, verifyInstallment } from '@/lib/repo/booking-installment.repo';
 
 /**
  * POST /api/v1/bookings/:code/confirm-payment
@@ -36,6 +37,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
       );
     }
 
+    const actor = await getActor(req);
+    // Booking baru memakai tahap DP/pelunasan. Endpoint lama tetap dipakai UI
+    // admin, tetapi otomatis memverifikasi tahap berikutnya agar kompatibel.
+    const installmentData = await getInstallments(code);
+    if (installmentData?.booking.installments.length) {
+      const preferredKind = body.paymentStage === 'SETTLEMENT' ? 'SETTLEMENT' : 'DP';
+      const target = installmentData.booking.installments.find((item) => item.kind === preferredKind && item.status !== 'VERIFIED')
+        ?? installmentData.booking.installments.find((item) => item.status !== 'VERIFIED');
+      if (!target) return NextResponse.json({ success: false, message: 'Semua tahap pembayaran sudah diverifikasi.' }, { status: 409 });
+      const result = await verifyInstallment(code, target.id, { method: paymentMethod, proofUrl, note, verifiedBy: actor.name, approved: true });
+      if (!result) return NextResponse.json({ success: false, message: 'Booking tidak ditemukan atau dibatalkan.' }, { status: 404 });
+      await recordAudit({ action: 'BOOKING_INSTALLMENT_VERIFIED', entity: 'booking_installment', entityId: target.id, actorId: actor.id, actorName: actor.name, actorRole: actor.role, ip: clientIp(req), metadata: { bookingCode: code, kind: target.kind, amount: target.amount, fullyPaid: result.fullyPaid } });
+      return NextResponse.json({ success: true, installment: { id: result.installment.id, kind: result.installment.kind, amount: result.installment.amount, status: result.installment.status }, message: result.fullyPaid ? 'Pelunasan diverifikasi. Booking lunas.' : `DP Rp ${target.amount.toLocaleString('id-ID')} diverifikasi. Booking dikonfirmasi.` });
+    }
+
     // Pastikan hold yang lewat waktu tidak dapat ditandai lunas.
     await releaseExpiredHolds();
     const before = await getBookingByCode(code);
@@ -55,7 +71,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
       );
     }
 
-    const actor = await getActor(req);
     const booking = await markBookingPaid(code, {
       paymentMethod,
       proofUrl,

@@ -15,6 +15,7 @@ const pad = (h: number) => String(h).padStart(2, '0');
 
 /** Durasi hold slot sebelum pembayaran kedaluwarsa. */
 export const HOLD_MINUTES = 30;
+export const MINIMUM_DP_AMOUNT = 300_000;
 
 export class SlotUnavailableError extends Error {
   readonly hour: number;
@@ -47,7 +48,13 @@ export interface CreateBookingParams {
  */
 export async function releaseExpiredHolds(now = new Date()): Promise<number> {
   const expired = await prisma.booking.findMany({
-    where: { status: 'PENDING', expiresAt: { lt: now } },
+    where: {
+      status: 'PENDING',
+      expiresAt: { lt: now },
+      // DP yang sudah diverifikasi mengunci jadwal sampai pelunasan, sehingga
+      // tidak boleh dilepas oleh job hold kedaluwarsa.
+      installments: { none: { status: 'VERIFIED', kind: 'DP' } },
+    },
     select: { id: true },
   });
   if (expired.length === 0) return 0;
@@ -123,6 +130,18 @@ export async function createBookingAtomic(p: CreateBookingParams) {
               amount: p.totalAmount,
               status: 'PENDING',
             },
+          },
+          installments: {
+            create: [
+              {
+                paymentCode: `${p.bookingCode}-DP`,
+                kind: 'DP',
+                amount: Math.min(MINIMUM_DP_AMOUNT, p.totalAmount),
+              },
+              ...(p.totalAmount > MINIMUM_DP_AMOUNT
+                ? [{ paymentCode: `${p.bookingCode}-PELUNASAN`, kind: 'SETTLEMENT', amount: p.totalAmount - MINIMUM_DP_AMOUNT }]
+                : []),
+            ],
           },
         },
         select: { id: true, bookingCode: true, totalAmount: true },

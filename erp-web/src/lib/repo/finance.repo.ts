@@ -164,7 +164,13 @@ export async function getTransactionsInRange(
 }
 
 /** Kategori ledger yang memengaruhi pendapatan sewa lapangan (termasuk refund). */
-const BOOKING_LEDGER_CATEGORIES = ['BOOKING_LAPANGAN', 'REFUND_BOOKING', 'BOOKING_ADJUSTMENT'];
+const BOOKING_LEDGER_CATEGORIES = [
+  'BOOKING_LAPANGAN',
+  'BOOKING_DP',
+  'BOOKING_SETTLEMENT',
+  'REFUND_BOOKING',
+  'BOOKING_ADJUSTMENT',
+];
 
 /** Total pendapatan sewa lapangan NETO (lunas − refund + penyesuaian) satu tanggal. */
 export async function sumBookingNetByDate(date: string): Promise<number> {
@@ -182,7 +188,7 @@ export async function sumBookingNetByDate(date: string): Promise<number> {
 /** Total pendapatan booking LUNAS pada satu tanggal. */
 export async function sumBookingRevenueByDate(date: string): Promise<number> {
   const agg = await prisma.transaction.aggregate({
-    where: { transactionDate: toDbDate(date), category: 'BOOKING_LAPANGAN' },
+    where: { transactionDate: toDbDate(date), category: { in: ['BOOKING_LAPANGAN', 'BOOKING_DP', 'BOOKING_SETTLEMENT'] } },
     _sum: { amount: true },
   });
   return agg._sum.amount ?? 0;
@@ -191,7 +197,7 @@ export async function sumBookingRevenueByDate(date: string): Promise<number> {
 /** Jumlah transaksi booking lunas pada satu tanggal. */
 export async function countBookingRevenueByDate(date: string): Promise<number> {
   return prisma.transaction.count({
-    where: { transactionDate: toDbDate(date), category: 'BOOKING_LAPANGAN' },
+    where: { transactionDate: toDbDate(date), category: { in: ['BOOKING_LAPANGAN', 'BOOKING_DP', 'BOOKING_SETTLEMENT'] } },
   });
 }
 

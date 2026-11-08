@@ -172,6 +172,7 @@ model Booking {
   user        User            @relation(fields: [userId], references: [id])
   field       Field           @relation(fields: [fieldId], references: [id])
   payment     Payment?
+  installments BookingInstallment[]
   slots       FieldSchedule[]
   transaction Transaction?
   review      Review?
@@ -179,6 +180,29 @@ model Booking {
   @@index([bookingDate, status])
   @@map("bookings")
 }
+
+/** DP, pelunasan, atau koreksi pembayaran dalam satu Booking ID. */
+model BookingInstallment {
+  id            String   @id @default(uuid())
+  bookingId     String
+  paymentCode   String   @unique
+  kind          String   // DP | SETTLEMENT
+  amount        Int
+  status        String   @default("PENDING") // PENDING | REVIEW | VERIFIED | REJECTED | VOID
+  paymentMethod String?
+  proofUrl      String?
+  note          String?
+  verifiedBy    String?
+  verifiedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId, status])
+  @@map("booking_installments")
+}
+
 
 model Payment {
   id              String        @id @default(uuid())
