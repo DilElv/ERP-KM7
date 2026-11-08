@@ -67,8 +67,9 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const next = safeNextPath(new URLSearchParams(window.location.search).get('next'));
-      await signIn('google', { callbackUrl: next || '/admin/dashboard' });
+      // Role Google diverifikasi server terhadap database. Jangan langsung
+      // mengirim semua akun ke dashboard admin; post-login memilih portalnya.
+      await signIn('google', { callbackUrl: '/post-login' });
     } catch {
       setError('Login Google gagal dimulai. Coba lagi.');
       setLoading(false);
