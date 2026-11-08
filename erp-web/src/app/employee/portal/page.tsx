@@ -60,6 +60,76 @@ const todayFull = () =>
     year: 'numeric',
   });
 
+/** Menanamkan metadata absensi ke pixel gambar sebelum foto diunggah. */
+async function stampAttendancePhoto(
+  file: File,
+  type: 'CHECK-IN' | 'CHECK-OUT',
+  serverTimestamp: string,
+  employeeId: string
+): Promise<File> {
+  const sourceUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('Foto tidak dapat diproses.'));
+      element.src = sourceUrl;
+    });
+
+    const maxWidth = 1600;
+    const scale = Math.min(1, maxWidth / image.naturalWidth);
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas tidak tersedia.');
+    context.drawImage(image, 0, 0, width, height);
+
+    const now = new Date(serverTimestamp);
+    const dateLabel = now.toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+    const timeLabel = now.toLocaleTimeString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const pad = Math.max(18, Math.round(width * 0.025));
+    const barHeight = Math.max(92, Math.round(height * 0.16));
+    const titleSize = Math.max(15, Math.round(width * 0.026));
+    const detailSize = Math.max(13, Math.round(width * 0.021));
+
+    const gradient = context.createLinearGradient(0, height - barHeight, 0, height);
+    gradient.addColorStop(0, 'rgba(3, 18, 9, 0.05)');
+    gradient.addColorStop(0.3, 'rgba(3, 18, 9, 0.86)');
+    gradient.addColorStop(1, 'rgba(3, 18, 9, 0.94)');
+    context.fillStyle = gradient;
+    context.fillRect(0, height - barHeight, width, barHeight);
+    context.fillStyle = '#B4E884';
+    context.fillRect(pad, height - barHeight + pad, Math.max(42, Math.round(width * 0.075)), 4);
+    context.fillStyle = '#FFFFFF';
+    context.font = `700 ${titleSize}px Arial, sans-serif`;
+    context.fillText(`KM7 MINISOCCER · ${type}`, pad, height - barHeight + pad + titleSize + 12);
+    context.fillStyle = 'rgba(255,255,255,0.88)';
+    context.font = `600 ${detailSize}px Arial, sans-serif`;
+    context.fillText(`${dateLabel} · ${timeLabel} WIB · ID: ${employeeId}`, pad, height - pad - 4);
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('Gagal membuat watermark foto.');
+    return new File([blob], `absensi-km7-${now.getTime()}.jpg`, { type: 'image/jpeg' });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 export default function EmployeePortalPage() {
   const [profile, setProfile] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,8 +137,13 @@ export default function EmployeePortalPage() {
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoSelected, setPhotoSelected] = useState<string | null>(null);
+  const [photoTimestamp, setPhotoTimestamp] = useState<string | null>(null);
+  const [clockOutFile, setClockOutFile] = useState<File | null>(null);
+  const [clockOutSelected, setClockOutSelected] = useState<string | null>(null);
+  const [clockOutTimestamp, setClockOutTimestamp] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const clockOutInputRef = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -104,7 +179,17 @@ export default function EmployeePortalPage() {
   };
 
   // Pilih berkas foto → validasi + tampilkan pratinjau.
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const getServerTimestamp = async () => {
+    const res = await fetch('/api/v1/hris/time', { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success || !data.serverTime) throw new Error(data.message || 'Waktu server tidak tersedia.');
+    return String(data.serverTime);
+  };
+
+  const handlePhotoChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: 'CHECK-IN' | 'CHECK-OUT'
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // agar berkas yang sama bisa dipilih ulang
     if (!file) return;
@@ -120,8 +205,26 @@ export default function EmployeePortalPage() {
       return;
     }
 
-    setPhotoFile(file);
-    setPhotoSelected(URL.createObjectURL(file));
+    try {
+      setBusy(true);
+      if (!profile?.employee.id) throw new Error('Profil karyawan belum tersedia.');
+      const serverTimestamp = await getServerTimestamp();
+      const stamped = await stampAttendancePhoto(file, type, serverTimestamp, profile.employee.id);
+      if (type === 'CHECK-IN') {
+        setPhotoFile(stamped);
+        setPhotoSelected(URL.createObjectURL(stamped));
+        setPhotoTimestamp(serverTimestamp);
+      } else {
+        setClockOutFile(stamped);
+        setClockOutSelected(URL.createObjectURL(stamped));
+        setClockOutTimestamp(serverTimestamp);
+      }
+      setMessage(`Foto ${type === 'CHECK-IN' ? 'clock-in' : 'clock-out'} siap. Hari, tanggal, jam, WIB, dan ID karyawan sudah tertanam.`);
+    } catch (err: any) {
+      setError(`Gagal memberi timestamp pada foto: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleClockIn = async () => {
@@ -144,7 +247,7 @@ export default function EmployeePortalPage() {
       const res = await fetch('/api/v1/hris/clock-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoUrl: upData.url, deviceTimestamp: new Date().toISOString() }),
+        body: JSON.stringify({ photoUrl: upData.url, deviceTimestamp: photoTimestamp || new Date().toISOString() }),
       });
       const data = await res.json();
       if (!data.success) {
@@ -154,6 +257,7 @@ export default function EmployeePortalPage() {
       setMessage(data.message);
       setPhotoFile(null);
       setPhotoSelected(null);
+      setPhotoTimestamp(null);
       await load();
     } catch (err: any) {
       setError(`Gagal clock-in: ${err.message}`);
@@ -163,14 +267,20 @@ export default function EmployeePortalPage() {
   };
 
   const handleClockOut = async () => {
+    if (!clockOutFile) return;
     setBusy(true);
     setError('');
     setMessage('');
     try {
+      const form = new FormData();
+      form.append('file', clockOutFile);
+      const upRes = await fetch('/api/v1/uploads', { method: 'POST', body: form });
+      const upData = await upRes.json();
+      if (!upData.success) throw new Error(upData.message || 'Gagal mengunggah foto check-out.');
       const res = await fetch('/api/v1/hris/clock-out', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ photoUrl: upData.url, deviceTimestamp: clockOutTimestamp || new Date().toISOString() }),
       });
       const data = await res.json();
       if (!data.success) {
@@ -178,6 +288,9 @@ export default function EmployeePortalPage() {
         return;
       }
       setMessage(data.message);
+      setClockOutFile(null);
+      setClockOutSelected(null);
+      setClockOutTimestamp(null);
       await load();
     } catch (err: any) {
       setError(`Gagal clock-out: ${err.message}`);
@@ -255,12 +368,17 @@ export default function EmployeePortalPage() {
                   {/* Selfie Frame Preview */}
                   <div className="flex flex-col items-center justify-center border-2 border-dashed border-outline-variant/30 rounded-2xl p-6 h-64 bg-surface-container relative overflow-hidden">
                     {photoSelected ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={photoSelected}
-                        alt="Selfie Preview"
-                        className="w-full h-full object-cover rounded-xl"
-                      />
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photoSelected}
+                          alt="Selfie Preview"
+                          className="w-full h-full object-cover rounded-xl"
+                        />
+                        <span className="absolute bottom-3 left-3 rounded-md bg-[#08150D]/85 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+                          Timestamp WIB tertanam di foto
+                        </span>
+                      </>
                     ) : (
                       <div className="text-center space-y-2">
                         <span className="material-symbols-outlined text-4xl text-on-surface-variant">face</span>
@@ -273,7 +391,7 @@ export default function EmployeePortalPage() {
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       capture="user"
-                      onChange={handlePhotoChange}
+                       onChange={(event) => void handlePhotoChange(event, 'CHECK-IN')}
                       className="hidden"
                     />
                   </div>
@@ -336,17 +454,26 @@ export default function EmployeePortalPage() {
                     </span>
                   </div>
 
-                  {!attendance.clockOutAt ? (
-                    <div className="pt-2">
-                      <button
-                        onClick={handleClockOut}
-                        disabled={busy}
-                        className="px-5 py-2.5 rounded-xl bg-tertiary-container hover:bg-tertiary text-on-tertiary-container hover:text-on-tertiary text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">logout</span>
-                        <span>{busy ? 'Memproses…' : 'Clock-Out (Selesai Bekerja)'}</span>
-                      </button>
-                    </div>
+                   {!attendance.clockOutAt ? (
+                     <div className="grid gap-4 border-t border-secondary/20 pt-4 md:grid-cols-[180px_1fr]">
+                       <div className="relative flex h-36 items-center justify-center overflow-hidden rounded-xl border border-dashed border-outline-variant/40 bg-surface-container">
+                         {clockOutSelected ? (
+                           // eslint-disable-next-line @next/next/no-img-element
+                           <img src={clockOutSelected} alt="Pratinjau foto check-out" className="h-full w-full object-cover" />
+                         ) : (
+                           <div className="text-center text-on-surface-variant"><span className="material-symbols-outlined text-3xl">photo_camera</span><p className="mt-1 text-[10px]">Foto check-out wajib</p></div>
+                         )}
+                         {clockOutSelected && <span className="absolute bottom-2 left-2 rounded bg-[#08150D]/85 px-1.5 py-1 text-[9px] font-bold text-white">Timestamp WIB tertanam</span>}
+                         <input ref={clockOutInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={(event) => void handlePhotoChange(event, 'CHECK-OUT')} className="hidden" />
+                       </div>
+                       <div className="flex flex-col justify-center gap-2">
+                         <p className="text-xs leading-relaxed text-on-surface-variant">Ambil selfie check-out. Hari, tanggal, jam WIB, dan ID karyawan akan tertanam permanen di gambar.</p>
+                         <div className="flex flex-wrap gap-2">
+                           <button type="button" onClick={() => clockOutInputRef.current?.click()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-outline-variant bg-white px-4 text-xs font-bold text-on-surface disabled:opacity-50"><span className="material-symbols-outlined text-[18px]">add_a_photo</span>{clockOutSelected ? 'Ambil Ulang' : 'Ambil Foto Check-Out'}</button>
+                           <button onClick={handleClockOut} disabled={!clockOutFile || busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-tertiary-container px-4 text-xs font-bold text-on-tertiary-container transition hover:bg-tertiary hover:text-on-tertiary disabled:cursor-not-allowed disabled:opacity-50"><span className="material-symbols-outlined text-[18px]">logout</span>{busy ? 'Memproses…' : 'Kirim Clock-Out'}</button>
+                         </div>
+                       </div>
+                     </div>
                   ) : (
                     <div className="p-3 bg-surface-container rounded-xl text-xs text-on-surface-variant">
                       Clock-Out tercatat pada:{' '}

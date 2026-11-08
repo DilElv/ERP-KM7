@@ -356,7 +356,10 @@ export async function createAttendance(input: CreateAttendanceInput): Promise<At
 }
 
 /** Catat absensi keluar. */
-export async function setClockOut(id: string, at: Date): Promise<AttendanceView> {
-  const row = await prisma.attendance.update({ where: { id }, data: { clockOutAt: at } });
+export async function setClockOut(id: string, at: Date, photoUrl: string): Promise<AttendanceView> {
+  const row = await prisma.attendance.update({
+    where: { id },
+    data: { clockOutAt: at, clockOutPhotoUrl: photoUrl },
+  });
   return mapAttendance(row);
 }

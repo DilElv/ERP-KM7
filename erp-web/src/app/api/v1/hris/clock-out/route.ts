@@ -31,7 +31,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await attendanceService.clockOut(employeeId);
+    const photoUrl = String(body.photoUrl ?? '').trim();
+    const deviceTimestamp = String(body.deviceTimestamp ?? '').trim();
+    if (!photoUrl || !deviceTimestamp) {
+      return NextResponse.json(
+        { success: false, message: 'Foto dan timestamp check-out wajib diisi.' },
+        { status: 400 }
+      );
+    }
+    const result = await attendanceService.clockOut(employeeId, { photoUrl, deviceTimestamp });
     return NextResponse.json(result, { status: result.success ? 200 : 400 });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });

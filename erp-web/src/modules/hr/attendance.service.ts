@@ -121,7 +121,17 @@ export class AttendanceService {
   }
 
   /** Catat kepulangan (clock-out). */
-  async clockOut(employeeId: string): Promise<{ success: boolean; message: string }> {
+  async clockOut(
+    employeeId: string,
+    input: { photoUrl: string; deviceTimestamp: string }
+  ): Promise<{ success: boolean; message: string }> {
+    const serverTime = new Date();
+    const clientTime = new Date(input.deviceTimestamp);
+    const skewMinutes = Math.abs(serverTime.getTime() - clientTime.getTime()) / (1000 * 60);
+    if (Number.isNaN(clientTime.getTime()) || skewMinutes > MAX_CLOCK_SKEW_MINUTES) {
+      return { success: false, message: 'Gagal clock-out: waktu perangkat tidak sinkron dengan server.' };
+    }
+    if (!input.photoUrl) return { success: false, message: 'Foto selfie check-out wajib disertakan.' };
     const dateStr = todayISO();
     let existing = await findAttendance(employeeId, dateStr);
 
@@ -143,7 +153,7 @@ export class AttendanceService {
       return { success: false, message: 'Anda sudah melakukan clock-out sebelumnya.' };
     }
 
-    const view = await setClockOut(existing.id, new Date());
+    const view = await setClockOut(existing.id, serverTime, input.photoUrl);
     return {
       success: true,
       message: `Clock-out berhasil pada ${timeWib(view.clockOutAt!)} WIB. Terima kasih atas kerja kerasnya!`,
