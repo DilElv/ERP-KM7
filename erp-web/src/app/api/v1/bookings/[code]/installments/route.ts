@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
-import { getInstallments, submitInstallmentProof, verifyInstallment } from '@/lib/repo/booking-installment.repo';
+import { getInstallments, submitInstallmentProof, verifyInstallment, voidInstallment } from '@/lib/repo/booking-installment.repo';
 import { recordAudit } from '@/lib/repo/audit.repo';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
@@ -33,9 +33,50 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ code: 
     const { code } = await params;
     const body = await req.json();
     const installmentId = String(body.installmentId ?? '');
+    const actor = await getActor(req);
+
+    if (String(body.action ?? '').toUpperCase() === 'VOID') {
+      if (!installmentId) {
+        return NextResponse.json(
+          { success: false, message: 'Pembayaran yang dibatalkan wajib dipilih.' },
+          { status: 400 }
+        );
+      }
+      const voided = await voidInstallment(code, installmentId, {
+        verifiedBy: actor.name,
+        note: String(body.note ?? ''),
+      });
+      if (!voided) {
+        return NextResponse.json(
+          { success: false, message: 'Booking tidak ditemukan atau sudah dibatalkan.' },
+          { status: 404 }
+        );
+      }
+      await recordAudit({
+        action: 'BOOKING_INSTALLMENT_VOIDED',
+        entity: 'booking_installment',
+        entityId: installmentId,
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        ip: clientIp(req),
+        metadata: {
+          bookingCode: code,
+          kind: voided.installment.kind,
+          amount: voided.installment.amount,
+          remainingVerified: voided.remainingVerified,
+          note: String(body.note ?? ''),
+        },
+      });
+      return NextResponse.json({
+        success: true,
+        result: { installment: voided.installment, remainingVerified: voided.remainingVerified },
+        message: 'Pembayaran dibatalkan (reversal). Saldo ledger dan status booking telah disesuaikan.',
+      });
+    }
+
     const method = String(body.paymentMethod ?? '').trim().slice(0, 60);
     if (!installmentId || !method) return NextResponse.json({ success: false, message: 'Pembayaran dan metode wajib diisi.' }, { status: 400 });
-    const actor = await getActor(req);
     const result = await verifyInstallment(code, installmentId, { method, verifiedBy: actor.name, note: String(body.note ?? ''), proofUrl: body.proofUrl ? String(body.proofUrl) : undefined, approved: body.approved !== false });
     if (!result) return NextResponse.json({ success: false, message: 'Booking tidak ditemukan atau sudah dibatalkan.' }, { status: 404 });
     await recordAudit({ action: result.installment.status === 'VERIFIED' ? 'BOOKING_INSTALLMENT_VERIFIED' : 'BOOKING_INSTALLMENT_REJECTED', entity: 'booking_installment', entityId: installmentId, actorId: actor.id, actorName: actor.name, actorRole: actor.role, ip: clientIp(req), metadata: { bookingCode: code, kind: result.installment.kind, amount: result.installment.amount, fullyPaid: result.fullyPaid } });

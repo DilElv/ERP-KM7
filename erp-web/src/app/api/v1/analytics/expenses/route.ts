@@ -6,6 +6,7 @@ import {
   deleteExpense,
   getExpensesByDate,
   getExpensesInRange,
+  updateExpense,
 } from '@/lib/repo/expense.repo';
 import { recordAudit } from '@/lib/repo/audit.repo';
 
@@ -113,6 +114,90 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, row }, { status: 201 });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  const denied = await requireAdminAccess(req);
+  if (denied) return denied;
+
+  try {
+    const body = await req.json();
+    const id = String(body?.id ?? '').trim();
+    if (!id) {
+      return NextResponse.json({ success: false, message: 'ID pengeluaran wajib.' }, { status: 400 });
+    }
+
+    const patch: {
+      kategori?: string;
+      deskripsi?: string;
+      nominal?: number;
+      metode?: string;
+      status?: string;
+      tanggal?: string;
+      bukti?: string;
+    } = {};
+
+    if (body?.kategori !== undefined) {
+      const kategori = String(body.kategori).toUpperCase();
+      if (!CATEGORIES.has(kategori)) {
+        return NextResponse.json({ success: false, message: 'Kategori pengeluaran tidak valid.' }, { status: 400 });
+      }
+      patch.kategori = kategori;
+    }
+    if (body?.deskripsi !== undefined) {
+      const deskripsi = String(body.deskripsi).trim();
+      if (!deskripsi) {
+        return NextResponse.json({ success: false, message: 'Deskripsi wajib diisi.' }, { status: 400 });
+      }
+      patch.deskripsi = deskripsi;
+    }
+    if (body?.nominal !== undefined) {
+      const nominal = Number(body.nominal);
+      if (!Number.isFinite(nominal) || nominal <= 0) {
+        return NextResponse.json({ success: false, message: 'Nominal harus lebih dari 0.' }, { status: 400 });
+      }
+      patch.nominal = Math.round(nominal);
+    }
+    if (body?.metode !== undefined) {
+      const metode = String(body.metode).toUpperCase();
+      if (!METHODS.has(metode)) {
+        return NextResponse.json({ success: false, message: 'Metode tidak valid.' }, { status: 400 });
+      }
+      patch.metode = metode;
+    }
+    if (body?.status !== undefined) {
+      patch.status = String(body.status).toUpperCase() === 'PENDING' ? 'PENDING' : 'VERIFIED';
+    }
+    if (body?.tanggal !== undefined) {
+      const tanggal = String(body.tanggal);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+        return NextResponse.json({ success: false, message: 'Format tanggal harus YYYY-MM-DD.' }, { status: 400 });
+      }
+      patch.tanggal = tanggal;
+    }
+    if (body?.bukti !== undefined) patch.bukti = String(body.bukti) || undefined;
+
+    const row = await updateExpense(id, patch);
+    if (!row) {
+      return NextResponse.json({ success: false, message: 'Data tidak ditemukan.' }, { status: 404 });
+    }
+
+    const actor = await getActor(req);
+    await recordAudit({
+      action: 'EXPENSE_UPDATE',
+      entity: 'expense',
+      entityId: id,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      ip: clientIp(req),
+      metadata: patch,
+    });
+
+    return NextResponse.json({ success: true, row });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

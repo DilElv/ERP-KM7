@@ -254,6 +254,13 @@ export default function AdminDashboardPage() {
     metode: 'TUNAI',
   });
   const [expenseMessage, setExpenseMessage] = useState('');
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [editExpense, setEditExpense] = useState({
+    kategori: 'OPERASIONAL',
+    deskripsi: '',
+    nominal: '',
+    metode: 'TUNAI',
+  });
   const [expenseProof, setExpenseProof] = useState<File | null>(null);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [reviewStatus, setReviewStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>(
@@ -769,6 +776,60 @@ export default function AdminDashboardPage() {
   const handleDeleteExpense = async (id: string) => {
     await fetch(`/api/v1/analytics/expenses?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     await loadDashboard(selectedDate);
+  };
+
+  // Koreksi pengeluaran yang sudah tercatat.
+  const handleUpdateExpense = async (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    setExpenseMessage('');
+    try {
+      const res = await fetch('/api/v1/analytics/expenses', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          kategori: editExpense.kategori,
+          deskripsi: editExpense.deskripsi.trim(),
+          nominal: Number(editExpense.nominal),
+          metode: editExpense.metode,
+        }),
+      });
+      const data = await res.json();
+      setExpenseMessage(data.message ?? (data.success ? 'Pengeluaran diperbarui.' : 'Gagal memperbarui.'));
+      if (data.success) {
+        setEditingExpenseId(null);
+        await loadDashboard(selectedDate);
+      }
+    } catch (err: any) {
+      setExpenseMessage(`Gagal memperbarui: ${err.message}`);
+    }
+  };
+
+  // Batalkan pembayaran DP/pelunasan yang sudah terverifikasi (reversal).
+  const handleVoidInstallment = async (b: AdminBookingRow, item: BookingInstallmentRow) => {
+    if (
+      !window.confirm(
+        `Batalkan pembayaran ${item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp ${item.amount.toLocaleString('id-ID')} untuk ${b.bookingCode}?\nSaldo ledger akan dikurangi lewat baris reversal.`
+      )
+    ) {
+      return;
+    }
+    setBookingNotice('');
+    try {
+      const res = await fetch(`/api/v1/bookings/${encodeURIComponent(b.bookingCode)}/installments`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ installmentId: item.id, action: 'VOID', note: 'Reversal oleh admin' }),
+      });
+      const data = await res.json();
+      setBookingNotice(data.message ?? (data.success ? 'Pembayaran dibatalkan.' : 'Gagal membatalkan.'));
+      if (data.success) {
+        await loadInstallments(b.bookingCode);
+        await loadDashboard(selectedDate);
+      }
+    } catch (err: any) {
+      setBookingNotice(`Gagal: ${err.message}`);
+    }
   };
 
   // Batalkan booking (admin) — slot dilepas, refund tercatat bila sudah lunas.
@@ -1926,18 +1987,31 @@ export default function AdminDashboardPage() {
                                       {installmentInfo[b.bookingCode] ? (
                                         <div className="mt-2 flex flex-wrap items-center gap-2">
                                           {installmentInfo[b.bookingCode].installments.map((item) => (
-                                            <span
-                                              key={item.id}
-                                              className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                                                item.status === 'VERIFIED'
-                                                  ? 'bg-secondary-container text-on-secondary-container'
-                                                  : item.status === 'REJECTED'
-                                                    ? 'bg-error-container text-on-error-container'
-                                                    : 'bg-tertiary-container text-on-tertiary-container'
-                                              }`}
-                                            >
-                                              {item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp{' '}
-                                              {item.amount.toLocaleString('id-ID')} · {item.status}
+                                            <span key={item.id} className="inline-flex items-center gap-1">
+                                              <span
+                                                className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                                                  item.status === 'VERIFIED'
+                                                    ? 'bg-secondary-container text-on-secondary-container'
+                                                    : item.status === 'REJECTED' || item.status === 'VOID'
+                                                      ? 'bg-error-container text-on-error-container'
+                                                      : 'bg-tertiary-container text-on-tertiary-container'
+                                                }`}
+                                              >
+                                                {item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp{' '}
+                                                {item.amount.toLocaleString('id-ID')} · {item.status}
+                                              </span>
+                                              {item.status === 'VERIFIED' && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleVoidInstallment(b, item)}
+                                                  className="rounded p-0.5 text-on-surface-variant hover:text-error"
+                                                  title="Batalkan pembayaran (reversal)"
+                                                >
+                                                  <span className="material-symbols-outlined text-[14px]">
+                                                    undo
+                                                  </span>
+                                                </button>
+                                              )}
                                             </span>
                                           ))}
                                           <span className="text-[10px] text-on-surface-variant">
@@ -2473,7 +2547,79 @@ export default function AdminDashboardPage() {
                       </td>
                     </tr>
                   ) : (
-                    expenses.map((ex) => (
+                    expenses.map((ex) =>
+                      editingExpenseId === ex.id ? (
+                        <tr key={ex.id} className="bg-surface-container/40">
+                          <td colSpan={6} className="px-4 py-3">
+                            <form
+                              onSubmit={(e) => handleUpdateExpense(e, ex.id)}
+                              className="grid gap-2 sm:grid-cols-5"
+                            >
+                              <select
+                                value={editExpense.kategori}
+                                onChange={(e) =>
+                                  setEditExpense((p) => ({ ...p, kategori: e.target.value }))
+                                }
+                                className="rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-xs text-on-surface"
+                              >
+                                {['OPERASIONAL', 'GAJI', 'LISTRIK', 'PERAWATAN', 'LAINNYA'].map((c) => (
+                                  <option key={c} value={c}>
+                                    {c}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                value={editExpense.deskripsi}
+                                onChange={(e) =>
+                                  setEditExpense((p) => ({ ...p, deskripsi: e.target.value }))
+                                }
+                                className="rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-xs text-on-surface sm:col-span-2"
+                                placeholder="Deskripsi"
+                              />
+                              <input
+                                value={editExpense.nominal}
+                                onChange={(e) =>
+                                  setEditExpense((p) => ({
+                                    ...p,
+                                    nominal: e.target.value.replace(/[^\d]/g, ''),
+                                  }))
+                                }
+                                inputMode="numeric"
+                                className="rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-xs text-on-surface"
+                                placeholder="Nominal"
+                              />
+                              <div className="flex items-center gap-1">
+                                <select
+                                  value={editExpense.metode}
+                                  onChange={(e) =>
+                                    setEditExpense((p) => ({ ...p, metode: e.target.value }))
+                                  }
+                                  className="min-w-0 flex-1 rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-xs text-on-surface"
+                                >
+                                  {['TUNAI', 'TRANSFER', 'QRIS'].map((m) => (
+                                    <option key={m} value={m}>
+                                      {m}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="submit"
+                                  className="rounded-lg bg-secondary px-2 py-1.5 text-[11px] font-bold text-on-secondary"
+                                >
+                                  Simpan
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingExpenseId(null)}
+                                  className="rounded-lg border border-outline-variant bg-white px-2 py-1.5 text-[11px] font-bold text-on-surface"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      ) : (
                       <tr key={ex.id} className="hover:bg-surface-container/40 transition-colors">
                         <td className="px-4 py-3 text-on-surface">{ex.tanggal}</td>
                         <td className="px-4 py-3">
@@ -2503,6 +2649,21 @@ export default function AdminDashboardPage() {
                             </a>
                           )}
                           <button
+                            onClick={() => {
+                              setEditingExpenseId(ex.id);
+                              setEditExpense({
+                                kategori: ex.kategori,
+                                deskripsi: ex.deskripsi,
+                                nominal: String(ex.nominal),
+                                metode: ex.metode,
+                              });
+                            }}
+                            className="rounded p-1 text-on-surface-variant hover:text-secondary"
+                            title="Koreksi pengeluaran"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">edit</span>
+                          </button>
+                          <button
                             onClick={() => handleDeleteExpense(ex.id)}
                             className="rounded p-1 text-on-surface-variant hover:text-error"
                             title="Hapus pengeluaran"
@@ -2511,7 +2672,8 @@ export default function AdminDashboardPage() {
                           </button>
                         </td>
                       </tr>
-                    ))
+                      )
+                    )
                   )}
                 </tbody>
               </table>

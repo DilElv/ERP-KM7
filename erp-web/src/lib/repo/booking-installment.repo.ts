@@ -31,7 +31,61 @@ export async function submitInstallmentProof(
   });
 }
 
-/** Verifikasi admin; update booking dan ledger terjadi atomik. */
+/** Batalkan pembayaran yang sudah terverifikasi (reversal) dengan jejak audit. */
+export async function voidInstallment(
+  bookingCode: string,
+  installmentId: string,
+  opts: { verifiedBy: string; note?: string }
+) {
+  return prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findUnique({
+      where: { bookingCode },
+      include: { installments: true, field: { select: { name: true } } },
+    });
+    if (!booking || booking.status === 'CANCELLED') return null;
+    const installment = booking.installments.find((item) => item.id === installmentId);
+    if (!installment) throw new Error('Pembayaran tidak ditemukan.');
+    if (installment.status !== 'VERIFIED') {
+      throw new Error('Hanya pembayaran VERIFIED yang dapat dibatalkan.');
+    }
+
+    const voidedAt = new Date();
+    const updated = await tx.bookingInstallment.update({
+      where: { id: installment.id },
+      data: {
+        status: 'VOID',
+        verifiedBy: opts.verifiedBy,
+        verifiedAt: voidedAt,
+        note: opts.note?.slice(0, 500) || installment.note,
+      },
+    });
+
+    // Baris ledger negatif (reversal) agar saldo kembali dan audit tetap utuh.
+    await tx.transaction.create({
+      data: {
+        type: 'BOOKING_REVENUE',
+        amount: -installment.amount,
+        description: `Reversal ${installment.kind === 'DP' ? 'DP' : 'Pelunasan'} · ${booking.bookingCode} · ${booking.field.name}`,
+        category: 'REFUND_BOOKING',
+        source: booking.bookingSource,
+        method: installment.paymentMethod ?? 'REVERSAL',
+        status: 'PAID',
+        transactionDate: voidedAt,
+      },
+    });
+
+    const remainingVerified = booking.installments
+      .filter((item) => item.status === 'VERIFIED' && item.id !== installment.id)
+      .reduce((total, item) => total + item.amount, 0);
+    await tx.booking.update({
+      where: { id: booking.id },
+      data: { status: remainingVerified >= booking.totalAmount ? 'PAID' : 'PENDING' },
+    });
+
+    return { booking, installment: updated, remainingVerified };
+  });
+}
+
 export async function verifyInstallment(
   bookingCode: string,
   installmentId: string,

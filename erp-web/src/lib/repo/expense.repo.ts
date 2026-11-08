@@ -111,3 +111,28 @@ export async function deleteExpense(id: string): Promise<boolean> {
   const res = await prisma.expense.deleteMany({ where: { id } });
   return res.count > 0;
 }
+
+/** Koreksi pengeluaran yang sudah tercatat (nominal, kategori, dsb). */
+export async function updateExpense(
+  id: string,
+  input: Partial<CreateExpenseInput>
+): Promise<ExpenseRecord | null> {
+  const existing = await prisma.expense.findUnique({ where: { id } });
+  if (!existing) return null;
+  const updated = await prisma.expense.update({
+    where: { id },
+    data: {
+      ...(input.kategori ? { category: input.kategori } : {}),
+      ...(input.deskripsi ? { description: input.deskripsi } : {}),
+      ...(typeof input.nominal === 'number' ? { amount: input.nominal } : {}),
+      ...(input.metode ? { method: input.metode } : {}),
+      ...(input.status ? { status: input.status } : {}),
+      ...(input.bukti ? { proofUrl: input.bukti } : {}),
+      ...(input.tanggal ? { expenseDate: toDbDate(input.tanggal) } : {}),
+      // Perubahan nominal/kategori membuat baris harus disinkronkan ulang.
+      syncedToSheets: false,
+    },
+  });
+  return mapExpense(updated);
+}
+
