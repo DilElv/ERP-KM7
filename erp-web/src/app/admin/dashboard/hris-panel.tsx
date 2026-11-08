@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dateInMonth,
   shiftColorClass,
@@ -64,6 +64,47 @@ const codeForShift = (shift?: MonthlyShiftRow) => {
   return 'M';
 };
 
+/** Parser CSV sederhana dengan dukungan tanda kutip ganda. */
+const parseCsv = (text: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch !== '\r') {
+      field += ch;
+    }
+  }
+  if (field.length || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((cells) => cells.some((cell) => cell.trim() !== ''));
+};
+
+const csvCell = (value: string) =>
+  /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
 export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
@@ -73,6 +114,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [shiftForm, setShiftForm] = useState({
@@ -307,6 +350,84 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const exportEmployeesCsv = () => {
+    const header = ['nama', 'posisi', 'email', 'phone', 'status'];
+    const lines = [
+      header.join(','),
+      ...employees.map((employee) =>
+        [employee.nama, employee.posisi, employee.email ?? '', employee.phone ?? '', employee.status]
+          .map(csvCell)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `karyawan-km7-${selectedDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importEmployeesCsv = async (file: File) => {
+    setImportBusy(true);
+    setMessage('');
+    try {
+      const rows = parseCsv(await file.text());
+      if (!rows.length) throw new Error('File CSV kosong.');
+      const header = rows[0].map((cell) => cell.trim().toLowerCase());
+      const hasHeader = header.includes('nama');
+      const start = hasHeader ? 1 : 0;
+      const index = (name: string) => header.indexOf(name);
+      let success = 0;
+      const failures: string[] = [];
+
+      for (let i = start; i < rows.length; i++) {
+        const cells = rows[i];
+        const pick = (name: string, fallbackIndex: number) => {
+          const idx = hasHeader ? index(name) : fallbackIndex;
+          return idx >= 0 ? String(cells[idx] ?? '').trim() : '';
+        };
+        const nama = pick('nama', 0);
+        const posisi = pick('posisi', 1);
+        const email = pick('email', 2);
+        const phone = pick('phone', 3);
+        const password = pick('password', 4);
+        if (!nama || !posisi) {
+          failures.push(`Baris ${i + 1}: nama/posisi kosong`);
+          continue;
+        }
+        const res = await fetch('/api/v1/hris/employees', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nama,
+            posisi,
+            email: email || undefined,
+            phone: phone || undefined,
+            password: password || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) success += 1;
+        else failures.push(`${nama}: ${data.message ?? 'gagal'}`);
+      }
+
+      setMessage(
+        `Import selesai: ${success} karyawan ditambahkan${
+          failures.length ? `, ${failures.length} gagal (${failures.slice(0, 3).join('; ')})` : ''
+        }.`
+      );
+      await loadEmployees(selectedDate);
+      await loadMonth(month);
+    } catch (err: any) {
+      setMessage(`Import gagal: ${err.message}`);
+    } finally {
+      setImportBusy(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
+
   const dayHeaders = Array.from({ length: scheduleDays }, (_, index) => index + 1);
 
   return (
@@ -320,11 +441,43 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         </div>
         <details className="relative self-start">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg bg-tertiary-container px-3 py-1.5 text-xs font-bold text-on-tertiary-container transition hover:bg-tertiary hover:text-on-tertiary">
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            Export Laporan
+            <span className="material-symbols-outlined text-[16px]">database</span>
+            Kelola Data
             <span className="material-symbols-outlined text-[16px]">expand_more</span>
           </summary>
           <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-outline-variant bg-white p-2 shadow-xl">
+            <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Data Karyawan
+            </p>
+            <button
+              type="button"
+              onClick={exportEmployeesCsv}
+              className="block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Karyawan — CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              disabled={importBusy}
+              className="block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-50"
+            >
+              {importBusy ? 'Mengimpor…' : 'Import Karyawan — CSV'}
+            </button>
+            <p className="px-2 pb-1 text-[10px] leading-relaxed text-on-surface-variant">
+              Kolom: nama, posisi, email, phone, password.
+            </p>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void importEmployeesCsv(file);
+              }}
+            />
+            <div className="my-1 border-t border-outline-variant" />
             <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
               Absensi {selectedDate}
             </p>

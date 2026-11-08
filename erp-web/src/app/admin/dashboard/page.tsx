@@ -7,6 +7,7 @@ import { determineSlotColor } from '@/modules/calendar/color-logic';
 import type { TransactionExportRow } from '@/lib/types';
 import AiPanel from './ai-panel';
 import HrisPanel from './hris-panel';
+import PayrollPanel from './payroll-panel';
 import LandingCmsPanel from './landing-cms-panel';
 import { todayISO } from '@/lib/date';
 
@@ -165,7 +166,7 @@ interface BookingInstallmentInfo {
   name: string;
 }
 
-type AdminTab = 'DASHBOARD' | 'CALENDAR' | 'FINANCE' | 'HRIS' | 'LANDING_CMS' | 'WA_SIMULATOR' | 'AI' | 'REVIEWS' | 'AUDIT';
+type AdminTab = 'DASHBOARD' | 'CALENDAR' | 'FINANCE' | 'HRIS' | 'PAYROLL' | 'LANDING_CMS' | 'WA_SIMULATOR' | 'AI' | 'REVIEWS' | 'AUDIT';
 
 const BOOKING_STATUS_LABEL: Record<string, string> = {
   PENDING: 'Menunggu',
@@ -203,6 +204,7 @@ const ADMIN_NAV: Array<{ id: AdminTab; label: string; icon: string; group: 'OPER
   { id: 'CALENDAR', label: 'Jadwal Lapangan', icon: 'calendar_month', group: 'OPERASIONAL' },
   { id: 'FINANCE', label: 'Keuangan', icon: 'query_stats', group: 'OPERASIONAL' },
   { id: 'HRIS', label: 'Karyawan & Shift', icon: 'badge', group: 'OPERASIONAL' },
+  { id: 'PAYROLL', label: 'Penggajian', icon: 'payments', group: 'OPERASIONAL' },
   { id: 'LANDING_CMS', label: 'CMS Landing', icon: 'palette', group: 'OPERASIONAL' },
   { id: 'REVIEWS', label: 'Ulasan', icon: 'reviews', group: 'OPERASIONAL' },
   { id: 'WA_SIMULATOR', label: 'WhatsApp', icon: 'smart_toy', group: 'SISTEM' },
@@ -2958,6 +2960,8 @@ export default function AdminDashboardPage() {
 
         {/* TAB 3: JADWAL SHIFT KARYAWAN */}
         {activeTab === 'HRIS' && <HrisPanel selectedDate={selectedDate} />}
+
+        {activeTab === 'PAYROLL' && <PayrollPanel />}
 
         {activeTab === 'LANDING_CMS' && <LandingCmsPanel />}
 
