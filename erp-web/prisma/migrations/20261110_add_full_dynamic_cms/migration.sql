@@ -64,3 +64,10 @@ CREATE TABLE "cms_navigation_items" (
   CONSTRAINT "cms_navigation_items_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX "cms_navigation_items_location_isActive_sortOrder_idx" ON "cms_navigation_items"("location", "isActive", "sortOrder");
+
+-- Production convention: application role owns only additive CMS objects.
+ALTER TYPE "CmsPageStatus" OWNER TO km7_app;
+ALTER TABLE "cms_pages" OWNER TO km7_app;
+ALTER TABLE "cms_revisions" OWNER TO km7_app;
+ALTER TABLE "cms_media_assets" OWNER TO km7_app;
+ALTER TABLE "cms_navigation_items" OWNER TO km7_app;
