@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { determineSlotColor } from '@/modules/calendar/color-logic';
 import type { TransactionExportRow } from '@/lib/types';
@@ -11,6 +10,10 @@ import PayrollPanel from './payroll-panel';
 import FinanceOpsPanel from './finance-ops-panel';
 import SecurityPanel from './security-panel';
 import LandingCmsPanel from './landing-cms-panel';
+import AdminSidebar from './admin-sidebar';
+import { adminTabMeta, type AdminTab } from './admin-nav';
+import { Badge, Button, Card, EmptyState, KpiCard, QuickAction, SectionHeader } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { todayISO } from '@/lib/date';
 
 interface SlotData {
@@ -183,8 +186,6 @@ interface BookingInstallmentInfo {
   name: string;
 }
 
-type AdminTab = 'DASHBOARD' | 'CALENDAR' | 'FINANCE' | 'HRIS' | 'PAYROLL' | 'LANDING_CMS' | 'WA_SIMULATOR' | 'AI' | 'REVIEWS' | 'AUDIT';
-
 const BOOKING_STATUS_LABEL: Record<string, string> = {
   PENDING: 'Menunggu',
   PAID: 'Terkonfirmasi',
@@ -215,19 +216,6 @@ const paymentStatusClass = (status: string | null) =>
     : status === 'PENDING'
       ? 'bg-tertiary-container text-on-tertiary-container'
       : 'bg-surface-container text-on-surface-variant';
-
-const ADMIN_NAV: Array<{ id: AdminTab; label: string; icon: string; group: 'OPERASIONAL' | 'SISTEM' }> = [
-  { id: 'DASHBOARD', label: 'Dashboard', icon: 'dashboard', group: 'OPERASIONAL' },
-  { id: 'CALENDAR', label: 'Jadwal Lapangan', icon: 'calendar_month', group: 'OPERASIONAL' },
-  { id: 'FINANCE', label: 'Keuangan', icon: 'query_stats', group: 'OPERASIONAL' },
-  { id: 'HRIS', label: 'Karyawan & Shift', icon: 'badge', group: 'OPERASIONAL' },
-  { id: 'PAYROLL', label: 'Penggajian', icon: 'payments', group: 'OPERASIONAL' },
-  { id: 'LANDING_CMS', label: 'CMS Landing', icon: 'palette', group: 'OPERASIONAL' },
-  { id: 'REVIEWS', label: 'Ulasan', icon: 'reviews', group: 'OPERASIONAL' },
-  { id: 'WA_SIMULATOR', label: 'WhatsApp', icon: 'smart_toy', group: 'SISTEM' },
-  { id: 'AI', label: 'AI & Kuota', icon: 'key', group: 'SISTEM' },
-  { id: 'AUDIT', label: 'Audit Log', icon: 'history', group: 'SISTEM' },
-];
 
 const fmtWibTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('id-ID', {
@@ -392,6 +380,7 @@ export default function AdminDashboardPage() {
   // Tab aktif
   const [activeTab, setActiveTab] = useState<AdminTab>('DASHBOARD');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Booking dari web, WhatsApp bot, maupun input admin memakai tabel slot yang
   // sama. Saat tab kalender terbuka, muat ulang berkala agar perubahan dari
@@ -575,6 +564,11 @@ export default function AdminDashboardPage() {
   const bookingCount = financeSummary?.bookingCount ?? 0;
   const periodLabel =
     summaryPeriod === 'DAILY' ? 'Tanggal terpilih' : summaryPeriod === 'WEEKLY' ? '7 hari sampai tanggal terpilih' : 'Bulan sampai tanggal terpilih';
+
+  // Dua buku kas wajib tampil terpisah — jangan pernah digabung menjadi satu saldo.
+  const lapanganLedger = cashLedgers.find((ledger) => ledger.ledgerId === 'KAS_LAPANGAN');
+  const parkirLedger = cashLedgers.find((ledger) => ledger.ledgerId === 'KAS_PARKIR');
+  const todayBookings = [...adminBookings].sort((a, b) => a.startHour - b.startHour);
 
   // Okupansi dihitung dari slot yang benar-benar terisi booking.
   const occupiedCount = slotsFieldA
@@ -1206,44 +1200,50 @@ export default function AdminDashboardPage() {
       {/* Bilah tipis penanda data sedang dimuat (ganti tanggal / buka tab). */}
       {isLoading && <div className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-secondary" />}
 
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 flex-col border-r border-[#E0E9E4] bg-white px-3 py-5 lg:flex">
-        <Link href="/" className="mx-1 flex items-center gap-3 rounded-2xl bg-[#082A1E] px-3 py-3 text-white shadow-[0_10px_24px_rgba(8,42,30,0.18)]">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/12 text-[#8CF1C2]"><span className="material-symbols-outlined">sports_soccer</span></span>
-          <span><strong className="block text-base tracking-tight">KM7</strong><span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/60">Minisoccer ERP</span></span>
-        </Link>
-        {(['OPERASIONAL', 'SISTEM'] as const).map((group) => (
-          <div key={group} className="mt-7">
-            <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#8A9A90]">{group}</p>
-            <nav className="mt-2 space-y-1" aria-label={group}>
-              {ADMIN_NAV.filter((item) => item.group === group).map((item) => (
-                <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold transition ${activeTab === item.id ? 'bg-[#E8F7F1] text-[#087354] shadow-sm' : 'text-[#66766D] hover:bg-[#F3F7F4] hover:text-[#10231B]'}`}>
-                  <span className="material-symbols-outlined text-[19px]">{item.icon}</span>{item.label}
-                </button>
-              ))}
-            </nav>
+      <AdminSidebar
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
+        mobileOpen={sidebarOpen}
+        onCloseMobile={() => setSidebarOpen(false)}
+      />
+
+      <div className={sidebarCollapsed ? 'min-h-screen lg:pl-20' : 'min-h-screen lg:pl-64'}>
+        <header className="sticky top-0 z-30 flex min-h-[72px] items-center justify-between gap-3 border-b border-line bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-xl p-2 text-muted hover:bg-brand-mint/60 lg:hidden"
+              aria-label="Buka menu"
+            >
+              <span className="material-symbols-outlined">menu</span>
+            </button>
+            <div className="min-w-0">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                <span>Admin</span>
+                <span className="material-symbols-outlined text-[12px]">chevron_right</span>
+                <span className="truncate text-brand-emerald">{adminTabMeta(activeTab).group.toLowerCase()}</span>
+              </nav>
+              <h1 className="mt-0.5 truncate text-xl font-extrabold tracking-[-0.03em] text-ink">
+                {adminTabMeta(activeTab).label}
+              </h1>
+            </div>
           </div>
-        ))}
-        <div className="mt-auto border-t border-[#E6EEE9] pt-4">
-          <div className="mb-3 flex items-center gap-2 px-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8F7F1] text-[#087354]"><span className="material-symbols-outlined text-[17px]">admin_panel_settings</span></span><span className="text-xs"><strong className="block text-on-surface">Administrator</strong><span className="text-on-surface-variant">Akun internal KM7</span></span></div>
-          <button onClick={() => signOut({ callbackUrl: '/login' })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant transition hover:bg-error-container hover:text-error"><span className="material-symbols-outlined text-[19px]">logout</span>Keluar</button>
-        </div>
-      </aside>
-
-      {sidebarOpen && <button aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-slate-900/35 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-outline-variant bg-white px-3 py-5 shadow-xl transition-transform duration-200 lg:hidden ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between px-3"><span className="flex items-center gap-2 text-on-surface"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-container text-secondary"><span className="material-symbols-outlined">sports_soccer</span></span><span><strong className="block text-base tracking-tight">KM7</strong><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Minisoccer ERP</span></span></span><button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"><span className="material-symbols-outlined">close</span></button></div>
-        {(['OPERASIONAL', 'SISTEM'] as const).map((group) => <div key={group} className="mt-6"><p className="px-3 text-[10px] font-bold uppercase tracking-[0.13em] text-on-surface-variant">{group}</p><nav className="mt-2 space-y-1">{ADMIN_NAV.filter((item) => item.group === group).map((item) => <button key={item.id} onClick={() => { setActiveTab(item.id); setSidebarOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold ${activeTab === item.id ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant hover:bg-surface-container'}`}><span className="material-symbols-outlined">{item.icon}</span>{item.label}</button>)}</nav></div>)}
-        <button onClick={() => signOut({ callbackUrl: '/login' })} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-on-surface-variant hover:bg-error-container hover:text-error"><span className="material-symbols-outlined">logout</span>Keluar</button>
-      </aside>
-
-      <div className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-[#E2EBE5] bg-white/[0.88] px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3"><button onClick={() => setSidebarOpen(true)} className="rounded-xl p-2 text-on-surface-variant hover:bg-surface-container lg:hidden"><span className="material-symbols-outlined">menu</span></button><div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#0B8A66]">Ruang kerja admin</p><h1 className="truncate text-xl font-extrabold tracking-[-0.03em] text-[#10231B]">{ADMIN_NAV.find((item) => item.id === activeTab)?.label}</h1></div></div>
           <div className="flex items-center gap-2">
-            {isLoading && <span className="hidden text-[11px] font-semibold text-secondary sm:inline">Memuat data…</span>}
+            {isLoading && <span className="hidden text-[11px] font-semibold text-brand-emerald sm:inline">Memuat data…</span>}
             <label className="sr-only" htmlFor="dashboard-date">Tanggal operasional</label>
-            <input id="dashboard-date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="rounded-xl border border-[#D8E5DE] bg-white px-3 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/15" />
-            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#087354] sm:flex"><span className="material-symbols-outlined text-[18px]">admin_panel_settings</span></span>
+            <input
+              id="dashboard-date"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="min-h-10 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/15"
+            />
+            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-strong sm:flex">
+              <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+            </span>
           </div>
         </header>
 
@@ -1316,82 +1316,47 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-secondary">Omzet</span>
-                  <span className="material-symbols-outlined text-secondary">payments</span>
-                </div>
-                {isLoading ? (
-                  <Skeleton className="mt-3 h-7 w-36" />
-                ) : (
-                  <p className="mt-2 text-2xl font-extrabold text-on-surface">
-                    Rp {grandTotalRev.toLocaleString('id-ID')}
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  {periodLabel} · Booking Rp {totalBookingRev.toLocaleString('id-ID')}
-                </p>
-              </div>
-
-              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                    Booking Lunas
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <KpiCard
+                label="Omzet"
+                icon="payments"
+                tone="emerald"
+                loading={isLoading}
+                value={`Rp ${grandTotalRev.toLocaleString('id-ID')}`}
+                hint={`${periodLabel} · Booking Rp ${totalBookingRev.toLocaleString('id-ID')} · ${bookingCount} transaksi lunas`}
+              />
+              <KpiCard
+                label="Kas Lapangan"
+                icon="stadium"
+                tone="forest"
+                loading={isLoading}
+                value={
+                  <span className={cn((lapanganLedger?.net ?? 0) < 0 && 'text-error')}>
+                    Rp {(lapanganLedger?.net ?? 0).toLocaleString('id-ID')}
                   </span>
-                  <span className="material-symbols-outlined text-secondary">confirmation_number</span>
-                </div>
-                {isLoading ? (
-                  <Skeleton className="mt-3 h-7 w-32" />
-                ) : (
-                  <p className="mt-2 text-2xl font-extrabold text-on-surface">{bookingCount}</p>
-                )}
-                <p className="mt-1 text-[11px] text-on-surface-variant">
-                  Jumlah transaksi booking lunas · {periodLabel.toLowerCase()}
-                </p>
-              </div>
-
-              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Okupansi Lapangan
+                }
+                hint={`Masuk Rp ${(lapanganLedger?.income ?? 0).toLocaleString('id-ID')} · Keluar Rp ${(lapanganLedger?.expense ?? 0).toLocaleString('id-ID')}`}
+              />
+              <KpiCard
+                label="Kas Parkir"
+                icon="local_parking"
+                tone="amber"
+                loading={isLoading}
+                value={
+                  <span className={cn((parkirLedger?.net ?? 0) < 0 && 'text-error')}>
+                    Rp {(parkirLedger?.net ?? 0).toLocaleString('id-ID')}
                   </span>
-                  <span className="material-symbols-outlined text-primary">sports_soccer</span>
-                </div>
-                {isLoading ? (
-                  <Skeleton className="mt-3 h-7 w-28" />
-                ) : (
-                  <p className="mt-2 text-2xl font-extrabold text-on-surface">{occupancyPct}% Terisi</p>
-                )}
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  Lapangan A: {bookedA} slot | Lapangan B: {bookedB} slot
-                </p>
-              </div>
-
-              <div className="relative overflow-hidden rounded-2xl border border-outline-variant/15 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                    Saldo Bersih
-                  </span>
-                  <span className="material-symbols-outlined text-on-surface-variant">
-                    account_balance_wallet
-                  </span>
-                </div>
-                {isLoading ? (
-                  <Skeleton className="mt-3 h-7 w-28" />
-                ) : (
-                  <p
-                    className={`mt-2 text-2xl font-extrabold ${
-                      netBalance >= 0 ? 'text-on-surface' : 'text-error'
-                    }`}
-                  >
-                    Rp {netBalance.toLocaleString('id-ID')}
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  Pendapatan dikurangi pengeluaran · {periodLabel}
-                </p>
-              </div>
+                }
+                hint={`Masuk Rp ${(parkirLedger?.income ?? 0).toLocaleString('id-ID')} · Keluar Rp ${(parkirLedger?.expense ?? 0).toLocaleString('id-ID')}`}
+              />
+              <KpiCard
+                label="Okupansi Lapangan"
+                icon="sports_soccer"
+                tone="sky"
+                loading={isLoading}
+                value={`${occupancyPct}% terisi`}
+                hint={`Lapangan A ${bookedA} slot · Lapangan B ${bookedB} slot · Saldo bersih Rp ${netBalance.toLocaleString('id-ID')}`}
+              />
             </div>
 
             <div className="grid gap-4 xl:grid-cols-3">
@@ -1507,6 +1472,76 @@ export default function AdminDashboardPage() {
                   <p className="mt-2 text-xs text-on-surface-variant">{field.pct}% terisi pada tanggal terpilih.</p>
                 </div>
               ))}
+            </div>
+
+            <div className="grid gap-4 xl:grid-cols-3">
+              <Card className="p-4 sm:p-5 xl:col-span-2">
+                <SectionHeader
+                  eyebrow="Jadwal terpilih"
+                  title="Booking Hari Ini"
+                  description={`${todayBookings.length} booking pada tanggal operasional aktif.`}
+                  icon="confirmation_number"
+                  action={
+                    <Button variant="secondary" size="sm" onClick={() => setActiveTab('CALENDAR')}>
+                      <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+                      Buka jadwal
+                    </Button>
+                  }
+                />
+                <div className="mt-4 space-y-2">
+                  {todayBookings.length === 0 ? (
+                    <EmptyState
+                      icon="event_busy"
+                      title="Belum ada booking"
+                      description="Booking yang masuk pada tanggal ini akan muncul di sini."
+                      className="py-8"
+                    />
+                  ) : (
+                    todayBookings.slice(0, 5).map((booking) => (
+                      <div
+                        key={booking.id}
+                        className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-container/40 px-3 py-2.5"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-strong shadow-sm">
+                          <span className="material-symbols-outlined text-[17px]">sports_soccer</span>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-extrabold text-ink">
+                            {booking.customerName} · {booking.fieldName}
+                          </p>
+                          <p className="text-[11px] text-muted">
+                            {String(booking.startHour).padStart(2, '0')}:00–{String(booking.endHour).padStart(2, '0')}:00 · {booking.bookingCode}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge tone={booking.status === 'PAID' ? 'success' : booking.status === 'PENDING' ? 'warning' : 'neutral'}>
+                            {BOOKING_STATUS_LABEL[booking.status] ?? booking.status}
+                          </Badge>
+                          <span className="text-xs font-extrabold text-ink">
+                            Rp {booking.totalAmount.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </Card>
+
+              <Card className="p-4 sm:p-5">
+                <SectionHeader
+                  eyebrow="Pintasan"
+                  title="Aksi Cepat"
+                  description="Tugas yang paling sering dilakukan admin."
+                  icon="bolt"
+                />
+                <div className="mt-4 space-y-2">
+                  <QuickAction icon="add_circle" title="Tambah Booking" description="Catat booking manual" onClick={() => setActiveTab('CALENDAR')} />
+                  <QuickAction icon="calendar_month" title="Kelola Jadwal" description="Blokir atau buka slot" onClick={() => setActiveTab('CALENDAR')} tone="forest" />
+                  <QuickAction icon="payments" title="Input Keuangan" description="Catat pemasukan/pengeluaran" onClick={() => setActiveTab('FINANCE')} tone="amber" />
+                  <QuickAction icon="badge" title="Kelola Karyawan" description="Shift dan absensi tim" onClick={() => setActiveTab('HRIS')} tone="sky" />
+                  <QuickAction icon="palette" title="Akses CMS" description="Ubah konten company profile" onClick={() => setActiveTab('LANDING_CMS')} tone="slate" />
+                </div>
+              </Card>
             </div>
           </div>
         )}

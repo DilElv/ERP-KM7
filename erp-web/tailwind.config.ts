@@ -40,6 +40,20 @@ const config: Config = {
         "error-container": "#FEE2E2",
         "on-error": "#FFFFFF",
         "on-error-container": "#991B1B",
+        /* Token identitas KM7 — additive, tidak mengganti token M3 di atas. */
+        brand: {
+          forest: "#0B3D2E",
+          deep: "#082A1E",
+          emerald: "#0B8A66",
+          strong: "#087354",
+          mint: "#E8F7F1",
+          lime: "#B4E884",
+        },
+        ink: "#10231B",
+        muted: "#60736A",
+        line: "#E0E9E4",
+        canvas: "#F4F7F5",
+        sand: "#F8F7F2",
       },
       fontFamily: {
         sans: ["Plus Jakarta Sans", "system-ui", "-apple-system", "sans-serif"],
