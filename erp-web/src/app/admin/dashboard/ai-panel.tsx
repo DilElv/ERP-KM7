@@ -75,6 +75,14 @@ function formatDateTime(value: string | null): string {
   });
 }
 
+function friendlyAiError(value: string): string {
+  const text = value.toLowerCase();
+  if (text.includes('401') || text.includes('api key not valid') || text.includes('invalid key')) return 'Key tidak valid. Buat key baru atau cek kembali project Google AI Studio.';
+  if (text.includes('429') || text.includes('quota') || text.includes('rate limit')) return 'Kuota atau batas request tercapai. Tunggu cooldown atau gunakan project cadangan.';
+  if (text.includes('403')) return 'Akses key ditolak. Pastikan API Gemini diaktifkan pada project terkait.';
+  return 'Pengujian key belum berhasil. Klik Test setelah key dan project diperiksa.';
+}
+
 export default function AiPanel() {
   const [keys, setKeys] = useState<AiKeyRow[]>([]);
   const [settings, setSettings] = useState<AiSettings | null>(null);
@@ -267,6 +275,10 @@ export default function AiPanel() {
           kuota. Rotasi key berguna untuk failover, bukan untuk menambah kuota. Data free tier juga
           dapat digunakan Google untuk meningkatkan produk.
         </div>
+        <details className="mt-3 rounded-xl border border-outline-variant/20 bg-white p-3 text-[11px] text-on-surface-variant">
+          <summary className="cursor-pointer font-bold text-on-surface">Cara membuat API key Gemini</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 leading-relaxed"><li>Buka Google AI Studio dengan akun perusahaan.</li><li>Buat atau pilih Google Cloud project, lalu pilih <strong>Create API key</strong>.</li><li>Beri label key yang mudah dikenali, misalnya “KM7 Utama”.</li><li>Simpan key di sini lalu klik <strong>Test</strong> sebelum dijadikan Utama.</li></ol>
+        </details>
 
         {!encryptionConfigured && (
           <div className="mt-3 rounded-xl border border-error/30 bg-error/10 p-3 text-[11px] text-error">
@@ -362,7 +374,7 @@ export default function AiPanel() {
                     </p>
                   )}
                   {key.lastError && (
-                    <p className="mt-1 text-[10px] text-error">Error: {key.lastError}</p>
+                    <p className="mt-1 text-[10px] text-error">Perlu perhatian: {friendlyAiError(key.lastError)}</p>
                   )}
                 </div>
 

@@ -119,9 +119,24 @@ interface AuditRow {
   actorName: string | null;
   actorRole: string | null;
   metadata: unknown;
-  ip: string | null;
   createdAt: string;
 }
+
+/** Ringkas metadata audit agar bisa dibaca operator, bukan JSON teknis. */
+const auditSummary = (metadata: unknown) => {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return 'Aktivitas sistem tercatat.';
+  const value = metadata as Record<string, unknown>;
+  const parts: string[] = [];
+  if (value.field) parts.push(`Lapangan ${value.field}`);
+  if (value.date) parts.push(`Tanggal ${value.date}`);
+  if (value.hour !== undefined) parts.push(`Jam ${String(value.hour).padStart(2, '0')}:00`);
+  if (value.amount !== undefined) parts.push(`Nominal Rp ${Number(value.amount).toLocaleString('id-ID')}`);
+  if (value.nominal !== undefined) parts.push(`Nominal Rp ${Number(value.nominal).toLocaleString('id-ID')}`);
+  if (value.description) parts.push(String(value.description));
+  if (value.reason) parts.push(`Alasan: ${String(value.reason)}`);
+  if (value.message) parts.push(String(value.message));
+  return parts.length ? parts.join(' · ') : 'Aktivitas sistem tercatat.';
+};
 
 /** Booking tanggal terpilih dari `/api/v1/bookings?scope=admin`. */
 interface AdminBookingRow {
@@ -244,6 +259,7 @@ export default function AdminDashboardPage() {
   // Filter tampilan operasional (tidak mengubah data yang dimuat).
   const [calendarField, setCalendarField] = useState<'ALL' | 'A' | 'B'>('ALL');
   const [calendarAction, setCalendarAction] = useState<'BOOK' | 'BLOCK'>('BOOK');
+  const [selectedCalendarSlots, setSelectedCalendarSlots] = useState<string[]>([]);
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState('ALL');
   const [bookingPaymentFilter, setBookingPaymentFilter] = useState('ALL');
@@ -683,6 +699,30 @@ export default function AdminDashboardPage() {
     await loadDashboard(selectedDate);
   };
 
+  const selectAllAvailableSlots = (field: 'A' | 'B') => {
+    const slots = field === 'A' ? slotsFieldA : slotsFieldB;
+    const keys = slots.filter((slot) => slot.status !== 'BOOKED').map((slot) => `${field}-${slot.hour}`);
+    setSelectedCalendarSlots((current) => Array.from(new Set([...current, ...keys])));
+  };
+
+  const clearSelectedCalendarSlots = () => setSelectedCalendarSlots([]);
+
+  const applySelectedSlotAction = async (action: 'BLOCK' | 'UNBLOCK') => {
+    if (!selectedCalendarSlots.length) {
+      setBookingNotice('Pilih slot terlebih dahulu dengan tombol Pilih Semua pada lapangan terkait.');
+      return;
+    }
+    const label = action === 'BLOCK' ? 'blokir' : 'buka kembali';
+    if (!window.confirm(`${label[0].toUpperCase()}${label.slice(1)} ${selectedCalendarSlots.length} slot terpilih? Slot booking tidak akan diubah.`)) return;
+    await Promise.all(selectedCalendarSlots.map(async (key) => {
+      const [field, hour] = key.split('-') as ['A' | 'B', string];
+      await fetch('/api/v1/calendar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ field, date: selectedDate, hour: Number(hour), action, reason: 'Blokir Admin' }) });
+    }));
+    setSelectedCalendarSlots([]);
+    setBookingNotice(`${selectedCalendarSlots.length} slot berhasil diproses.`);
+    await loadDashboard(selectedDate);
+  };
+
   const openManualBooking = (field: 'A' | 'B', hour: number) => {
     setManualBooking({
       field,
@@ -1099,6 +1139,25 @@ export default function AdminDashboardPage() {
     triggerDownload(
       `/api/v1/analytics/export?start=${iso(start)}&end=${iso(end)}&format=${format}`
     );
+  };
+
+  const handleResetFinance = async () => {
+    const confirmation = window.prompt(
+      'Tindakan ini menghapus transaksi manual/eksternal, pengeluaran, transfer, dan tutup buku. Data booking tidak dihapus.\n\nKetik HAPUS SEMUA DATA KEUANGAN untuk melanjutkan:'
+    );
+    if (confirmation === null) return;
+    try {
+      const res = await fetch('/api/v1/analytics/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation }),
+      });
+      const data = await res.json();
+      setSyncNotice(data.message ?? 'Reset data keuangan selesai.');
+      if (data.success) await loadDashboard(selectedDate);
+    } catch (err: any) {
+      setSyncNotice(`Reset gagal: ${err.message}`);
+    }
   };
 
   // Kirim pesan ke WA agent/database asli tanpa mengirim chat keluar ke WA.
@@ -1538,6 +1597,12 @@ export default function AdminDashboardPage() {
                       </button>
                     ))}
                   </div>
+                  <div className="flex items-center gap-1 rounded-lg bg-[#F3F7F4] p-1">
+                    <span className="px-2 text-[10px] font-bold text-on-surface-variant">{selectedCalendarSlots.length} dipilih</span>
+                    <button type="button" onClick={() => void applySelectedSlotAction('BLOCK')} className="rounded-md bg-amber-100 px-2 py-1.5 text-[10px] font-bold text-amber-900">Blokir</button>
+                    <button type="button" onClick={() => void applySelectedSlotAction('UNBLOCK')} className="rounded-md bg-white px-2 py-1.5 text-[10px] font-bold text-on-surface">Buka</button>
+                    <button type="button" onClick={clearSelectedCalendarSlots} className="rounded-md px-2 py-1.5 text-[10px] font-bold text-on-surface-variant">Reset</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1594,6 +1659,7 @@ export default function AdminDashboardPage() {
                     Rumput Pro · LED 800 Lux
                   </span>
                 </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-2 text-[11px]"><span className="text-on-surface-variant">Pilih seluruh slot yang bukan booking untuk aksi massal.</span><button type="button" onClick={() => selectAllAvailableSlots('A')} className="shrink-0 rounded-lg border border-outline-variant px-2.5 py-1.5 font-bold text-secondary">Pilih Semua</button></div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {slotsFieldA.map((slot) => {
@@ -1644,6 +1710,7 @@ export default function AdminDashboardPage() {
                     Serbaguna · 5v5 / 6v6
                   </span>
                 </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-2 text-[11px]"><span className="text-on-surface-variant">Pilih seluruh slot yang bukan booking untuk aksi massal.</span><button type="button" onClick={() => selectAllAvailableSlots('B')} className="shrink-0 rounded-lg border border-outline-variant px-2.5 py-1.5 font-bold text-secondary">Pilih Semua</button></div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {slotsFieldB.map((slot) => {
@@ -2331,7 +2398,7 @@ export default function AdminDashboardPage() {
                           }`}
                     </span>
                   </button>
-                  <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-container">
+                   <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-container">
                     {([
                       { key: 'csv', label: 'CSV' },
                       { key: 'xlsx', label: 'Excel' },
@@ -2347,6 +2414,15 @@ export default function AdminDashboardPage() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleResetFinance}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-error/30 bg-white px-3 py-1.5 text-xs font-bold text-error transition hover:bg-error-container"
+                    title="Hapus data keuangan manual/eksternal setelah konfirmasi ketik ulang"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">delete</span>
+                    Reset Data Keuangan
+                  </button>
                 </div>
                 {syncNotice && (
                   <p className="mt-3 rounded-lg bg-surface-container p-2.5 text-xs text-on-surface-variant">
@@ -3342,13 +3418,12 @@ export default function AdminDashboardPage() {
                     <th className="px-4 py-3">Entitas</th>
                     <th className="px-4 py-3">Pelaku</th>
                     <th className="px-4 py-3">Detail</th>
-                    <th className="px-4 py-3">IP</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/15">
                   {auditRows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-on-surface-variant">
+                      <td colSpan={5} className="px-4 py-8 text-center text-on-surface-variant">
                         {auditLoading ? 'Memuat audit log…' : 'Belum ada aktivitas tercatat.'}
                       </td>
                     </tr>
@@ -3375,11 +3450,8 @@ export default function AdminDashboardPage() {
                             {a.actorRole ?? ''}
                           </span>
                         </td>
-                        <td className="max-w-[320px] truncate px-4 py-2.5 font-mono text-[10px] text-on-surface-variant">
-                          {a.metadata ? JSON.stringify(a.metadata) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[10px] text-on-surface-variant">
-                          {a.ip ?? '—'}
+                        <td className="max-w-[360px] px-4 py-2.5 text-[11px] leading-relaxed text-on-surface-variant">
+                          {auditSummary(a.metadata)}
                         </td>
                       </tr>
                     ))

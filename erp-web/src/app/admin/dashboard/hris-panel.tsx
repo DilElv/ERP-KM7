@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AttendanceOpsPanel from './attendance-ops-panel';
 import {
   dateInMonth,
   shiftColorClass,
@@ -118,6 +117,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   const [manualOpen, setManualOpen] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const shiftImportInputRef = useRef<HTMLInputElement | null>(null);
+  const attendanceImportInputRef = useRef<HTMLInputElement | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [shiftForm, setShiftForm] = useState({
@@ -431,6 +432,29 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     }
   };
 
+  const importOperationalCsv = async (file: File, endpoint: string, label: string) => {
+    setImportBusy(true);
+    setMessage('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch(endpoint, { method: 'POST', body });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Import gagal.');
+      const errors = Array.isArray(data.errors) && data.errors.length
+        ? ` ${data.errors.slice(0, 3).map((item: { line: number; message: string }) => `Baris ${item.line}: ${item.message}`).join(' · ')}`
+        : '';
+      setMessage(`${label}: ${data.message}${errors}`);
+      await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+    } catch (err: any) {
+      setMessage(`${label} gagal: ${err.message}`);
+    } finally {
+      setImportBusy(false);
+      if (shiftImportInputRef.current) shiftImportInputRef.current.value = '';
+      if (attendanceImportInputRef.current) attendanceImportInputRef.current.value = '';
+    }
+  };
+
   const dayHeaders = Array.from({ length: scheduleDays }, (_, index) => index + 1);
 
   return (
@@ -448,7 +472,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             Kelola Data
             <span className="material-symbols-outlined text-[16px]">expand_more</span>
           </summary>
-          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-outline-variant bg-white p-2 shadow-xl">
+           <div className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-xl border border-outline-variant bg-white p-2 shadow-xl">
             <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
               Data Karyawan
             </p>
@@ -496,6 +520,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             >
               Absensi — PDF
             </a>
+            <button type="button" onClick={() => attendanceImportInputRef.current?.click()} disabled={importBusy} className="block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-50">Import Absensi — CSV</button>
+            <input ref={attendanceImportInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importOperationalCsv(file, '/api/v1/hris/attendance/import', 'Import absensi'); }} />
             <div className="my-1 border-t border-outline-variant" />
             <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
               Jadwal {shortMonth(month)}
@@ -512,6 +538,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             >
               Jadwal Shift — PDF
             </a>
+            <button type="button" onClick={() => shiftImportInputRef.current?.click()} disabled={importBusy} className="block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-50">Import Shift — CSV</button>
+            <input ref={shiftImportInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importOperationalCsv(file, '/api/v1/hris/shifts/import', 'Import shift'); }} />
           </div>
         </details>
       </div>
@@ -744,6 +772,10 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             </span>
           ))}
         </div>
+        <div className="grid gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 text-[11px] text-on-surface-variant sm:grid-cols-2">
+          <p><strong className="text-on-surface">Petugas Lapangan:</strong> Pagi 06:00–14:00, Siang 12:00–20:00, Sore 15:00–23:00 (3 hari), lalu Libur.</p>
+          <p><strong className="text-on-surface">Security:</strong> Pagi 06:00–14:00, Siang 14:00–22:00, Malam 22:00–06:00, lalu Libur.</p>
+        </div>
 
         {schedule.length === 0 || !hasAnyShift ? (
           <p className="rounded-lg border border-dashed border-outline-variant p-6 text-center text-xs text-on-surface-variant">
@@ -893,7 +925,6 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         </form>
       </details>
 
-      <AttendanceOpsPanel selectedDate={selectedDate} />
     </div>
   );
 }

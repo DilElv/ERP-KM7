@@ -79,12 +79,7 @@ const netOf = (row: {
   taxPph21: string;
 }) =>
   Math.max(
-    numeric(row.baseSalary) +
-      numeric(row.allowance) -
-      numeric(row.deduction) -
-      numeric(row.bpjsKesehatan) -
-      numeric(row.bpjsKetenagakerjaan) -
-      numeric(row.taxPph21),
+    numeric(row.baseSalary) - numeric(row.deduction),
     0
   );
 
@@ -301,11 +296,7 @@ export default function PayrollPanel() {
 
   const componentInputs = [
     { key: 'baseSalary' as const, label: 'Gaji Pokok' },
-    { key: 'allowance' as const, label: 'Tunjangan' },
     { key: 'deduction' as const, label: 'Potongan lain' },
-    { key: 'bpjsKesehatan' as const, label: 'BPJS Kesehatan' },
-    { key: 'bpjsKetenagakerjaan' as const, label: 'BPJS Ketenagakerjaan' },
-    { key: 'taxPph21' as const, label: 'PPh 21' },
   ];
 
   return (
@@ -313,9 +304,6 @@ export default function PayrollPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-outline-variant/20 bg-white p-4 sm:p-5">
         <div>
           <h2 className="text-lg font-bold text-on-surface">Penggajian Karyawan</h2>
-          <p className="mt-0.5 text-[11px] text-on-surface-variant">
-            Satu baris per karyawan per bulan. Gaji dapat dihitung dari absensi + upah harian, lalu dibebankan ke buku kas pilihan.
-          </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">
@@ -327,14 +315,7 @@ export default function PayrollPanel() {
               className="mt-1 block rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-normal text-on-surface outline-none focus:border-secondary"
             />
           </label>
-          <button
-            type="button"
-            onClick={() => void autoGenerate()}
-            disabled={busy}
-            className="rounded-lg bg-secondary-container px-3 py-2 text-xs font-bold text-on-secondary-container disabled:opacity-50"
-          >
-            Hitung Otomatis Semua
-          </button>
+          <a href={`/api/v1/hris/payrolls/export?period=${period}`} className="rounded-lg bg-secondary-container px-3 py-2 text-xs font-bold text-on-secondary-container">Export Gaji CSV</a>
         </div>
       </div>
 
@@ -354,16 +335,7 @@ export default function PayrollPanel() {
       </div>
 
       <form onSubmit={handleCreate} className="space-y-3 rounded-xl border border-outline-variant/20 bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-on-surface">Tambah Payroll</h3>
-          <button
-            type="button"
-            onClick={() => void runPreview()}
-            className="rounded-lg border border-secondary/40 bg-secondary-container/30 px-3 py-1.5 text-[11px] font-bold text-on-secondary-container"
-          >
-            Hitung dari Absensi
-          </button>
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold text-on-surface">Tambah Payroll</h3></div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <select
             value={form.employeeId}
@@ -378,13 +350,6 @@ export default function PayrollPanel() {
               </option>
             ))}
           </select>
-          <input
-            value={form.workDays}
-            onChange={(e) => setForm((p) => ({ ...p, workDays: e.target.value.replace(/[^\d]/g, '') }))}
-            inputMode="numeric"
-            placeholder="Hari kerja"
-            className="rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs text-on-surface"
-          />
           <select
             value={form.ledgerCode}
             onChange={(e) => setForm((p) => ({ ...p, ledgerCode: e.target.value }))}
@@ -414,11 +379,6 @@ export default function PayrollPanel() {
             <span className="font-bold text-on-surface">{rupiah(netOf(form))}</span>
           </div>
         </div>
-        {preview && (
-          <p className="rounded-lg bg-surface-container p-2 text-[11px] text-on-surface-variant">
-            Absensi hadir: <strong>{preview.attendanceDays}</strong> hari · shift terjadwal: {preview.scheduledDays} · upah harian: {rupiah(preview.dailyRate)}
-          </p>
-        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {notice && <p className="text-[11px] text-on-surface-variant">{notice}</p>}
           <button
@@ -433,16 +393,13 @@ export default function PayrollPanel() {
 
       <div className="overflow-hidden rounded-xl border border-outline-variant/20 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] text-left text-xs">
+          <table className="w-full min-w-[760px] text-left text-xs">
             <thead className="border-b border-outline-variant bg-surface-container text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
               <tr>
                 <th className="px-4 py-3">Karyawan</th>
                 <th className="px-4 py-3">Gaji Pokok</th>
-                <th className="px-4 py-3">Tunjangan</th>
-                <th className="px-4 py-3">Potongan + BPJS + PPh</th>
-                <th className="px-4 py-3">Hari</th>
-                <th className="px-4 py-3">Net</th>
-                <th className="px-4 py-3">Kas</th>
+                <th className="px-4 py-3">Potongan Lain</th>
+                <th className="px-4 py-3">Gaji Bersih</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
@@ -450,7 +407,7 @@ export default function PayrollPanel() {
             <tbody className="divide-y divide-outline-variant/15">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-on-surface-variant">
+                  <td colSpan={6} className="px-4 py-8 text-center text-on-surface-variant">
                     Belum ada payroll untuk periode ini.
                   </td>
                 </tr>
@@ -462,7 +419,7 @@ export default function PayrollPanel() {
                         {row.employeeName}
                         <span className="mt-0.5 block text-[10px] font-normal text-on-surface-variant">{row.position}</span>
                       </td>
-                      {(['baseSalary', 'allowance', 'deduction', 'bpjsKesehatan', 'bpjsKetenagakerjaan', 'taxPph21'] as const).map((key) => (
+                      {(['baseSalary', 'deduction'] as const).map((key) => (
                         <td key={key} className="px-4 py-3">
                           <input
                             value={edit[key]}
@@ -473,16 +430,6 @@ export default function PayrollPanel() {
                         </td>
                       ))}
                       <td className="px-4 py-3 font-bold text-on-surface">{rupiah(netOf(edit))}</td>
-                      <td className="px-4 py-3">
-                        <select
-                          value={edit.ledgerCode}
-                          onChange={(e) => setEdit((p) => ({ ...p, ledgerCode: e.target.value }))}
-                          className="rounded-lg border border-outline-variant/30 bg-white px-2 py-1 text-[11px]"
-                        >
-                          <option value="KAS_LAPANGAN">Kas Lapangan</option>
-                          <option value="KAS_PARKIR">Kas Parkir</option>
-                        </select>
-                      </td>
                       <td className="px-4 py-3">
                         <span className="rounded-full bg-surface-container px-2 py-1 text-[10px] font-bold text-on-surface-variant">{row.status}</span>
                       </td>
@@ -503,18 +450,8 @@ export default function PayrollPanel() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-on-surface-variant">{rupiah(row.baseSalary)}</td>
-                      <td className="px-4 py-3 text-on-surface-variant">{rupiah(row.allowance)}</td>
-                      <td className="px-4 py-3 text-on-surface-variant">
-                        {rupiah(row.deduction + row.bpjsKesehatan + row.bpjsKetenagakerjaan + row.taxPph21)}
-                        <span className="mt-0.5 block text-[10px]">
-                          BPJS {rupiah(row.bpjsKesehatan + row.bpjsKetenagakerjaan)} · PPh {rupiah(row.taxPph21)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-on-surface-variant">{row.workDays || '-'}</td>
+                       <td className="px-4 py-3 text-on-surface-variant">{rupiah(row.deduction)}</td>
                       <td className="px-4 py-3 font-bold text-on-surface">{rupiah(row.netAmount)}</td>
-                      <td className="px-4 py-3 text-[11px] text-on-surface-variant">
-                        {row.ledgerCode === 'KAS_PARKIR' ? 'Kas Parkir' : 'Kas Lapangan'}
-                      </td>
                       <td className="px-4 py-3">
                         <span
                           className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
