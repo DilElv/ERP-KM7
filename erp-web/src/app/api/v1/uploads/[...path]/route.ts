@@ -17,9 +17,6 @@ const MIME_BY_EXT: Record<string, string> = {
  * Menyajikan berkas hasil unggahan (hanya saat provider = `local`).
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
-  const session = await auth();
-  if (!session?.user?.id) return new Response('Unauthorized', { status: 401 });
-
   if (currentStorageProvider() !== 'local') {
     return new Response('Not found', { status: 404 });
   }
@@ -31,6 +28,45 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
 
   const [subdir, filename] = segments;
   const url = `/api/v1/uploads/${subdir}/${filename}`;
+  // Logo/hero/background yang dipilih CMS perlu bisa dibaca pengunjung tanpa
+  // sesi. Asset hanya publik apabila URL-nya memang sedang dipakai setting
+  // landing, bukan seluruh folder unggahan.
+  const publicLandingAsset =
+    subdir === 'landing' &&
+    Boolean(
+      await prisma.systemSetting.findFirst({
+        where: {
+          key: {
+            in: [
+              'landing_logo_url',
+              'landing_hero_image_url',
+              'landing_page_background_url',
+            ],
+          },
+          value: url,
+        },
+        select: { key: true },
+      })
+    );
+
+  const session = await auth();
+  if (!session?.user?.id && !publicLandingAsset) return new Response('Unauthorized', { status: 401 });
+
+  if (publicLandingAsset) {
+    const data = await readFromLocalDisk(subdir, filename);
+    if (!data) return new Response('Not found', { status: 404 });
+    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    return new Response(new Uint8Array(data), {
+      status: 200,
+      headers: {
+        'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      },
+    });
+  }
+
+  // Dari titik ini hanya jalur private yang tersisa.
+  if (!session?.user?.id) return new Response('Unauthorized', { status: 401 });
   const role = (session.user as { role?: string }).role;
 
   // Admin boleh melihat bukti operasional. Karyawan hanya foto absensinya sendiri.

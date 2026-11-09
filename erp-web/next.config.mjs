@@ -15,6 +15,14 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Font ikon dan media public bersifat versioned/UUID; cache panjang
+        // mencegah font besar diunduh ulang pada setiap halaman.
+        source: '/fonts/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },

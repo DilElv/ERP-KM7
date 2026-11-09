@@ -3,16 +3,16 @@
 @tailwind utilities;
 
 /*
- * Material Symbols di-self-host (public/fonts).
- * Sebelumnya diambil dari fonts.googleapis.com — kalau jaringan memblokir
- * Google Fonts, seluruh ikon tampil sebagai teks ligature (mis. "event_available").
+ * Material Symbols subset di-self-host. Hanya ikon yang benar-benar dipakai
+ * aplikasi yang dibundel (±17 KB, bukan font penuh ±4 MB), agar ikon tidak
+ * berubah menjadi teks ligature seperti "event_available" saat first load.
  */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-style: normal;
-  font-weight: 100 700;
+  font-weight: 400;
   font-display: block;
-  src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+  src: url('/fonts/material-symbols-outlined-subset.ttf') format('truetype');
 }
 
 .material-symbols-outlined {
@@ -28,6 +28,7 @@
   word-wrap: normal;
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
 
