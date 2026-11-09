@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // OpenCode CLI 1.18.21 in this workstation reads the legacy MCP shape.
+  // Upgrade to OpenCode V2, then move `figcraft` under `mcp.servers`.
+  "mcp": {
+    "figcraft": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".opencode/figcraft-mcp.ps1"
+      ],
+      "cwd": ".",
+      "timeout": 600000
+    }
+  }
+}
