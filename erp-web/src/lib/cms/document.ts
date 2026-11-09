@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+const id = z.string().uuid();
+const text = (max: number) => z.string().trim().max(max);
+const href = z.string().trim().max(500).refine(
+  (value) => value === '' || value.startsWith('/') || /^https?:\/\//i.test(value),
+  'Tautan harus berupa rute internal atau URL http(s).'
+);
+
+const base = z.object({ id, isVisible: z.boolean().default(true) });
+
+export const cmsSectionSchema = z.discriminatedUnion('type', [
+  base.extend({
+    type: z.literal('HERO'),
+    config: z.object({ badge: text(80), title: text(140), highlight: text(80), description: text(360), imageUrl: href, ctaLabel: text(48), ctaHref: href }),
+  }),
+  base.extend({
+    type: z.literal('TEXT'),
+    config: z.object({ eyebrow: text(80), title: text(140), body: text(1200), align: z.enum(['LEFT', 'CENTER']).default('LEFT') }),
+  }),
+  base.extend({
+    type: z.literal('CARDS'),
+    config: z.object({ title: text(140), description: text(360), cards: z.array(z.object({ id, icon: text(48), title: text(100), body: text(280), href })).min(1).max(12) }),
+  }),
+  base.extend({
+    type: z.literal('GALLERY'),
+    config: z.object({ title: text(140), description: text(360), items: z.array(z.object({ id, imageUrl: href, altText: text(180), caption: text(180) })).min(1).max(24) }),
+  }),
+  base.extend({
+    type: z.literal('FAQ'),
+    config: z.object({ title: text(140), items: z.array(z.object({ id, question: text(180), answer: text(800) })).min(1).max(20) }),
+  }),
+  base.extend({
+    type: z.literal('CTA'),
+    config: z.object({ title: text(140), body: text(360), buttonLabel: text(48), buttonHref: href }),
+  }),
+]);
+
+export type CmsSection = z.infer<typeof cmsSectionSchema>;
+
+export const cmsDocumentSchema = z.object({
+  version: z.literal(1),
+  meta: z.object({ title: text(120), description: text(320) }),
+  sections: z.array(cmsSectionSchema).max(40),
+});
+export type CmsDocument = z.infer<typeof cmsDocumentSchema>;
+
+export const CMS_PAGE_KEYS = ['home', 'about', 'facilities', 'location', 'reviews'] as const;
+export type CmsPageKey = (typeof CMS_PAGE_KEYS)[number];
+export const isCmsPageKey = (value: string): value is CmsPageKey => (CMS_PAGE_KEYS as readonly string[]).includes(value);
+
+export const emptyCmsDocument = (title = 'KM7 Minisoccer Arena'): CmsDocument => ({
+  version: 1,
+  meta: { title, description: '' },
+  sections: [],
+});

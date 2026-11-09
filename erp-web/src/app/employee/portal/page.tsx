@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
+import { Badge, Button, Card, KpiCard, SectionHeader } from '@/components/ui';
 
 interface ShiftView {
   date: string;
@@ -349,6 +350,13 @@ export default function EmployeePortalPage() {
   };
 
   const attendance = profile?.attendance ?? null;
+  const todayShift = profile?.shifts.find((shift) => shift.date === profile?.today);
+  const nextShift = profile?.shifts.find((shift) => shift.date > (profile?.today ?? ''));
+  const attendanceLabel = !attendance
+    ? 'Belum check-in'
+    : attendance.clockOutAt
+      ? 'Selesai bekerja'
+      : 'Sedang bertugas';
 
   return (
     <div className="km7-app-shell min-h-screen text-on-surface">
@@ -393,8 +401,43 @@ export default function EmployeePortalPage() {
           </div>
         ) : (
           <>
+            {/* Mobile-first workspace: tindakan dan konteks harian selalu di atas. */}
+            <section className="space-y-4">
+              <SectionHeader
+                eyebrow="Ruang kerja hari ini"
+                title={`Halo, ${profile?.employee.nama?.split(' ')[0] || 'Karyawan'}`}
+                description="Cek shift, catat kehadiran, lalu lihat jadwal kerja berikutnya."
+                icon="badge"
+                action={<Badge tone={attendance ? 'success' : 'warning'}>{attendanceLabel}</Badge>}
+              />
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <KpiCard
+                  label="Shift hari ini"
+                  icon="schedule"
+                  tone="emerald"
+                  value={todayShift ? `${todayShift.startTime}–${todayShift.endTime}` : 'Belum dijadwalkan'}
+                  hint={todayShift?.notes || profile?.employee.shift || 'Hubungi admin bila jadwal belum tersedia.'}
+                />
+                <KpiCard
+                  label="Status kehadiran"
+                  icon={attendance?.clockOutAt ? 'check_circle' : attendance ? 'verified' : 'photo_camera'}
+                  tone={attendance?.clockOutAt ? 'sky' : attendance ? 'forest' : 'amber'}
+                  value={attendanceLabel}
+                  hint={attendance ? `Masuk ${fmtTime(attendance.clockInAt)} WIB${attendance.clockOutAt ? ` · Pulang ${fmtTime(attendance.clockOutAt)} WIB` : ''}` : 'Selfie dengan watermark waktu server diperlukan.'}
+                />
+                <KpiCard
+                  label="Shift berikutnya"
+                  icon="calendar_month"
+                  tone="slate"
+                  value={nextShift ? `${nextShift.startTime}–${nextShift.endTime}` : 'Belum ada'}
+                  hint={nextShift ? `${fmtDay(nextShift.date)} · ${nextShift.notes || 'Shift kerja'}` : 'Jadwal terbaru akan tampil otomatis di sini.'}
+                />
+              </div>
+              {!attendance && <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-extrabold text-ink">Mulai aktivitas dengan check-in</p><p className="mt-0.5 text-xs text-muted">Gunakan kamera perangkat; foto akan diberi watermark waktu server dan ID karyawan.</p></div><Button onClick={() => document.getElementById('attendance-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span className="material-symbols-outlined text-[18px]">photo_camera</span>Check-in sekarang</Button></Card>}
+            </section>
+
             {/* SECTION 1: PRESENSI / ATTENDANCE */}
-            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-5">
+            <div id="attendance-workspace" className="km7-premium-card scroll-mt-24 rounded-3xl p-5 sm:p-7 space-y-5">
               <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-5">
                 <div>
                     <p className="km7-eyebrow">Kehadiran hari ini</p><h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em] text-[#10231B]">

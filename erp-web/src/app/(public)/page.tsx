@@ -6,6 +6,8 @@ import { FieldShowcase } from '@/components/landing/home/FieldShowcase';
 import { HowToBook } from '@/components/landing/home/HowToBook';
 import { Location } from '@/components/landing/Location';
 import { getLandingCms } from '@/lib/landing-cms';
+import { getPublishedCmsPage } from '@/lib/cms/repo';
+import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
 
 /**
  * Beranda Company Profile.
@@ -14,7 +16,8 @@ import { getLandingCms } from '@/lib/landing-cms';
  * ulasan terverifikasi yang boleh ditampilkan.
  */
 export default async function HomePage() {
-  const cms = await getLandingCms();
+  const [cms, dynamicPage] = await Promise.all([getLandingCms(), getPublishedCmsPage('home')]);
+  if (dynamicPage?.sections.length) return <CmsSectionRenderer document={dynamicPage} />;
   return (
     <div className="bg-[#F8F7F2]">
       <Hero cms={cms} />

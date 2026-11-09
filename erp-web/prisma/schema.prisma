@@ -67,6 +67,12 @@ enum ReviewStatus {
   REJECTED
 }
 
+/** Status publikasi dokumen CMS. Draft tidak pernah dibaca halaman publik. */
+enum CmsPageStatus {
+  DRAFT
+  PUBLISHED
+}
+
 /* ------------------------------------------------------------------ */
 /* Users & Fields                                                      */
 /* ------------------------------------------------------------------ */
@@ -617,6 +623,84 @@ model LandingMedia {
 
   @@index([section, isActive, sortOrder])
   @@map("landing_media")
+}
+
+/* ------------------------------------------------------------------ */
+/* Full Dynamic CMS — additive; tidak mengganti LandingMedia lama      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Satu dokumen tervalidasi per halaman marketing.
+ * `draft` dipakai editor/live preview; `published` saja yang dibaca publik.
+ */
+model CmsPage {
+  id          String        @id @default(uuid())
+  key         String        @unique // home | about | facilities | location | reviews
+  title       String
+  draft       Json
+  published   Json?
+  status      CmsPageStatus @default(DRAFT)
+  publishedAt DateTime?
+  publishedBy String?
+  createdBy   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  revisions CmsRevision[]
+
+  @@index([status, updatedAt])
+  @@map("cms_pages")
+}
+
+/** Snapshot immutable untuk rollback konten yang telah dipublikasikan. */
+model CmsRevision {
+  id          String   @id @default(uuid())
+  pageId      String
+  version     Int
+  snapshot    Json
+  note        String?
+  publishedBy String?
+  createdAt   DateTime @default(now())
+
+  page CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, version])
+  @@index([pageId, createdAt])
+  @@map("cms_revisions")
+}
+
+/** Pustaka gambar CMS. URL file lama tetap dikelola LandingMedia. */
+model CmsMediaAsset {
+  id        String   @id @default(uuid())
+  url       String   @unique
+  provider  String   @default("local")
+  mimeType  String
+  sizeBytes Int
+  title     String?
+  altText   String?
+  caption   String?
+  folder    String   @default("landing")
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([folder, createdAt])
+  @@map("cms_media_assets")
+}
+
+/** Item navigasi header/footer yang dapat diurutkan tanpa mengubah routing. */
+model CmsNavigationItem {
+  id        String   @id @default(uuid())
+  location  String   // HEADER | FOOTER
+  label     String
+  href      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([location, isActive, sortOrder])
+  @@map("cms_navigation_items")
 }
 
 /* ------------------------------------------------------------------ */
