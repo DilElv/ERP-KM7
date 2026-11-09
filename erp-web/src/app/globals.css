@@ -32,8 +32,8 @@
 }
 
 :root {
-  --background: #F8FAFC;
-  --foreground: #111827;
+  --background: #F4F7F5;
+  --foreground: #10231B;
 }
 
 html {
@@ -47,6 +47,37 @@ body {
   min-height: 100vh;
 }
 
+::selection {
+  color: #063D2C;
+  background: #B9F5D8;
+}
+
+*:focus-visible {
+  outline: 3px solid rgba(16, 185, 129, 0.4);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .km7-app-shell {
+    background:
+      radial-gradient(circle at 92% -10%, rgba(16, 185, 129, 0.12), transparent 29rem),
+      radial-gradient(circle at 0% 38%, rgba(148, 163, 184, 0.11), transparent 26rem),
+      #F4F7F5;
+  }
+
+  .km7-premium-card {
+    @apply border border-white/80 bg-white shadow-[0_18px_55px_rgba(15,38,28,0.07)];
+  }
+
+  .km7-eyebrow {
+    @apply text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#0B8A66];
+  }
+
+  .km7-field {
+    @apply w-full rounded-xl border border-[#D9E4DE] bg-white px-4 py-3 text-sm text-[#10231B] placeholder:text-[#94A39B] transition focus:border-[#10A776] focus:ring-4 focus:ring-[#10A776]/10;
+  }
+}
+
 /* Material Design 3 custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -54,16 +85,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d1633;
+  background: #EAF0EC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a3455;
+  background: #9AB0A4;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4edea3;
+  background: #0B8A66;
 }
 
 @media (prefers-reduced-motion: reduce) {

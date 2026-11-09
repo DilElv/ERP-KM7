@@ -47,28 +47,28 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 w-full z-50 transition-all duration-200 ${
-        isHome && !scrolled ? 'bg-transparent text-white' : 'border-b border-[#E9EAE4] bg-[#F8F7F2]/95 text-[#252924] shadow-[0_1px_12px_rgba(32,42,33,0.06)] backdrop-blur-xl'
+        isHome && !scrolled ? 'bg-transparent text-white' : 'border-b border-[#E3EBE6] bg-white/[0.92] text-[#10231B] shadow-[0_1px_18px_rgba(15,38,28,0.06)] backdrop-blur-xl'
       }`}
     >
-      <div className="h-20 max-w-[1240px] mx-auto px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div className="h-[76px] max-w-[1320px] mx-auto px-4 lg:px-6 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="Beranda KM7 Minisoccer">
-          <div className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg ${isHome && !scrolled ? 'bg-white/15' : 'bg-[#EAF2E9]'}`}>
+          <div className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl shadow-sm ${isHome && !scrolled ? 'bg-white/15' : 'bg-[#E8F7F1]'}`}>
             {logoUrl ? <img src={logoUrl} alt="Logo KM7" className="h-full w-full object-contain p-1" /> : <span className="material-symbols-outlined text-[#42834B]">sports_soccer</span>}
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-bold tracking-tight leading-none">{BRAND.short}</span>
-            <span className={`text-[10px] uppercase tracking-widest leading-none mt-0.5 ${isHome && !scrolled ? 'text-white/75' : 'text-[#42834B]'}`}>
+            <span className={`text-[9px] uppercase tracking-[0.16em] leading-none mt-1 ${isHome && !scrolled ? 'text-white/75' : 'text-[#0B8A66]'}`}>
               {BRAND.arena}
             </span>
           </div>
         </Link>
 
-        <nav className="hidden xl:flex items-center gap-6">
+        <nav className="hidden xl:flex items-center gap-1 rounded-full border border-transparent px-1 py-1">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`text-sm font-medium transition-colors ${isHome && !scrolled ? 'text-white/80 hover:text-white' : 'text-[#566157] hover:text-[#35713E]'}`}
+              className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${isHome && !scrolled ? 'text-white/80 hover:bg-white/10 hover:text-white' : 'text-[#52635A] hover:bg-[#EAF7F0] hover:text-[#087A59]'}`}
             >
               {l.label}
             </Link>
@@ -78,7 +78,7 @@ export function Navbar() {
         <div className="flex items-center gap-3 flex-shrink-0">
           <Link
             href="/#cek-jadwal"
-            className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#42834B] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#356C3D] hover:shadow-[0_8px_18px_rgba(66,131,75,0.25)]"
+            className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#0B8A66] px-4 py-2.5 text-sm font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#087354] hover:shadow-[0_12px_24px_rgba(11,138,102,0.22)]"
           >
             <span className="material-symbols-outlined text-[18px]">event_available</span>
             <span>Booking Lapangan</span>

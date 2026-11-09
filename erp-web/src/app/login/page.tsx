@@ -107,124 +107,52 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#08150D] px-4 text-on-surface">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/background.jpg" alt="" aria-hidden="true" className="absolute inset-0 -z-30 h-full w-full object-cover" />
-      <div className="absolute inset-0 -z-20 bg-[#08150D]/85" />
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_80%_20%,rgba(180,232,132,0.16),transparent_28%)]" />
-      <div className="w-full max-w-md">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs text-on-surface-variant hover:text-secondary transition-colors mb-6"
-        >
-          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-          Kembali ke beranda
-        </Link>
-
-        <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-8 space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
-              <span className="material-symbols-outlined">sports_soccer</span>
-            </div>
-            <div>
-              <h1 className="font-bold text-lg text-on-surface tracking-tight">Masuk KM7 ERP</h1>
-              <p className="text-xs text-on-surface-variant">
-                Login dengan email dan password akun
-              </p>
+    <main className="km7-app-shell min-h-screen p-3 text-[#10231B] sm:p-5 lg:p-6">
+      <div className="relative mx-auto grid min-h-[calc(100vh-1.5rem)] max-w-[1440px] overflow-hidden rounded-[28px] border border-white bg-white shadow-[0_28px_90px_rgba(11,40,28,0.14)] lg:grid-cols-[1.08fr_0.92fr]">
+        <section className="relative hidden overflow-hidden bg-[#07241A] p-10 text-white lg:flex lg:flex-col xl:p-14">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/background.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-35" />
+          <div className="absolute inset-0 bg-[linear-gradient(145deg,rgba(4,28,19,0.94),rgba(5,49,35,0.76))]" />
+          <div className="absolute -right-28 top-16 h-80 w-80 rounded-full border border-emerald-100/20" />
+          <div className="absolute -right-8 top-28 h-56 w-56 rounded-full border border-emerald-100/10" />
+          <div className="relative z-10 flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/12 text-[#8CF1C2] ring-1 ring-white/20"><span className="material-symbols-outlined">sports_soccer</span></span>
+            <span><strong className="block text-xl tracking-tight">KM7</strong><span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-100/70">Minisoccer Arena</span></span>
+          </div>
+          <div className="relative z-10 my-auto max-w-lg py-16">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#8CF1C2]">Ruang kerja internal</p>
+            <h1 className="mt-5 text-5xl font-extrabold leading-[0.98] tracking-[-0.055em] xl:text-6xl">Operasional arena, lebih rapi dan lebih cepat.</h1>
+            <p className="mt-6 max-w-md text-base leading-relaxed text-white/72">Satu tempat untuk memantau booking, jadwal lapangan, keuangan, dan tim KM7.</p>
+            <div className="mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+              {[
+                ['calendar_month', 'Jadwal', 'Pantau slot lapangan'],
+                ['query_stats', 'Keuangan', 'Lihat arus kas'],
+                ['badge', 'Tim', 'Kelola shift & absensi'],
+              ].map(([icon, title, text]) => <div key={title} className="rounded-2xl border border-white/12 bg-white/[0.08] p-3 backdrop-blur"><span className="material-symbols-outlined text-[19px] text-[#8CF1C2]">{icon}</span><p className="mt-2 text-xs font-extrabold">{title}</p><p className="mt-0.5 text-[10px] leading-relaxed text-white/60">{text}</p></div>)}
             </div>
           </div>
+          <p className="relative z-10 text-xs text-white/52">Akses hanya untuk akun terdaftar KM7.</p>
+        </section>
 
-          {googleEnabled && (
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full rounded-xl border border-outline-variant/30 bg-surface-container px-4 py-2.5 text-sm font-bold text-on-surface transition-colors hover:border-secondary/50 disabled:opacity-50"
-              >
-                Masuk dengan Google <span className="font-normal text-on-surface-variant">(khusus staf)</span>
-              </button>
-              <p className="text-center text-[11px] text-on-surface-variant">
-                Hanya email staf yang telah didaftarkan Admin yang dapat memakai Google Sign-In.
-              </p>
-            </div>
-          )}
+        <section className="flex min-h-full items-center justify-center bg-white px-5 py-10 sm:px-10 lg:px-14">
+          <div className="w-full max-w-[410px]">
+            <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-[#60736A] transition hover:text-[#0B8A66]"><span className="material-symbols-outlined text-[18px]">arrow_back</span>Kembali ke beranda</Link>
+            <div className="mt-10 lg:hidden"><p className="km7-eyebrow">KM7 Minisoccer Arena</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#10231B]">Selamat datang kembali.</h1></div>
+            <div className="mt-8"><p className="km7-eyebrow">Akses staf</p><h2 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[#10231B]">Masuk ke ruang kerja</h2><p className="mt-2 text-sm leading-relaxed text-[#60736A]">Gunakan email dan password akun Anda. Sistem akan mengarahkan Anda ke portal sesuai peran.</p></div>
 
-          <form onSubmit={handlePasswordLogin} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setNeeds2fa(false);
-                }}
-                onBlur={(e) => void check2fa(e.target.value)}
-                placeholder="nama@email.com"
-                autoComplete="username"
-                autoFocus
-                required
-                className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-              />
-            </div>
+            {googleEnabled && <div className="mt-7 space-y-2"><button type="button" onClick={handleGoogleLogin} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#D9E4DE] bg-white px-4 py-3 text-sm font-bold text-[#244137] transition hover:border-[#77CDA8] hover:bg-[#F4FCF8] disabled:opacity-50"><span className="material-symbols-outlined text-[18px]">account_circle</span>Masuk dengan Google <span className="font-normal text-[#718278]">(khusus staf)</span></button><p className="text-center text-[11px] text-[#819087]">Hanya email staf yang telah didaftarkan admin.</p></div>}
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                Password
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password akun"
-                autoComplete="current-password"
-                required
-                className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-              />
-            </div>
-
-            {needs2fa && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                  Kode 2FA
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={totp}
-                  onChange={(e) => setTotp(e.target.value)}
-                  placeholder="6 digit / kode cadangan"
-                  required
-                  className="w-full bg-surface-container border border-outline-variant/30 rounded-xl px-4 py-2.5 text-sm text-on-surface focus:outline-none focus:border-secondary"
-                />
-                <p className="text-[11px] text-on-surface-variant">
-                  Buka aplikasi authenticator (Google Authenticator/Authy). Kode cadangan juga dapat dipakai sekali.
-                </p>
-              </div>
-            )}
-
-            {error && <p className="text-xs text-error">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading || !email || !password}
-              className="w-full py-2.5 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {loading ? 'Memeriksa…' : 'Masuk'}
-            </button>
-          </form>
-
-          <p className="text-[11px] leading-relaxed text-on-surface-variant border-t border-outline-variant/15 pt-4">
-            Nomor WhatsApp karyawan diatur Admin dari menu <strong>Karyawan &amp; Shift</strong>.
-            Nomor tersebut dipakai untuk absensi, bot WhatsApp, dan pencatatan pendapatan parkir —
-            bukan untuk login dashboard.
-          </p>
-        </div>
+            <form onSubmit={handlePasswordLogin} className="mt-7 space-y-4">
+              <div><label className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#52635A]">Email</label><input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setNeeds2fa(false); }} onBlur={(e) => void check2fa(e.target.value)} placeholder="nama@email.com" autoComplete="username" autoFocus required className="km7-field" /></div>
+              <div><label className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#52635A]">Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password akun" autoComplete="current-password" required className="km7-field" /></div>
+              {needs2fa && <div className="rounded-2xl border border-[#B7EBD1] bg-[#F2FCF6] p-4"><label className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#287356]">Kode 2FA</label><input type="text" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="6 digit / kode cadangan" required className="km7-field" /><p className="mt-2 text-[11px] leading-relaxed text-[#4F7463]">Masukkan kode dari aplikasi authenticator atau kode cadangan sekali pakai.</p></div>}
+              {error && <p role="alert" className="rounded-xl border border-[#F8C9C5] bg-[#FFF4F3] p-3 text-xs leading-relaxed text-[#B42318]">{error}</p>}
+              <button type="submit" disabled={loading || !email || !password} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B8A66] px-4 py-3.5 text-sm font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#087354] hover:shadow-[0_12px_24px_rgba(11,138,102,0.22)] disabled:translate-y-0 disabled:opacity-50">{loading ? 'Memeriksa akun…' : <>Masuk ke KM7 <span className="material-symbols-outlined text-[18px]">arrow_forward</span></>}</button>
+            </form>
+            <p className="mt-7 border-t border-[#E5ECE8] pt-5 text-[11px] leading-relaxed text-[#718278]">Nomor WhatsApp karyawan dikelola admin untuk absensi, bot WhatsApp, dan pendapatan parkir—bukan sebagai identitas login dashboard.</p>
+          </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

@@ -351,18 +351,19 @@ export default function EmployeePortalPage() {
   const attendance = profile?.attendance ?? null;
 
   return (
-    <div className="min-h-screen bg-background text-on-surface">
+    <div className="km7-app-shell min-h-screen text-on-surface">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/20 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/" className="p-2 bg-surface-container rounded-lg text-secondary">
+          <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#0B8A66]">
             <span className="material-symbols-outlined">sports_soccer</span>
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-base text-on-surface">Portal Karyawan KM7</h1>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container uppercase">
-                ROLE: KARYAWAN
+              <h1 className="font-extrabold text-base tracking-tight text-[#10231B]">Portal Karyawan KM7</h1>
+              <span className="rounded-full bg-[#E8F7F1] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#087354]">
+                Karyawan
               </span>
             </div>
             <p className="text-xs text-on-surface-variant">
@@ -377,34 +378,35 @@ export default function EmployeePortalPage() {
 
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="text-xs text-on-surface-variant hover:text-error flex items-center gap-1 font-semibold transition-colors"
+          className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-error"
         >
           <span className="material-symbols-outlined text-sm">logout</span>
           <span>Keluar</span>
         </button>
+        </div>
       </header>
 
-      <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
+      <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
         {notEmployee ? (
-          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 text-sm text-on-surface-variant">
+          <div className="km7-premium-card rounded-3xl p-6 text-sm text-on-surface-variant">
             Akun ini belum terhubung ke data karyawan. Hubungi admin untuk menautkan akun Anda.
           </div>
         ) : (
           <>
             {/* SECTION 1: PRESENSI / ATTENDANCE */}
-            <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-outline-variant/15 pb-4">
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-5">
+              <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-5">
                 <div>
-                  <h2 className="font-bold text-lg text-on-surface flex items-center gap-2">
-                    <span className="material-symbols-outlined text-secondary">photo_camera</span>
+                    <p className="km7-eyebrow">Kehadiran hari ini</p><h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em] text-[#10231B]">
+                      <span className="material-symbols-outlined text-[#0B8A66]">photo_camera</span>
                     <span>Absensi Kehadiran Hari Ini</span>
                   </h2>
-                  <p className="text-xs text-on-surface-variant">
-                    Wajib unggah foto selfie bukti kehadiran. Dilengkapi verifikasi server anti-backdating.
+                  <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                    Ambil selfie untuk check-in atau check-out. Waktu dari server dan lokasi akan diverifikasi bila geofence diaktifkan.
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-mono text-secondary font-bold block">{todayFull()}</span>
+                  <span className="block text-xs font-mono font-bold text-[#0B8A66]">{todayFull()}</span>
                   <span className="text-[10px] text-on-surface-variant">Zona Waktu: WIB (Server Synced)</span>
                 </div>
               </div>
@@ -535,11 +537,11 @@ export default function EmployeePortalPage() {
             </div>
 
             {/* SECTION 2: JADWAL SHIFT (READ-ONLY) */}
-            <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-outline-variant/15 pb-3">
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-4">
                 <div>
-                  <h2 className="font-bold text-base text-on-surface flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary">calendar_month</span>
+                  <p className="km7-eyebrow">Rencana kerja</p><h2 className="mt-1 flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#10231B]">
+                    <span className="material-symbols-outlined text-[#0B8A66]">calendar_month</span>
                     <span>Jadwal Shift 7 Hari (Read-Only)</span>
                   </h2>
                   <p className="text-xs text-on-surface-variant">

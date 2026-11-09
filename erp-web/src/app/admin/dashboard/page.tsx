@@ -1143,29 +1143,29 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-on-surface">
+    <div className="km7-app-shell min-h-screen text-on-surface">
       {/* Bilah tipis penanda data sedang dimuat (ganti tanggal / buka tab). */}
       {isLoading && <div className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-secondary" />}
 
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-outline-variant bg-white px-3 py-5 lg:flex">
-        <Link href="/" className="flex items-center gap-2 px-3 py-2 text-on-surface">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary-container text-secondary"><span className="material-symbols-outlined">sports_soccer</span></span>
-          <span><strong className="block text-base tracking-tight">KM7</strong><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Minisoccer ERP</span></span>
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 flex-col border-r border-[#E0E9E4] bg-white px-3 py-5 lg:flex">
+        <Link href="/" className="mx-1 flex items-center gap-3 rounded-2xl bg-[#082A1E] px-3 py-3 text-white shadow-[0_10px_24px_rgba(8,42,30,0.18)]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/12 text-[#8CF1C2]"><span className="material-symbols-outlined">sports_soccer</span></span>
+          <span><strong className="block text-base tracking-tight">KM7</strong><span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/60">Minisoccer ERP</span></span>
         </Link>
         {(['OPERASIONAL', 'SISTEM'] as const).map((group) => (
           <div key={group} className="mt-7">
-            <p className="px-3 text-[10px] font-bold uppercase tracking-[0.13em] text-on-surface-variant">{group}</p>
+            <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#8A9A90]">{group}</p>
             <nav className="mt-2 space-y-1" aria-label={group}>
               {ADMIN_NAV.filter((item) => item.group === group).map((item) => (
-                <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${activeTab === item.id ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'}`}>
+                <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold transition ${activeTab === item.id ? 'bg-[#E8F7F1] text-[#087354] shadow-sm' : 'text-[#66766D] hover:bg-[#F3F7F4] hover:text-[#10231B]'}`}>
                   <span className="material-symbols-outlined text-[19px]">{item.icon}</span>{item.label}
                 </button>
               ))}
             </nav>
           </div>
         ))}
-        <div className="mt-auto border-t border-outline-variant pt-4">
-          <div className="mb-3 flex items-center gap-2 px-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"><span className="material-symbols-outlined text-[17px]">person</span></span><span className="text-xs"><strong className="block text-on-surface">Administrator</strong><span className="text-on-surface-variant">Akun internal</span></span></div>
+        <div className="mt-auto border-t border-[#E6EEE9] pt-4">
+          <div className="mb-3 flex items-center gap-2 px-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8F7F1] text-[#087354]"><span className="material-symbols-outlined text-[17px]">admin_panel_settings</span></span><span className="text-xs"><strong className="block text-on-surface">Administrator</strong><span className="text-on-surface-variant">Akun internal KM7</span></span></div>
           <button onClick={() => signOut({ callbackUrl: '/login' })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant transition hover:bg-error-container hover:text-error"><span className="material-symbols-outlined text-[19px]">logout</span>Keluar</button>
         </div>
       </aside>
@@ -1177,26 +1177,26 @@ export default function AdminDashboardPage() {
         <button onClick={() => signOut({ callbackUrl: '/login' })} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-on-surface-variant hover:bg-error-container hover:text-error"><span className="material-symbols-outlined">logout</span>Keluar</button>
       </aside>
 
-      <div className="min-h-screen lg:pl-60">
-        <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-outline-variant bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3"><button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container lg:hidden"><span className="material-symbols-outlined">menu</span></button><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">Admin / {ADMIN_NAV.find((item) => item.id === activeTab)?.label}</p><h1 className="truncate text-lg font-extrabold tracking-tight text-on-surface">{ADMIN_NAV.find((item) => item.id === activeTab)?.label}</h1></div></div>
+      <div className="min-h-screen lg:pl-64">
+        <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-[#E2EBE5] bg-white/[0.88] px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3"><button onClick={() => setSidebarOpen(true)} className="rounded-xl p-2 text-on-surface-variant hover:bg-surface-container lg:hidden"><span className="material-symbols-outlined">menu</span></button><div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#0B8A66]">Ruang kerja admin</p><h1 className="truncate text-xl font-extrabold tracking-[-0.03em] text-[#10231B]">{ADMIN_NAV.find((item) => item.id === activeTab)?.label}</h1></div></div>
           <div className="flex items-center gap-2">
             {isLoading && <span className="hidden text-[11px] font-semibold text-secondary sm:inline">Memuat data…</span>}
             <label className="sr-only" htmlFor="dashboard-date">Tanggal operasional</label>
-            <input id="dashboard-date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/15" />
-            <span className="hidden h-9 w-9 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container sm:flex"><span className="material-symbols-outlined text-[18px]">person</span></span>
+            <input id="dashboard-date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="rounded-xl border border-[#D8E5DE] bg-white px-3 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/15" />
+            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#087354] sm:flex"><span className="material-symbols-outlined text-[18px]">admin_panel_settings</span></span>
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1540px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
         
         {/* TAB DASHBOARD: ringkasan operasional & laporan singkat */}
         {activeTab === 'DASHBOARD' && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-outline-variant bg-white p-4 sm:p-5">
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-extrabold tracking-tight text-on-surface">Ringkasan Operasional</h2>
+                  <p className="km7-eyebrow">Pusat kendali hari ini</p><h2 className="mt-1 text-xl font-extrabold tracking-[-0.035em] text-on-surface">Ringkasan Operasional</h2>
                   <p className="mt-0.5 text-xs text-on-surface-variant">
                     {new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('id-ID', {
                       weekday: 'long',
