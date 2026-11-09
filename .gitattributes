@@ -1,0 +1,3 @@
+# Deployment scripts are executed by Linux bash/node on the VPS.
+erp-web/scripts/*.sh text eol=lf
+erp-web/scripts/*.mjs text eol=lf
