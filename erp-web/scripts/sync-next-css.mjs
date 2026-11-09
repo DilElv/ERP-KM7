@@ -6,7 +6,7 @@
 import { cpSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const root = path.resolve('.next');
+const root = path.resolve(process.env.NEXT_DIST_DIR || '.next');
 const cssDir = path.join(root, 'static', 'css');
 const appDir = path.join(root, 'server', 'app');
 if (!existsSync(cssDir) || !existsSync(appDir)) process.exit(0);

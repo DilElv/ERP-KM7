@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Folder build dapat dialihkan sementara saat deploy atomik, sehingga build
+  // baru selesai sebelum folder .next yang sedang dipakai ditukar.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+
   // Library sisi server yang TIDAK boleh di-bundle oleh Next (dibaca langsung
   // dari node_modules saat runtime) — dipakai untuk export Excel & PDF.
   serverExternalPackages: ['pdfkit', 'exceljs'],
