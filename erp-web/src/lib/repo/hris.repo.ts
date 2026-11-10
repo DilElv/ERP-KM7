@@ -235,6 +235,8 @@ export interface ShiftView {
   startTime: string;
   endTime: string;
   notes?: string;
+  updatedAt?: string;
+  createdAt?: string;
 }
 
 /** Daftar shift seorang karyawan mulai `fromDate` selama `days` hari. */
@@ -254,6 +256,8 @@ export async function listShifts(
     startTime: r.startTime,
     endTime: r.endTime,
     notes: r.notes ?? undefined,
+    updatedAt: r.updatedAt.toISOString(),
+    createdAt: r.createdAt.toISOString(),
   }));
 }
 
@@ -286,6 +290,7 @@ export interface AttendanceView {
   clockInAt: string;
   clockOutAt?: string;
   photoUrl: string;
+  clockOutPhotoUrl?: string;
   status: 'PRESENT' | 'LATE' | 'ABSENT';
 }
 
@@ -296,6 +301,7 @@ type RawAttendance = {
   clockInAt: Date;
   clockOutAt: Date | null;
   clockInPhotoUrl: string;
+  clockOutPhotoUrl: string | null;
   status: AttendanceStatus;
   employee?: { user: { fullName: string } };
 };
@@ -308,6 +314,7 @@ const mapAttendance = (a: RawAttendance): AttendanceView => ({
   clockInAt: a.clockInAt.toISOString(),
   clockOutAt: a.clockOutAt?.toISOString(),
   photoUrl: a.clockInPhotoUrl,
+  clockOutPhotoUrl: a.clockOutPhotoUrl ?? undefined,
   status: a.status as AttendanceView['status'],
 });
 
@@ -328,6 +335,19 @@ export async function listAttendance(date: string = todayISO()): Promise<Attenda
     where: { attendanceDate: toDbDate(date) },
     include: { employee: { select: { user: { select: { fullName: true } } } } },
     orderBy: { clockInAt: 'asc' },
+  });
+  return rows.map(mapAttendance);
+}
+
+/** Riwayat absensi pribadi (terbaru lebih dulu) — hanya data karyawan sendiri. */
+export async function listAttendanceHistory(
+  employeeId: string,
+  limit = 30
+): Promise<AttendanceView[]> {
+  const rows = await prisma.attendance.findMany({
+    where: { employeeId },
+    orderBy: [{ attendanceDate: 'desc' }, { clockInAt: 'desc' }],
+    take: Math.min(Math.max(limit, 1), 100),
   });
   return rows.map(mapAttendance);
 }

@@ -10,6 +10,56 @@ interface ShiftView {
   startTime: string;
   endTime: string;
   notes?: string;
+  updatedAt?: string;
+}
+
+interface HistoryView {
+  id: string;
+  attendanceDate: string;
+  clockInAt: string;
+  clockOutAt?: string;
+  status: 'PRESENT' | 'LATE' | 'ABSENT';
+}
+
+interface ActivityView {
+  id: string;
+  action: string;
+  entity: string;
+  createdAt: string;
+}
+
+interface ShiftNotice {
+  date: string;
+  startTime: string;
+  endTime: string;
+  notes: string;
+  updatedAt: string;
+}
+
+interface BookingTask {
+  id: string;
+  code: string;
+  date: string;
+  startHour: number;
+  endHour: number;
+  field: string;
+  fieldCode: string;
+  customerName: string;
+  customerPhoneMasked: string;
+  bookingStatus: string;
+  paymentStatus: string;
+}
+
+interface CheckinResult {
+  code: string;
+  customerName: string;
+  customerPhoneMasked: string;
+  field: string;
+  fieldCode: string;
+  startHour: number;
+  endHour: number;
+  bookingStatus: string;
+  paymentStatus: string;
 }
 
 interface EmployeeView {
@@ -35,6 +85,9 @@ interface MeResponse {
   attendance: AttendanceView | null;
   shifts: ShiftView[];
   today: string;
+  history: HistoryView[];
+  notifications: ShiftNotice[];
+  activity: ActivityView[];
 }
 
 const fmtTime = (iso: string) =>
@@ -147,6 +200,21 @@ export default function EmployeePortalPage() {
   const clockOutInputRef = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [bookings, setBookings] = useState<BookingTask[]>([]);
+  const [bookingNotice, setBookingNotice] = useState('');
+  const [checkinCode, setCheckinCode] = useState('');
+  const [checkin, setCheckin] = useState<CheckinResult | null>(null);
+  const [checkinBusy, setCheckinBusy] = useState(false);
+  const [dismissedNotices, setDismissedNotices] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('km7-shift-notices') || '[]');
+      if (Array.isArray(saved)) setDismissedNotices(saved.filter((item) => typeof item === 'string'));
+    } catch {
+      // localStorage opsional; abaikan bila tidak tersedia.
+    }
+  }, []);
 
   /** Ambil koordinat GPS (dipakai validasi geofence server). */
   const getPosition = () =>
@@ -181,7 +249,10 @@ export default function EmployeePortalPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/v1/hris/me');
+      const [res, bookingRes] = await Promise.all([
+        fetch('/api/v1/hris/me'),
+        fetch('/api/v1/hris/me/bookings').catch(() => null),
+      ]);
       const data = await res.json();
       if (res.status === 404) {
         setNotEmployee(true);
@@ -191,7 +262,19 @@ export default function EmployeePortalPage() {
         setError(data.message || 'Gagal memuat data karyawan.');
         return;
       }
-      setProfile({ employee: data.employee, attendance: data.attendance, shifts: data.shifts ?? [], today: data.today });
+      setProfile({
+        employee: data.employee,
+        attendance: data.attendance,
+        shifts: data.shifts ?? [],
+        today: data.today,
+        history: data.history ?? [],
+        notifications: data.notifications ?? [],
+        activity: data.activity ?? [],
+      });
+      if (bookingRes) {
+        const bookingData = await bookingRes.json().catch(() => null);
+        if (bookingData?.success) setBookings(bookingData.bookings ?? []);
+      }
     } catch (err: any) {
       setError(`Gagal memuat data: ${err.message}`);
     } finally {
@@ -349,9 +432,58 @@ export default function EmployeePortalPage() {
     }
   };
 
+  const handleCheckin = async () => {
+    const code = checkinCode.trim().toUpperCase();
+    if (!code) {
+      setBookingNotice('Masukkan kode booking pelanggan.');
+      return;
+    }
+    setCheckinBusy(true);
+    setBookingNotice('');
+    setCheckin(null);
+    try {
+      const res = await fetch('/api/v1/hris/me/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setBookingNotice(data.message || 'Check-in gagal.');
+        return;
+      }
+      setCheckin(data.booking);
+      setCheckinCode('');
+      setBookingNotice(
+        data.alreadyCheckedIn
+          ? 'Pelanggan ini sudah pernah dikonfirmasi hari ini. Tidak ada perubahan pembayaran.'
+          : 'Kedatangan pelanggan dicatat di audit log. Status pembayaran tidak diubah.'
+      );
+      await load();
+    } catch (err: any) {
+      setBookingNotice(`Check-in gagal: ${err.message}`);
+    } finally {
+      setCheckinBusy(false);
+    }
+  };
+
+  const dismissNotice = (key: string) => {
+    const next = [...new Set([...dismissedNotices, key])].slice(-100);
+    setDismissedNotices(next);
+    try {
+      localStorage.setItem('km7-shift-notices', JSON.stringify(next));
+    } catch {
+      // localStorage opsional.
+    }
+  };
+
   const attendance = profile?.attendance ?? null;
   const todayShift = profile?.shifts.find((shift) => shift.date === profile?.today);
   const nextShift = profile?.shifts.find((shift) => shift.date > (profile?.today ?? ''));
+  const todayBookings = bookings.filter((booking) => booking.date === profile?.today);
+  const activeNotices = (profile?.notifications ?? []).filter(
+    (notice) => !dismissedNotices.includes(`${notice.date}:${notice.updatedAt}`)
+  );
   const attendanceLabel = !attendance
     ? 'Belum check-in'
     : attendance.clockOutAt
@@ -433,6 +565,28 @@ export default function EmployeePortalPage() {
                   hint={nextShift ? `${fmtDay(nextShift.date)} · ${nextShift.notes || 'Shift kerja'}` : 'Jadwal terbaru akan tampil otomatis di sini.'}
                 />
               </div>
+              {activeNotices.length > 0 && (
+                <Card className="space-y-3 border-brand-emerald/30 p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[#0B8A66]">notifications_active</span>
+                    <div>
+                      <p className="text-sm font-extrabold text-ink">Perubahan shift terbaru</p>
+                      <p className="text-xs text-muted">Jadwal dibuat atau diubah dalam 7 hari terakhir.</p>
+                    </div>
+                  </div>
+                  <ul className="space-y-2">
+                    {activeNotices.map((notice) => {
+                      const key = `${notice.date}:${notice.updatedAt}`;
+                      return (
+                        <li key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-container/50 p-3 text-xs">
+                          <span><strong>{fmtDay(notice.date)}</strong> · {notice.startTime}–{notice.endTime}{notice.notes ? ` · ${notice.notes}` : ''}</span>
+                          <button onClick={() => dismissNotice(key)} className="rounded-lg border border-line px-2 py-1 text-[11px] font-bold">Tandai dibaca</button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              )}
               {!attendance && <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-extrabold text-ink">Mulai aktivitas dengan check-in</p><p className="mt-0.5 text-xs text-muted">Gunakan kamera perangkat; foto akan diberi watermark waktu server dan ID karyawan.</p></div><Button onClick={() => document.getElementById('attendance-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span className="material-symbols-outlined text-[18px]">photo_camera</span>Check-in sekarang</Button></Card>}
             </section>
 
@@ -579,13 +733,68 @@ export default function EmployeePortalPage() {
               )}
             </div>
 
+            {/* SECTION: TUGAS BOOKING & CHECK-IN PELANGGAN */}
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3ECE6] pb-4">
+                <div>
+                  <p className="km7-eyebrow">Operasional lapangan</p>
+                  <h2 className="mt-1 flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#10231B]">
+                    <span className="material-symbols-outlined text-[#0B8A66]">fact_check</span>
+                    <span>Tugas Booking Hari Ini</span>
+                  </h2>
+                  <p className="text-xs text-on-surface-variant">Nama pelanggan, lapangan, jam, dan status pembayaran. Nominal tidak ditampilkan.</p>
+                </div>
+                <span className="rounded bg-surface-container px-2.5 py-1 text-xs font-medium text-on-surface-variant">{bookings.length} booking · 7 hari</span>
+              </div>
+              {todayBookings.length === 0 ? (
+                <p className="text-xs text-on-surface-variant">Belum ada booking terjadwal hari ini.</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {todayBookings.map((booking) => (
+                    <div key={booking.id} className="rounded-xl border border-outline-variant/20 bg-surface-container p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-on-surface">{booking.customerName}</strong>
+                        <Badge tone={booking.paymentStatus === 'PAID' ? 'success' : 'warning'}>{booking.paymentStatus}</Badge>
+                      </div>
+                      <p className="mt-1 text-on-surface-variant">{booking.field} · {String(booking.startHour).padStart(2, '0')}:00–{String(booking.endHour).padStart(2, '0')}:00</p>
+                      <p className="mt-1 font-mono text-[11px] text-on-surface-variant">{booking.code} · {booking.customerPhoneMasked}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="rounded-xl border border-outline-variant/20 p-3">
+                <p className="text-xs font-bold text-on-surface">Konfirmasi kedatangan pelanggan</p>
+                <p className="mt-1 text-[11px] text-on-surface-variant">Masukkan kode booking hari ini. Konfirmasi hanya dicatat di audit log dan tidak mengubah pembayaran.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    aria-label="Kode booking pelanggan"
+                    value={checkinCode}
+                    onChange={(event) => setCheckinCode(event.target.value.toUpperCase())}
+                    placeholder="KM7-YYYYMMDD-XXXXX"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-outline-variant bg-white px-3 text-xs font-mono outline-none focus:border-brand-emerald"
+                  />
+                  <Button disabled={checkinBusy || !checkinCode.trim()} onClick={() => void handleCheckin()}>
+                    {checkinBusy ? 'Memeriksa…' : 'Konfirmasi check-in'}
+                  </Button>
+                </div>
+                {bookingNotice && <p role="status" className="mt-2 text-xs text-on-surface-variant">{bookingNotice}</p>}
+                {checkin && (
+                  <div className="mt-3 rounded-xl bg-[#E8F7F1] p-3 text-xs text-[#10231B]">
+                    <p className="font-extrabold">{checkin.customerName} · {checkin.field}</p>
+                    <p className="mt-1">{String(checkin.startHour).padStart(2, '0')}:00–{String(checkin.endHour).padStart(2, '0')}:00 · {checkin.customerPhoneMasked}</p>
+                    <p className="mt-1 font-mono text-[11px]">{checkin.code} · Booking {checkin.bookingStatus} · Pembayaran {checkin.paymentStatus}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* SECTION 2: JADWAL SHIFT (READ-ONLY) */}
             <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
               <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-4">
                 <div>
                   <p className="km7-eyebrow">Rencana kerja</p><h2 className="mt-1 flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#10231B]">
                     <span className="material-symbols-outlined text-[#0B8A66]">calendar_month</span>
-                    <span>Jadwal Shift 7 Hari (Read-Only)</span>
+                    <span>Jadwal Shift 14 Hari (Read-Only)</span>
                   </h2>
                   <p className="text-xs text-on-surface-variant">
                     Ditetapkan oleh Manajemen PT Manasya Anugerah Sejahtera
@@ -631,6 +840,63 @@ export default function EmployeePortalPage() {
                 </div>
               ) : (
                 <p className="text-xs text-on-surface-variant">Belum ada jadwal shift untuk Anda.</p>
+              )}
+            </div>
+
+            {/* SECTION 3: RIWAYAT ABSENSI PRIBADI */}
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
+              <div className="border-b border-[#E3ECE6] pb-4">
+                <p className="km7-eyebrow">Arsip pribadi</p>
+                <h2 className="mt-1 flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#10231B]">
+                  <span className="material-symbols-outlined text-[#0B8A66]">history</span>
+                  <span>Riwayat Absensi 30 Hari</span>
+                </h2>
+                <p className="text-xs text-on-surface-variant">Hanya absensi milik akun Anda. Data diambil dari tabel attendance.</p>
+              </div>
+              {(profile?.history ?? []).length === 0 ? (
+                <p className="text-xs text-on-surface-variant">Belum ada riwayat absensi.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-left text-xs">
+                    <thead className="text-[10px] uppercase tracking-wide text-on-surface-variant">
+                      <tr><th className="p-2">Tanggal</th><th className="p-2">Masuk</th><th className="p-2">Pulang</th><th className="p-2">Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {(profile?.history ?? []).map((row) => (
+                        <tr key={row.id} className="border-t border-line/60">
+                          <td className="p-2 font-semibold">{fmtDay(row.attendanceDate)}</td>
+                          <td className="p-2">{fmtTime(row.clockInAt)} WIB</td>
+                          <td className="p-2">{row.clockOutAt ? `${fmtTime(row.clockOutAt)} WIB` : '—'}</td>
+                          <td className="p-2"><Badge tone={row.status === 'LATE' ? 'warning' : 'success'}>{row.status === 'LATE' ? 'Terlambat' : row.status === 'ABSENT' ? 'Tidak hadir' : 'Tepat waktu'}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* SECTION 4: AKTIVITAS AKUN SENDIRI */}
+            <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-3">
+              <div>
+                <p className="km7-eyebrow">Jejak aktivitas</p>
+                <h2 className="mt-1 flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#10231B]">
+                  <span className="material-symbols-outlined text-[#0B8A66]">manage_history</span>
+                  <span>Aktivitas Akun Terbaru</span>
+                </h2>
+                <p className="text-xs text-on-surface-variant">15 aktivitas terakhir yang dilakukan akun Anda, dari audit log.</p>
+              </div>
+              {(profile?.activity ?? []).length === 0 ? (
+                <p className="text-xs text-on-surface-variant">Belum ada aktivitas tercatat.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {(profile?.activity ?? []).map((row) => (
+                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/60 px-3 py-2 text-xs">
+                      <span><strong>{row.action.replaceAll('_', ' ')}</strong> · {row.entity}</span>
+                      <span className="text-on-surface-variant">{new Date(row.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </>

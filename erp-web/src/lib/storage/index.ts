@@ -33,6 +33,47 @@ export const ALLOWED_IMAGE_MIMES = Object.keys(EXT_BY_MIME);
 /** Batas ukuran unggahan (5 MB). */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
+/** Favicon lebih kecil dan memiliki format tambahan yang tervalidasi. */
+export const MAX_FAVICON_BYTES = 512 * 1024;
+export const FAVICON_MIMES = ['image/x-icon', 'image/vnd.microsoft.icon', 'image/png', 'image/svg+xml'] as const;
+const FAVICON_EXT: Record<string, string> = {
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico',
+  'image/png': 'png',
+  'image/svg+xml': 'svg',
+};
+
+/** Validasi signature favicon; SVG dibatasi agar tidak membawa script/embed. */
+export function hasValidFavicon(data: Buffer, mime: string): boolean {
+  if (mime === 'image/png') return hasValidImageSignature(data, 'image/png');
+  if (mime === 'image/x-icon' || mime === 'image/vnd.microsoft.icon') {
+    return data.length >= 6 && data[0] === 0 && data[1] === 0 && data[2] === 1 && data[3] === 0;
+  }
+  if (mime === 'image/svg+xml') {
+    if (data.length === 0 || data.length > MAX_FAVICON_BYTES) return false;
+    const svg = data.toString('utf8').replace(/^\uFEFF/, '').trim();
+    if (!/^(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(svg)) return false;
+    return !/<(?:script|foreignObject|iframe|object|embed|image)\b/i.test(svg)
+      && !/\son[a-z]+\s*=/i.test(svg)
+      && !/(?:javascript|data):/i.test(svg)
+      && !/<!DOCTYPE|<!ENTITY/i.test(svg)
+      && !/href\s*=\s*["']\s*(?:https?:)?\/\//i.test(svg);
+  }
+  return false;
+}
+
+/** Simpan favicon ke storage existing; ekstensi ditentukan dari MIME tervalidasi. */
+export async function storeFavicon(data: Buffer, mime: string): Promise<string> {
+  const ext = FAVICON_EXT[mime];
+  if (!ext) throw new Error('Format favicon tidak didukung.');
+  const filename = `favicon-${randomUUID()}.${ext}`;
+  if (currentStorageProvider() === 'cloudinary') {
+    const cfg = cloudinaryFromEnv()!;
+    return uploadToCloudinary(cfg, data, filename, mime, 'branding');
+  }
+  return saveToLocalDisk('branding', filename, data);
+}
+
 /** Validasi signature berkas; MIME dari browser tidak boleh dipercaya sendiri. */
 export function hasValidImageSignature(data: Buffer, mime: string): boolean {
   if (mime === 'image/jpeg') {

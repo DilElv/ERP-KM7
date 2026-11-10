@@ -23,5 +23,6 @@ export function sectionTemplate(type: CmsSection['type']): CmsSection {
   if (type === 'CARDS') return { ...base, type, config: { title: '', description: '', cards: [{ ...item, icon: 'sports_soccer', title: '', body: '', href: '', imageUrl: '', altText: '' }] } };
   if (type === 'GALLERY') return { ...base, type, config: { title: '', description: '', items: [{ ...item, imageUrl: '', altText: '', caption: '' }] } };
   if (type === 'FAQ') return { ...base, type, config: { title: '', items: [{ ...item, question: '', answer: '' }] } };
+  if (type === 'REVIEWS') return { ...base, type, config: { eyebrow: 'Review Komunitas', title: 'Ulasan Terverifikasi', description: '', ctaLabel: 'Cek jadwal', ctaHref: '/jadwal-tarif', limit: 12 } };
   return { ...base, type, config: { title: '', body: '', buttonLabel: '', buttonHref: '/jadwal-tarif', imageUrl: '', altText: '' } };
 }

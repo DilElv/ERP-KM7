@@ -477,6 +477,7 @@ model Shift {
   endTime    String // "16:00"
   notes      String?
   createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   employee   Employee    @relation(fields: [employeeId], references: [id])
   attendance Attendance?

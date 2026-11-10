@@ -31,6 +31,17 @@ export const cmsSectionSchema = z.discriminatedUnion('type', [
     type: z.literal('CTA'),
     config: z.object({ title: text(140), body: text(360), buttonLabel: text(48), buttonHref: href, imageUrl: href.optional(), altText: text(180).optional() }),
   }),
+  base.extend({
+    type: z.literal('REVIEWS'),
+    config: z.object({
+      eyebrow: text(80),
+      title: text(140),
+      description: text(360),
+      ctaLabel: text(48),
+      ctaHref: href,
+      limit: z.coerce.number().int().min(1).max(48).default(12),
+    }),
+  }),
 ]);
 
 export type CmsSection = z.infer<typeof cmsSectionSchema>;

@@ -15,18 +15,39 @@ Baseline: `c68b9d2`. Working tree clean at audit start, 10 November 2026.
 - Published SEO for home/about/facilities/location/reviews; published global values
   feed navbar/footer with existing fallbacks.
 - Existing reviews repository remains the source of approved reviews.
+- Review CMS section (`REVIEWS`) controls eyebrow/title/description/CTA and a
+  1–48 display limit. Review cards are still read only from status `APPROVED`
+  rows; the section never embeds testimonials in CMS JSON.
+- Favicon upload endpoint accepts ICO/PNG/SVG only, validates signatures, caps
+  size at 512 KB and rejects SVG script/event/external-embed patterns. Uploaded
+  favicons are served publicly only when the published global CMS references
+  them.
+- Global CMS revisions (last 20) are snapshotted in existing `SystemSetting`.
+  Restore writes only the draft, never publishes, and preserves the active draft
+  as a revision before restoring.
+- Header/footer navigation can be reordered/deleted/added in Global CMS. The
+  legacy navigation editor is retained only as a labelled fallback.
+- Employee portal now shows 14-day shifts, shift-change notices from the additive
+  `Shift.updatedAt` column, 30-day personal attendance history, 15 recent
+  account audit entries, today’s booking tasks, and code-based customer check-in.
+  Check-in only writes an audit log; it never changes booking/payment state and
+  never returns amounts.
+- Safe draft seeder (`npm run cms:seed-drafts`) imports existing landing content
+  into empty CMS drafts only. It never publishes and never overwrites non-empty
+  drafts. Run it after backup, then verify drafts before publishing.
 
 ## Remaining acceptance work (not complete)
 
-- Dedicated favicon ICO/SVG validation and upload; video storage is not configured.
-- Global revision/rollback, navigation reordering, and consolidation of legacy
-  navigation publishing with the new global editor.
 - Import/verification of all existing hardcoded marketing content into drafts.
-- Review section title/subtitle/CTA/count controls.
-- Remaining dashboard extraction, overview graphs and table standardization.
-- Employee notification/history/task work and explicit check-in permission audit.
+  The seeder is available, but its drafts require human visual verification and
+  publishing. Video storage and a CMS map section remain unconfigured.
+- Remaining dashboard extraction, overview trend graphs and table standardization.
 - Integration tests for actual publish transactions, rollback, CMS RBAC and
   approved-only DB queries; authenticated E2E and clock-in/payment regressions.
+- Employee booking tasks are an explicitly narrow operational permission: they
+  expose today/next-7-day customer names, masked phone numbers, field, time and
+  payment status only. They do not expose amounts, proof images or finance APIs.
+  This decision must remain documented; do not reuse admin booking endpoints.
 
 ## Responsive / browser evidence
 
@@ -68,10 +89,10 @@ CMS/operational tables and media. Never seed/reset production.
 ## Execution evidence
 
 - Final `npm run build`: passed; Next.js compiled, validated types and generated
-  77 static pages. Two prior attempts were interrupted by harness server restarts.
+  81 static pages. Two prior attempts were interrupted by harness server restarts.
 - Final sequential `npm run typecheck`: passed. An earlier run overlapped Next
   regeneration of `.next/types` and failed with TS6053; that run is superseded.
-- Final `npm test`: 19 passed, 0 failed (includes seven new CMS tests).
+- Final `npm test`: 21 passed, 0 failed (includes review-section and favicon tests).
 - Final `npm run lint`: 0 errors, two existing console.log warnings.
 - Production read-only smoke script: `/`, `/tentang`, `/fasilitas`, `/lokasi`,
   `/ulasan`, `/jadwal-tarif`, `/login` all HTML 200; each referenced CSS returned

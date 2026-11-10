@@ -2,6 +2,7 @@ import { currentStorageProvider } from '@/lib/storage';
 import { readFromLocalDisk } from '@/lib/storage/local';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { cmsAssetIsPublished } from '@/lib/cms/repo';
 
 export const runtime = 'nodejs';
 
@@ -10,6 +11,8 @@ const MIME_BY_EXT: Record<string, string> = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  ico: 'image/x-icon',
+  svg: 'image/svg+xml',
 };
 
 /**
@@ -32,22 +35,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
   // sesi. Asset hanya publik apabila URL-nya memang sedang dipakai setting
   // landing, bukan seluruh folder unggahan.
   const publicLandingAsset =
-    subdir === 'landing' &&
-    Boolean(
-      await prisma.systemSetting.findFirst({
-        where: {
-          key: {
-            in: [
-              'landing_logo_url',
-              'landing_hero_image_url',
-              'landing_page_background_url',
-            ],
-          },
-          value: url,
-        },
-        select: { key: true },
-      })
-    );
+    (subdir === 'landing' || subdir === 'branding') && (await cmsAssetIsPublished(url));
 
   const session = await auth();
   if (!session?.user?.id && !publicLandingAsset) return new Response('Unauthorized', { status: 401 });

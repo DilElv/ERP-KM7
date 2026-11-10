@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { findAttendance, getEmployeeByUserId, listShifts } from '@/lib/repo/hris.repo';
+import { prisma } from '@/lib/prisma';
+import {
+  findAttendance,
+  getEmployeeByUserId,
+  listAttendanceHistory,
+  listShifts,
+} from '@/lib/repo/hris.repo';
 import { todayISO } from '@/lib/date';
 
 /**
  * GET /api/v1/hris/me
- * Profil karyawan yang sedang login + absensi hari ini.
+ * Profil karyawan yang sedang login + absensi hari ini, riwayat pribadi,
+ * jadwal 14 hari, notifikasi perubahan shift, dan aktivitas akun sendiri.
+ * Tidak pernah mengembalikan data karyawan lain atau nominal keuangan.
  */
 export async function GET() {
   const session = await auth();
@@ -22,8 +30,31 @@ export async function GET() {
   }
 
   const today = todayISO();
-  const attendance = await findAttendance(employee.id, today);
-  const shifts = await listShifts(employee.id, today, 7);
+  const [attendance, shifts, history, activity] = await Promise.all([
+    findAttendance(employee.id, today),
+    listShifts(employee.id, today, 14),
+    listAttendanceHistory(employee.id, 30),
+    prisma.auditLog.findMany({
+      where: { actorId: session.user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 15,
+      select: { id: true, action: true, entity: true, createdAt: true },
+    }),
+  ]);
+
+  // Shift yang dibuat/diubah dalam 7 hari terakhir ditampilkan sebagai
+  // notifikasi. Data berasal dari kolom updatedAt yang bersifat additive.
+  const since = Date.now() - 7 * 86_400_000;
+  const notifications = shifts
+    .filter((shift) => shift.date >= today && shift.updatedAt && new Date(shift.updatedAt).getTime() >= since)
+    .map((shift) => ({
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      notes: shift.notes ?? '',
+      updatedAt: shift.updatedAt!,
+    }))
+    .slice(0, 5);
 
   return NextResponse.json({
     success: true,
@@ -31,6 +62,14 @@ export async function GET() {
     employee,
     attendance: attendance ?? null,
     shifts,
+    history,
+    notifications,
+    activity: activity.map((row) => ({
+      id: row.id,
+      action: row.action,
+      entity: row.entity,
+      createdAt: row.createdAt.toISOString(),
+    })),
     user: { id: session.user.id, name: session.user.name, role: session.user.role },
   });
 }

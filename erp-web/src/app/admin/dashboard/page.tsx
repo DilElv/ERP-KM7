@@ -3099,7 +3099,11 @@ export default function AdminDashboardPage() {
           <div className="space-y-5">
             <CmsVisualEditor />
             <CmsGlobalEditor />
-            <CmsNavigationEditor />
+            <details className="rounded-2xl border border-line bg-white p-4">
+              <summary className="cursor-pointer text-sm font-extrabold text-ink">Navigasi lama (fallback — gunakan Global CMS)</summary>
+              <p className="mt-2 text-xs text-muted">Navigasi Global CMS di atas dipakai lebih dulu. Editor ini hanya fallback bila daftar navigasi global kosong.</p>
+              <div className="mt-3"><CmsNavigationEditor /></div>
+            </details>
             <CmsRevisionHistory />
             <CmsMediaLibrary />
             <details className="rounded-2xl border border-line bg-white p-4">

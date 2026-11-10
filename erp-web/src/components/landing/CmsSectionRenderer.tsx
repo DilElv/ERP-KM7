@@ -36,6 +36,10 @@ export function CmsSectionRenderer({ document }: { document: CmsDocument }) {
       const c = section.config;
       return <section key={section.id} className="bg-brand-forest px-5 py-14 text-white"><div className="mx-auto max-w-3xl text-center"><Image url={c.imageUrl} alt={c.altText} /><h2 className="mt-3 text-3xl font-bold">{c.title}</h2><p className="mt-3">{c.body}</p>{safe(c.buttonHref) && c.buttonLabel && <Link href={c.buttonHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-lime p-3 text-brand-deep">{c.buttonLabel}</Link>}</div></section>;
     }
+    if (section.type === 'REVIEWS') {
+      const c = section.config;
+      return <section key={section.id} className="bg-white px-5 py-14"><div className="mx-auto max-w-3xl text-center"><p className="text-xs font-bold text-brand-emerald">{c.eyebrow}</p><h2 className="mt-2 text-3xl font-bold">{c.title}</h2>{c.description && <p className="mt-3 text-muted">{c.description}</p>}<p className="mt-5 rounded-xl bg-surface-container p-4 text-xs text-muted">Ulasan publik hanya berasal dari ulasan pelanggan berstatus APPROVED di database. Pratinjau ini tidak menampilkan testimoni contoh.</p>{safe(c.ctaHref) && c.ctaLabel && <Link href={c.ctaHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-emerald p-3 text-white">{c.ctaLabel}</Link>}</div></section>;
+    }
     return null;
   })}</div>;
 }

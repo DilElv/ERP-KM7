@@ -5,6 +5,7 @@ import { duplicateSection, moveItem, sectionTemplate } from '../src/lib/cms/edit
 import { isSafeCmsUrl } from '../src/lib/cms/url';
 import { contentUsesMedia, mediaRegistrationSchema } from '../src/lib/cms/media';
 import { globalCmsSchema } from '../src/lib/cms/global';
+import { hasValidFavicon, MAX_FAVICON_BYTES } from '../src/lib/storage';
 
 test('CMS links reject protocol confusion and unsafe schemes', () => {
   for (const url of ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'http://example.com', 'https://user:pass@example.com', '/\nevil', 'data:text/html,abc', 'https://']) assert.equal(isSafeCmsUrl(url), false, url);
@@ -13,7 +14,7 @@ test('CMS links reject protocol confusion and unsafe schemes', () => {
 
 test('all section templates and backward-compatible item visibility validate', () => {
   const document = emptyCmsDocument();
-  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
+  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
   assert.equal(cmsDocumentSchema.safeParse(document).success, true);
   const legacy = JSON.parse(JSON.stringify(document));
   delete legacy.sections[2].config.cards[0].isVisible;
@@ -58,4 +59,27 @@ test('global settings validate navigation, phone and email without requiring fal
   assert.equal(globalCmsSchema.safeParse({}).success, true);
   for (const data of [{ header: [{ label: 'Bad', href: '//example.com' }] }, { footer: [{ label: '', href: '/' }] }, { email: 'invalid' }, { phone: 'javascript:alert(1)' }]) assert.equal(globalCmsSchema.safeParse(data).success, false);
   assert.equal(globalCmsSchema.safeParse({ brandName: 'KM7', header: [{ label: 'Jadwal', href: '/jadwal-tarif' }], phone: '+62 877-8001-9997' }).success, true);
+});
+
+test('review section controls are validated and capped without embedding reviews', () => {
+  const section = sectionTemplate('REVIEWS');
+  if (section.type !== 'REVIEWS') throw Error('Expected reviews section');
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [section] }).success, true);
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...section, config: { ...section.config, limit: 0 } }] }).success, false);
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...section, config: { ...section.config, limit: 49 } }] }).success, false);
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...section, config: { ...section.config, limit: 12 } }] }).success, true);
+});
+
+test('favicon validation accepts ICO/PNG/SVG and rejects script-bearing or oversized assets', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ico = Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01, 0x00]);
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>');
+  assert.equal(hasValidFavicon(png, 'image/png'), true);
+  assert.equal(hasValidFavicon(ico, 'image/x-icon'), true);
+  assert.equal(hasValidFavicon(svg, 'image/svg+xml'), true);
+  assert.equal(hasValidFavicon(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/svg+xml'), false);
+  assert.equal(hasValidFavicon(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), 'image/svg+xml'), false);
+  assert.equal(hasValidFavicon(Buffer.from('<svg href="javascript:alert(1)"/>'), 'image/svg+xml'), false);
+  assert.equal(hasValidFavicon(Buffer.concat([svg, Buffer.alloc(MAX_FAVICON_BYTES)]), 'image/svg+xml'), false);
+  assert.equal(hasValidFavicon(Buffer.from('not-an-icon'), 'image/png'), false);
 });

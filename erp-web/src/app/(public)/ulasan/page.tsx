@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { cmsMetadata } from '@/lib/cms/metadata';
+import { getPublishedCmsPage } from '@/lib/cms/repo';
+import { isSafeCmsUrl } from '@/lib/cms/url';
 import { PageHeader } from '@/components/landing/PageHeader';
 import { ReviewForm } from '@/components/landing/ReviewForm';
 import { getApprovedReviews, getReviewStats, type ReviewRecord, type ReviewStats } from '@/lib/repo/review.repo';
@@ -47,21 +50,40 @@ const EMPTY_STATS: ReviewStats = {
 };
 
 export default async function UlasanPage() {
+  const page = await getPublishedCmsPage('reviews');
+  const section = page?.sections.find((item) => item.type === 'REVIEWS' && item.isVisible);
+  const config = section?.type === 'REVIEWS' ? section.config : null;
+  const limit = config?.limit ?? 24;
+  const eyebrow = config?.eyebrow || 'Review Komunitas';
+  const title = config?.title || 'Ulasan Terverifikasi untuk KM7';
+  const description = config?.description || 'Hanya ulasan yang benar-benar dikirim pelanggan dan disetujui admin yang tampil di sini.';
+  const ctaLabel = config?.ctaLabel || 'Cek Jadwal & Tarif';
+  const ctaHref = config?.ctaHref && isSafeCmsUrl(config.ctaHref) ? config.ctaHref : '/jadwal-tarif';
   let reviews: ReviewRecord[] = [];
   let stats: ReviewStats = EMPTY_STATS;
 
   try {
-    [reviews, stats] = await Promise.all([getApprovedReviews(24), getReviewStats()]);
+    [reviews, stats] = await Promise.all([getApprovedReviews(limit), getReviewStats()]);
   } catch (err) {
     console.error('[ulasan] gagal memuat ulasan:', err);
   }
 
   return (
     <>
-      <PageHeader path="/ulasan" />
+      {!config && <PageHeader path="/ulasan" />}
 
       <section className="bg-white py-14 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
+          {config && (
+            <div className="mb-8 max-w-3xl">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#0B8A66]">{eyebrow}</p>
+              <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.03em] text-[#0A1A2F] sm:text-4xl">{title}</h1>
+              <p className="mt-3 text-sm leading-relaxed text-[#5C6B7F]">{description}</p>
+              <Link href={ctaHref} className="mt-5 inline-flex min-h-11 items-center rounded-full bg-[#0B8A66] px-5 text-sm font-bold text-white">
+                {ctaLabel}
+              </Link>
+            </div>
+          )}
           <div className="grid gap-10 lg:grid-cols-[1fr_400px]">
             {/* Kolom ulasan */}
             <div>
@@ -76,7 +98,7 @@ export default async function UlasanPage() {
                   </div>
                   <p className="mt-1.5 text-xs text-[#5C6B7F]">
                     {stats.count > 0
-                      ? `${stats.count} ulasan ditampilkan`
+                      ? `${reviews.length} dari ${stats.count} ulasan ditampilkan`
                       : 'Belum ada ulasan'}
                   </p>
                 </div>
@@ -116,8 +138,8 @@ export default async function UlasanPage() {
                   </span>
                   <h3 className="mt-3 text-lg font-bold text-[#0A1A2F]">Belum ada ulasan</h3>
                   <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5C6B7F]">
-                    Jadilah yang pertama berbagi pengalaman. Ulasan yang ditampilkan dikelola
-                    langsung oleh admin KM7.
+                    Jadilah yang pertama berbagi pengalaman. Ulasan yang ditampilkan berasal dari
+                    kiriman pelanggan dan hanya tayang setelah disetujui admin KM7.
                   </p>
                 </div>
               ) : (
