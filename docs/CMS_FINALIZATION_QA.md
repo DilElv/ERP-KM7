@@ -157,6 +157,15 @@ CMS/operational tables and media. Never seed/reset production.
   `DRAFT`, `published` is null for all five. Draft section order verified:
   home HERO, about TEXT, facilities TEXT, location TEXT, reviews REVIEWS.
   Nothing was auto-published.
+- Responsive browser QA: 7 public routes at 320, 375, 768, 1024 and 1440 px
+  (35 combinations) all returned HTTP 200 (one cached 304 accepted) with zero
+  horizontal overflow. Full-page screenshots after scroll-reveal at 320 and
+  1440 px were reviewed for `/`, `/ulasan`, `/jadwal-tarif` and `/login`;
+  navigation, forms, rate cards and review states render without clipping.
+  One 375 px `/ulasan` load hit a transient navigation timeout and passed on
+  immediate retry. Console observed `/favicon.ico` 404 because no favicon is
+  configured and global CMS is unpublished; this is cosmetic and the CMS
+  favicon upload is the intended remedy.
 - Not executed in this release: authenticated admin/employee login and
-  clock-in/out, CMS publish/rollback against live data, responsive browser
-  viewports, staging, and encrypted offsite backup. These remain open.
+  clock-in/out, CMS publish/rollback against live data, staging, and encrypted
+  offsite backup. These remain open.
