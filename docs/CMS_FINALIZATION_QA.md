@@ -170,6 +170,12 @@ CMS/operational tables and media. Never seed/reset production.
   immediate retry. Console observed `/favicon.ico` 404 because no favicon is
   configured and global CMS is unpublished; this is cosmetic and the CMS
   favicon upload is the intended remedy.
+- Public interaction smoke: at 320 px the mobile menu opened, exposed all
+  expected header links and navigated to `/jadwal-tarif`; the empty review form
+  was blocked by native validation and sent no `POST /api/v1/reviews`.
+- Link/asset check: all unique same-origin URLs discovered on the seven public
+  routes returned 2xx; CSS returned `text/css` and image URLs returned image
+  content types.
 - Not executed in this release: authenticated admin/employee login and
   clock-in/out, CMS publish/rollback against live data, staging, and encrypted
   offsite backup. These remain open.
