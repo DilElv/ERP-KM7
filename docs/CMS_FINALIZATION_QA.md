@@ -56,8 +56,12 @@ workspace record overflow (`scrollWidth > clientWidth`), drawer, keyboard focus,
 44px controls, table/card layout, forms and charts. Check public link/image status,
 console errors and stylesheet response `200 text/css`.
 
-These visual/authenticated checks are **not yet executed**. Unit tests are not
-evidence of browser layout, database isolation or successful production rollout.
+Public pages were checked at all five widths on 2026-11-10 with zero horizontal
+overflow and reviewed screenshots (see the production evidence section). The
+authenticated admin dashboard and employee workspace checks remain **not yet
+executed** because no QA session credentials were supplied. Unit tests are not
+evidence of authenticated browser layout, database isolation or successful
+publish transactions.
 
 ## Production gate
 
