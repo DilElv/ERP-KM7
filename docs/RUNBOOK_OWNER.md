@@ -67,12 +67,16 @@ systemctl list-timers 'km7-erp-*'
 
 1. Pastikan `git status`, `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` bersih/lulus di lokal.
 2. Upload/pull source pada VPS.
-3. Buat backup DB dan `var/uploads` fresh, lalu restore-check dump ke database temporary terisolasi. Setelah pemeriksaan SQL additive/backward-compatible, terapkan migrasi menggunakan role owner `km7_app`:
+3. Buat backup DB dan `var/uploads` fresh, lalu restore-check dump ke database temporary terisolasi. Periksa pemilik tabel sebelum migrasi: tabel produksi saat ini dimiliki `postgres`, sehingga `prisma migrate deploy` dengan user aplikasi dapat gagal `must be owner of table`.
    ```bash
    cd /var/www/km7-erp
-    npx prisma migrate deploy
+   # Jika seluruh tabel memang dimiliki user DATABASE_URL:
+   #   npx prisma migrate deploy
+   # Jika tabel dimiliki postgres, terapkan SQL additive sebagai postgres lalu catat:
+   #   sudo -u postgres psql -d km7_erp -v ON_ERROR_STOP=1 -f prisma/migrations/<nama>/migration.sql
+   #   npx prisma migrate resolve --applied <nama>
    npx prisma generate
-    bash scripts/deploy-atomic.sh
+   bash scripts/deploy-atomic.sh
    ```
 4. Bila migrasi berhenti pada `must be owner`, **jangan** memakai `--force-reset` dan jangan menjalankan seed. Minta DBA/root memeriksa ownership dan SQL aditif berikut, lalu set owner tabel baru ke role aplikasi (`km7_app`):
    ```bash

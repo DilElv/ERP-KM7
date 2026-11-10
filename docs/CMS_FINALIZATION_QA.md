@@ -129,3 +129,34 @@ CMS/operational tables and media. Never seed/reset production.
 - Not executed: interactive login/dashboard/employee session, CMS publish against
   production data, responsive viewport audit, and authenticated E2E. These remain
   open acceptance items; no production content was published by this release.
+
+## Production release evidence — 32bcedb (CMS + employee workspace)
+
+- Git: commit `32bcedb` pushed to `origin/feat/full-cms-redesign`.
+- Fresh backup: `/var/backups/km7/release-employee-cms-20261110-163206`
+  (mode 700) with DB dump, uploads archive, pre-release source archive and
+  SHA-256 manifest.
+- Restore check: isolated temporary DB restored with `--exit-on-error`; 33 public
+  tables; users 18, bookings 2, employees 15, cms_pages 5. Temporary DB dropped.
+- Migration history: `20261110_add_full_dynamic_cms` was baselined with
+  `prisma migrate resolve --applied` because its tables already existed.
+  `20261110_add_shift_updated_at` was applied additively as the `postgres` table
+  owner (the tables are owned by `postgres`, not `km7_app`), then marked applied.
+  Verification: 70/70 `employee_shifts` rows have non-null `updatedAt`;
+  `prisma migrate status` reports “Database schema is up to date!”.
+- Deployment: atomic build completed with 81 pages; service `km7-erp` active;
+  `.next-prev` retained for rollback.
+- Public smoke: `/`, `/tentang`, `/fasilitas`, `/lokasi`, `/ulasan`,
+  `/jadwal-tarif`, `/login` all HTML 200 with CSS 200 text/css.
+- Health: `/api/v1/cron/health` returned 200 with DB OK and disk 58.4% used.
+- CMS RBAC/read-only: global, media, pages, home draft, navigation and audit
+  returned 200 with admin API key; the same global endpoint returned 401 without
+  a key. `/api/v1/hris/me` and `/me/bookings` returned 401 without a session.
+- Favicon validation: authenticated invalid PNG returned 400 and was not stored.
+- CMS draft seeder: 0 created, 5 filled, 0 skipped; `cms_pages` remain
+  `DRAFT`, `published` is null for all five. Draft section order verified:
+  home HERO, about TEXT, facilities TEXT, location TEXT, reviews REVIEWS.
+  Nothing was auto-published.
+- Not executed in this release: authenticated admin/employee login and
+  clock-in/out, CMS publish/rollback against live data, responsive browser
+  viewports, staging, and encrypted offsite backup. These remain open.
