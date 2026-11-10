@@ -11,6 +11,7 @@ import FinanceOpsPanel from './finance-ops-panel';
 import SecurityPanel from './security-panel';
 import CmsVisualEditor from './cms-visual-editor';
 import CmsNavigationEditor from './cms-navigation-editor';
+import CmsRevisionHistory from './cms-revision-history';
 import LandingCmsPanel from './landing-cms-panel';
 import AdminSidebar from './admin-sidebar';
 import { adminTabMeta, type AdminTab } from './admin-nav';
@@ -3096,6 +3097,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-5">
             <CmsVisualEditor />
             <CmsNavigationEditor />
+            <CmsRevisionHistory />
             <details className="rounded-2xl border border-line bg-white p-4">
               <summary className="cursor-pointer text-sm font-extrabold text-ink">Konten landing lama (kompatibilitas)</summary>
               <p className="mt-2 text-xs leading-relaxed text-muted">Pengaturan Hero, Galeri, dan Fasilitas lama tetap tersedia hingga konten telah dimigrasikan dan dipublikasikan melalui editor baru.</p>
