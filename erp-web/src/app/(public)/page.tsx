@@ -1,4 +1,5 @@
 import { Hero } from '@/components/landing/Hero';
+import { cmsMetadata } from '@/lib/cms/metadata';
 import { CtaBand } from '@/components/landing/home/CtaBand';
 import { FacilitiesShowcase } from '@/components/landing/home/FacilitiesShowcase';
 import { GalleryStrip } from '@/components/landing/home/GalleryStrip';
@@ -8,6 +9,11 @@ import { Location } from '@/components/landing/Location';
 import { getLandingCms } from '@/lib/landing-cms';
 import { getPublishedCmsPage } from '@/lib/cms/repo';
 import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
+
+export const generateMetadata = () => cmsMetadata('home', {
+  title: 'KM7 Minisoccer — ERP & Management System',
+  description: 'Sistem Manajemen Minisoccer, Booking Engine, & Mini ERP untuk KM7 Minisoccer Serpong (PT Manasya Anugerah Sejahtera)',
+});
 
 /**
  * Beranda Company Profile.

@@ -1,11 +1,8 @@
 import { z } from 'zod';
+import { cmsHrefSchema as href } from './url';
 
 const id = z.string().uuid();
 const text = (max: number) => z.string().trim().max(max);
-const href = z.string().trim().max(500).refine(
-  (value) => value === '' || value.startsWith('/') || /^https?:\/\//i.test(value),
-  'Tautan harus berupa rute internal atau URL http(s).'
-);
 
 const base = z.object({ id, isVisible: z.boolean().default(true) });
 
@@ -20,19 +17,19 @@ export const cmsSectionSchema = z.discriminatedUnion('type', [
   }),
   base.extend({
     type: z.literal('CARDS'),
-    config: z.object({ title: text(140), description: text(360), cards: z.array(z.object({ id, icon: text(48), title: text(100), body: text(280), href })).min(1).max(12) }),
+    config: z.object({ title: text(140), description: text(360), cards: z.array(z.object({ id, isVisible: z.boolean().default(true), icon: text(48), title: text(100), body: text(280), href, imageUrl: href.optional(), altText: text(180).optional() })).min(1).max(12) }),
   }),
   base.extend({
     type: z.literal('GALLERY'),
-    config: z.object({ title: text(140), description: text(360), items: z.array(z.object({ id, imageUrl: href, altText: text(180), caption: text(180) })).min(1).max(24) }),
+    config: z.object({ title: text(140), description: text(360), items: z.array(z.object({ id, isVisible: z.boolean().default(true), imageUrl: href, altText: text(180), caption: text(180) })).min(1).max(24) }),
   }),
   base.extend({
     type: z.literal('FAQ'),
-    config: z.object({ title: text(140), items: z.array(z.object({ id, question: text(180), answer: text(800) })).min(1).max(20) }),
+    config: z.object({ title: text(140), items: z.array(z.object({ id, isVisible: z.boolean().default(true), question: text(180), answer: text(800) })).min(1).max(20) }),
   }),
   base.extend({
     type: z.literal('CTA'),
-    config: z.object({ title: text(140), body: text(360), buttonLabel: text(48), buttonHref: href }),
+    config: z.object({ title: text(140), body: text(360), buttonLabel: text(48), buttonHref: href, imageUrl: href.optional(), altText: text(180).optional() }),
   }),
 ]);
 
@@ -40,8 +37,19 @@ export type CmsSection = z.infer<typeof cmsSectionSchema>;
 
 export const cmsDocumentSchema = z.object({
   version: z.literal(1),
-  meta: z.object({ title: text(120), description: text(320) }),
+  meta: z.object({ title: text(120), description: text(320), imageUrl: href.optional(), canonical: href.optional() }),
   sections: z.array(cmsSectionSchema).max(40),
+}).superRefine((document, ctx) => {
+  const ids = new Set<string>();
+  document.sections.forEach((section, index) => {
+    const check = (value: string) => {
+      if (ids.has(value)) ctx.addIssue({ code: 'custom', path: ['sections', index], message: 'ID section/item harus unik.' });
+      ids.add(value);
+    };
+    check(section.id);
+    if (section.type === 'CARDS') section.config.cards.forEach(item => check(item.id));
+    if (section.type === 'GALLERY' || section.type === 'FAQ') section.config.items.forEach(item => check(item.id));
+  });
 });
 export type CmsDocument = z.infer<typeof cmsDocumentSchema>;
 

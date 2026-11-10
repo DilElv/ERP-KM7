@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
       await tx.cmsRevision.create({ data: { pageId: current.id, version, snapshot: parsed.data, publishedBy: actor.id ?? undefined } });
       return { updated, version, sections: parsed.data.sections.length };
     });
-    revalidatePath(key === 'home' ? '/' : `/${key}`);
+    revalidatePath(({ home: '/', about: '/tentang', facilities: '/fasilitas', location: '/lokasi', reviews: '/ulasan' } as const)[key]);
     await recordAudit({ action: 'CMS_PUBLISH', entity: 'cms_page', entityId: page.updated.id, actorId: actor.id, actorName: actor.name, actorRole: actor.role, ip: clientIp(req), metadata: { key, version: page.version, sections: page.sections } });
     return NextResponse.json({ success: true, page: page.updated, message: `Versi ${page.version} dipublikasikan.` });
   } catch (error: any) {

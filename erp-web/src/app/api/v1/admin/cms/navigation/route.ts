@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/lib/repo/audit.repo';
+import { isSafeCmsUrl } from '@/lib/cms/url';
 
 export const runtime = 'nodejs';
 
 const isSafeHref = (value: unknown) => {
   const href = String(value ?? '').trim();
-  return href.startsWith('/') || /^https:\/\//i.test(href);
+  return isSafeCmsUrl(href);
 };
 
 export async function GET(req: Request) {

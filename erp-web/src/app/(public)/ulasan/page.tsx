@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
+import { cmsMetadata } from '@/lib/cms/metadata';
 import { PageHeader } from '@/components/landing/PageHeader';
 import { ReviewForm } from '@/components/landing/ReviewForm';
 import { getApprovedReviews, getReviewStats, type ReviewRecord, type ReviewStats } from '@/lib/repo/review.repo';
 
-export const metadata: Metadata = {
+const fallbackMetadata: Metadata = {
   title: 'Ulasan Komunitas — KM7 Minisoccer Arena',
   description:
     'Ulasan komunitas sepak bola yang bermain di KM7 Minisoccer Arena, Pondok Jagung, Serpong Utara, Tangerang Selatan.',
 };
+
+export const generateMetadata = () => cmsMetadata('reviews', fallbackMetadata);
 
 // Ulasan dibaca dari database setiap request agar hasil verifikasi admin
 // langsung tampil tanpa rebuild.

@@ -18,8 +18,14 @@ fi
 mv .next-build .next
 
 echo "[deploy] restart service ..."
-systemctl restart km7-erp
-systemctl is-active km7-erp
+if ! systemctl restart km7-erp || ! systemctl is-active --quiet km7-erp; then
+  echo "[deploy] service gagal, pulihkan build sebelumnya ..." >&2
+  mv .next .next-failed-"$(date +%Y%m%d%H%M%S)"
+  if [ -d .next-prev ]; then
+    mv .next-prev .next
+    systemctl restart km7-erp
+  fi
+  exit 1
+fi
 
-rm -rf .next-prev
-echo "[deploy] selesai."
+echo "[deploy] service aktif; .next-prev dipertahankan untuk rollback. Jalankan smoke test sebelum menutup rilis."

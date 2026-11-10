@@ -3,14 +3,23 @@ import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
 import { cmsMediaIsUsed } from '@/lib/cms/repo';
 import { prisma } from '@/lib/prisma';
 import { recordAudit } from '@/lib/repo/audit.repo';
+import { mediaMetadataSchema, mediaRegistrationSchema } from '@/lib/cms/media';
+import { z } from 'zod';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
   const denied = await requireAdminAccess(req);
   if (denied) return denied;
-  const media = await prisma.cmsMediaAsset.findMany({ orderBy: { createdAt: 'desc' }, take: 100 });
-  return NextResponse.json({ success: true, media });
+  const params = new URL(req.url).searchParams;
+  const page = Math.max(1, Math.min(100000, Number(params.get('page')) || 1));
+  const q = (params.get('q') || '').slice(0, 120);
+  const where = q ? { OR: ['title', 'altText', 'caption'].map(key => ({ [key]: { contains: q, mode: 'insensitive' as const } })) } : {};
+  const [media, total] = await prisma.$transaction([
+    prisma.cmsMediaAsset.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (Math.floor(page) - 1) * 24, take: 24 }),
+    prisma.cmsMediaAsset.count({ where }),
+  ]);
+  return NextResponse.json({ success: true, media, total });
 }
 
 /** Register hasil upload existing `/api/v1/uploads` as CMS media asset. */
@@ -18,10 +27,8 @@ export async function POST(req: Request) {
   const denied = await requireAdminAccess(req);
   if (denied) return denied;
   try {
-    const body = await req.json();
-    const url = String(body.url ?? '').trim().slice(0, 500);
-    const mimeType = String(body.mimeType ?? '').trim();
-    const sizeBytes = Number(body.sizeBytes ?? 0);
+    const body = mediaRegistrationSchema.parse(await req.json());
+    const { url, mimeType, sizeBytes } = body;
     if (!url || !['image/jpeg', 'image/png', 'image/webp'].includes(mimeType) || !Number.isInteger(sizeBytes) || sizeBytes < 0) {
       return NextResponse.json({ success: false, message: 'Metadata gambar tidak valid.' }, { status: 400 });
     }
@@ -34,6 +41,18 @@ export async function POST(req: Request) {
     await recordAudit({ action: 'CMS_MEDIA_REGISTER', entity: 'cms_media_asset', entityId: asset.id, actorId: actor.id, actorName: actor.name, actorRole: actor.role, ip: clientIp(req), metadata: { url: asset.url, mimeType } });
     return NextResponse.json({ success: true, asset }, { status: 201 });
   } catch (error: any) { return NextResponse.json({ success: false, message: error.message || 'Gagal menyimpan media.' }, { status: 400 }); }
+}
+
+export async function PATCH(req: Request) {
+  const denied = await requireAdminAccess(req);
+  if (denied) return denied;
+  try {
+    const { id, ...data } = mediaMetadataSchema.extend({ id: z.string().min(1).max(100) }).parse(await req.json());
+    const asset = await prisma.cmsMediaAsset.update({ where: { id }, data });
+    const actor = await getActor(req);
+    await recordAudit({ action: 'CMS_MEDIA_UPDATE', entity: 'cms_media_asset', entityId: id, actorId: actor.id, actorName: actor.name, actorRole: actor.role, ip: clientIp(req) });
+    return NextResponse.json({ success: true, asset });
+  } catch { return NextResponse.json({ success: false, message: 'Metadata tidak valid atau media tidak ditemukan.' }, { status: 400 }); }
 }
 
 export async function DELETE(req: Request) {

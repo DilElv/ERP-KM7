@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cmsDocumentSchema, emptyCmsDocument } from '../src/lib/cms/document';
+import { duplicateSection, moveItem, sectionTemplate } from '../src/lib/cms/editor';
+import { isSafeCmsUrl } from '../src/lib/cms/url';
+import { contentUsesMedia, mediaRegistrationSchema } from '../src/lib/cms/media';
+import { globalCmsSchema } from '../src/lib/cms/global';
+
+test('CMS links reject protocol confusion and unsafe schemes', () => {
+  for (const url of ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'http://example.com', 'https://user:pass@example.com', '/\nevil', 'data:text/html,abc', 'https://']) assert.equal(isSafeCmsUrl(url), false, url);
+  for (const url of ['/tentang', '/jadwal-tarif?date=2026-11-10', 'https://example.com/path#section']) assert.equal(isSafeCmsUrl(url), true, url);
+});
+
+test('all section templates and backward-compatible item visibility validate', () => {
+  const document = emptyCmsDocument();
+  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
+  assert.equal(cmsDocumentSchema.safeParse(document).success, true);
+  const legacy = JSON.parse(JSON.stringify(document));
+  delete legacy.sections[2].config.cards[0].isVisible;
+  const parsed = cmsDocumentSchema.parse(legacy);
+  assert.equal(parsed.sections[2].type === 'CARDS' && parsed.sections[2].config.cards[0].isVisible, true);
+});
+
+test('CMS validates limits, duplicate IDs, and rejects arbitrary section types', () => {
+  const section = sectionTemplate('TEXT');
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [section, section] }).success, false);
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...section, type: 'HTML', config: { html: '<script />' } }] }).success, false);
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), meta: { title: 'x'.repeat(121), description: '' } }).success, false);
+});
+
+test('duplicate and reorder preserve source draft and regenerate nested IDs', () => {
+  const original = sectionTemplate('CARDS');
+  const published = structuredClone(original);
+  const duplicate = duplicateSection(original);
+  assert.notEqual(duplicate.id, original.id);
+  if (duplicate.type !== 'CARDS' || original.type !== 'CARDS') throw Error('Expected cards');
+  assert.notEqual(duplicate.config.cards[0].id, original.config.cards[0].id);
+  duplicate.config.cards[0].title = 'Edited';
+  assert.deepEqual(original, published);
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
+  assert.deepEqual(moveItem(['a', 'b'], -1, 0), ['a', 'b']);
+});
+
+test('media usage detects nested draft/published references exactly', () => {
+  const url = '/uploads/landing/a.webp';
+  assert.equal(contentUsesMedia({ draft: { sections: [{ config: { imageUrl: url } }] } }, url), true);
+  assert.equal(contentUsesMedia({ published: { meta: { imageUrl: url } } }, url), true);
+  assert.equal(contentUsesMedia({ published: null, draft: { imageUrl: `${url}.other` } }, url), false);
+});
+
+test('media registration validates MIME, size and safe URLs', () => {
+  const valid = { url: '/uploads/landing/a.webp', mimeType: 'image/webp', sizeBytes: 100 };
+  assert.equal(mediaRegistrationSchema.safeParse(valid).success, true);
+  for (const patch of [{ mimeType: 'image/svg+xml' }, { sizeBytes: 0 }, { sizeBytes: 6 * 1024 * 1024 }, { url: '//external.test/a' }]) assert.equal(mediaRegistrationSchema.safeParse({ ...valid, ...patch }).success, false);
+});
+
+test('global settings validate navigation, phone and email without requiring fallback values', () => {
+  assert.equal(globalCmsSchema.safeParse({}).success, true);
+  for (const data of [{ header: [{ label: 'Bad', href: '//example.com' }] }, { footer: [{ label: '', href: '/' }] }, { email: 'invalid' }, { phone: 'javascript:alert(1)' }]) assert.equal(globalCmsSchema.safeParse(data).success, false);
+  assert.equal(globalCmsSchema.safeParse({ brandName: 'KM7', header: [{ label: 'Jadwal', href: '/jadwal-tarif' }], phone: '+62 877-8001-9997' }).success, true);
+});

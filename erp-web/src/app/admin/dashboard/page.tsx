@@ -14,6 +14,7 @@ import CmsNavigationEditor from './cms-navigation-editor';
 import CmsRevisionHistory from './cms-revision-history';
 import CmsMediaLibrary from './cms-media-library';
 import LandingCmsPanel from './landing-cms-panel';
+import CmsGlobalEditor from './cms-global-editor';
 import AdminSidebar from './admin-sidebar';
 import { adminTabMeta, type AdminTab } from './admin-nav';
 import { Badge, Button, Card, EmptyState, KpiCard, QuickAction, SectionHeader } from '@/components/ui';
@@ -3097,6 +3098,7 @@ export default function AdminDashboardPage() {
         {activeTab === 'LANDING_CMS' && (
           <div className="space-y-5">
             <CmsVisualEditor />
+            <CmsGlobalEditor />
             <CmsNavigationEditor />
             <CmsRevisionHistory />
             <CmsMediaLibrary />

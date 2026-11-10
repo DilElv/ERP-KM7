@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BRAND, NAV_LINKS } from '@/lib/landing-data';
+import type { GlobalCms } from '@/lib/cms/global';
 
 /**
  * Header tetap dengan menu mobile, penanda halaman aktif, dan efek shadow
@@ -14,6 +15,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [global, setGlobal] = useState<GlobalCms | null>(null);
   const [headerLinks, setHeaderLinks] = useState(NAV_LINKS);
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
@@ -30,6 +32,7 @@ export function Navbar() {
       .then((response) => response.json())
       .then((data) => {
         setLogoUrl(data?.logoUrl || null);
+        setGlobal(data?.global || null);
         const links = Array.isArray(data?.navigation) ? data.navigation.filter((item: { location?: string }) => item.location === 'HEADER') : [];
         if (links.length) setHeaderLinks(links.map((item: { label: string; href: string }) => ({ label: item.label, href: item.href, icon: 'chevron_right' })));
       })
@@ -56,7 +59,7 @@ export function Navbar() {
             {logoUrl ? <img src={logoUrl} alt="Logo KM7" className="h-full w-full object-contain p-1" /> : <span className="material-symbols-outlined text-[#42834B]">sports_soccer</span>}
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold tracking-tight leading-none">{BRAND.short}</span>
+            <span className="max-w-[160px] truncate text-lg font-bold tracking-tight leading-none">{global?.brandName || BRAND.short}</span>
             <span className={`text-[9px] uppercase tracking-[0.16em] leading-none mt-1 ${isHome && !scrolled ? 'text-white/75' : 'text-[#0B8A66]'}`}>
               {BRAND.arena}
             </span>
@@ -77,7 +80,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-3 flex-shrink-0">
           <Link
-            href="/#cek-jadwal"
+            href={global?.bookingHref || '/jadwal-tarif'}
             className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#0B8A66] px-4 py-2.5 text-sm font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#087354] hover:shadow-[0_12px_24px_rgba(11,138,102,0.22)]"
           >
             <span className="material-symbols-outlined text-[18px]">event_available</span>

@@ -1,5 +1,11 @@
 import { Navbar } from '@/components/landing/Navbar';
 import { Footer } from '@/components/landing/Footer';
+import { getGlobalCms } from '@/lib/cms/global-repo';
+
+export async function generateMetadata() {
+  const global = await getGlobalCms();
+  return global?.faviconUrl ? { icons: { icon: global.faviconUrl } } : {};
+}
 
 /**
  * Kerangka halaman publik (company profile).
