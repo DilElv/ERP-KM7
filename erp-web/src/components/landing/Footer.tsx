@@ -1,3 +1,6 @@
+ 'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BRAND, CONTACT_WA, NAV_LINKS, OPERATING_HOURS } from '@/lib/landing-data';
 
@@ -8,6 +11,13 @@ const SOCIAL = [
 
 /** Footer navy dengan brand, navigasi, kontak, dan jam operasional. */
 export function Footer() {
+  const [footerLinks, setFooterLinks] = useState(NAV_LINKS);
+  useEffect(() => {
+    fetch('/api/v1/landing').then((response) => response.json()).then((data) => {
+      const links = Array.isArray(data?.navigation) ? data.navigation.filter((item: { location?: string }) => item.location === 'FOOTER') : [];
+      if (links.length) setFooterLinks(links.map((item: { label: string; href: string }) => ({ label: item.label, href: item.href })));
+    }).catch(() => undefined);
+  }, []);
   return (
     <footer className="w-full bg-[#08150D] text-white">
       <div className="mx-auto max-w-[1240px] px-4 py-14 lg:px-6 lg:py-[72px]">
@@ -63,7 +73,7 @@ export function Footer() {
                 <Link href="/" className="text-sm text-white/70 transition-colors hover:text-[#B4E884]">
                 Beranda
               </Link>
-              {NAV_LINKS.map((l) => (
+              {footerLinks.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}

@@ -6,12 +6,6 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BRAND, NAV_LINKS } from '@/lib/landing-data';
 
-// Menu mobile: satu daftar halaman saja supaya tidak dobel dengan anchor beranda.
-const MOBILE_LINKS = [
-  { label: 'Beranda', href: '/', icon: 'home' },
-  ...NAV_LINKS,
-];
-
 /**
  * Header tetap dengan menu mobile, penanda halaman aktif, dan efek shadow
  * saat digulir. Semua tautan memakai rute halaman (bukan anchor `#`).
@@ -20,6 +14,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [headerLinks, setHeaderLinks] = useState(NAV_LINKS);
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
@@ -33,7 +28,11 @@ export function Navbar() {
   useEffect(() => {
     fetch('/api/v1/landing')
       .then((response) => response.json())
-      .then((data) => setLogoUrl(data?.logoUrl || null))
+      .then((data) => {
+        setLogoUrl(data?.logoUrl || null);
+        const links = Array.isArray(data?.navigation) ? data.navigation.filter((item: { location?: string }) => item.location === 'HEADER') : [];
+        if (links.length) setHeaderLinks(links.map((item: { label: string; href: string }) => ({ label: item.label, href: item.href, icon: 'chevron_right' })));
+      })
       .catch(() => setLogoUrl(null));
   }, []);
 
@@ -43,6 +42,7 @@ export function Navbar() {
   }, [pathname]);
 
   const isHome = pathname === '/';
+  const mobileLinks = [{ label: 'Beranda', href: '/', icon: 'home' }, ...headerLinks];
 
   return (
     <header
@@ -64,7 +64,7 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden xl:flex items-center gap-1 rounded-full border border-transparent px-1 py-1">
-          {NAV_LINKS.map((l) => (
+           {headerLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -104,7 +104,7 @@ export function Navbar() {
           className="xl:hidden max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain border-t border-[#E1E5DF] bg-[#F8F7F2]/98 backdrop-blur-xl"
         >
           <div className="max-w-[1240px] mx-auto px-4 py-3 flex flex-col gap-1">
-            {MOBILE_LINKS.map((l) => (
+             {mobileLinks.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
