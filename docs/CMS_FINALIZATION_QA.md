@@ -40,9 +40,10 @@ evidence of browser layout, database isolation or successful production rollout.
 
 ## Production gate
 
-No production migration/deployment is recorded by this change. No fresh production
-backup or restore drill has been performed in this session. Prior checkpoint in
-CMS_ROLLOUT_SAFETY.md must not be treated as a fresh backup.
+Release `12132b0` was pushed to `origin/feat/full-cms-redesign` and deployed to
+production through `scripts/deploy-atomic.sh` on 2026-11-10. No Prisma migration
+was required. The previous release checkpoint is superseded by the fresh backup
+recorded below.
 
 Before release: typecheck, lint, tests, build; fresh DB/media backup; isolated
 restore-check; reviewed additive migrations as km7_app; Prisma generation;
@@ -79,5 +80,31 @@ CMS/operational tables and media. Never seed/reset production.
 - User selected production SSH, but no local SSH config/host/key was available
   during audit. Fresh backup, restore-check and deployment remain blocked on
   connection details and completion of acceptance work.
-- No release commit created; changes remain in the working tree based on c68b9d2.
-- No Prisma schema changes/migrations added. Global CMS uses existing settings.
+- Release commit `12132b0`; no Prisma schema changes/migrations added. Global CMS
+  uses existing settings.
+
+## Production release evidence — 12132b0
+
+- Git: commit `12132b0` pushed to `origin/feat/full-cms-redesign`.
+- Fresh backup: `/var/backups/km7/release-12132b0-20261110-145417` (mode 700):
+  custom-format DB dump, `uploads.tgz`, source archive, manifests and SHA-256.
+- Restore check: isolated temporary database restored with `--exit-on-error`;
+  33 public tables. Counts: users 18, bookings 2, employees 15, audit_logs 251,
+  cms_pages 5; temporary database dropped after verification.
+- Pre-existing data observation: `transactions=0` and `expenses=0` in both the
+  fresh backup and live DB, unlike the older 2026-11-09 checkpoint (10 and 1).
+  This difference predates this release and was not modified by the deployment.
+- Source sync: full release tree copied to `/var/www/km7-erp` while preserving
+  server `.env`, `var/uploads`, `tsconfig.json` and backup directories. Post-sync
+  comparison: 233 release files, 0 missing, 0 different.
+- Deployment: Prisma client generated, atomic build completed (77 pages), service
+  `km7-erp` active, `.next-prev` retained for code rollback.
+- Production smoke: `/`, `/tentang`, `/fasilitas`, `/lokasi`, `/ulasan`,
+  `/jadwal-tarif`, `/login` returned HTML 200 with referenced CSS 200 text/css.
+  `/api/v1/cron/health` returned 200 with DB and disk checks OK (58.3% used).
+  Admin-key read-only checks returned 200 for global CMS, media, home draft and
+  navigation. Live counts after deploy match backup: users 18, bookings 2,
+  employees 15, cms_pages 5.
+- Not executed: interactive login/dashboard/employee session, CMS publish against
+  production data, responsive viewport audit, and authenticated E2E. These remain
+  open acceptance items; no production content was published by this release.
