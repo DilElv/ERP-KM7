@@ -209,11 +209,13 @@ CMS/operational tables and media. Never seed/reset production.
 - New opt-in suite `npm run test:e2e` (`tests/e2e/production-flows.test.ts`):
   CMS RBAC, payment guard, CMS publish/rollback, approved-only review lifecycle,
   and employee clock-in/out. Mutating tests require `E2E_ALLOW_MUTATIONS=true`.
-- E2E against production: 4/4 passed with temporary QA accounts. The publish
-  test asserted the published document equals the draft and `/ulasan` returned
-  200; rollback restored the draft. Clock-in/out used server time from
-  `/api/v1/hris/time` because the QA workstation clock was not authoritative.
-- E2E against isolated staging: 5/5 passed, including mutations. The review test
+- E2E against production: 1 read-only public-review test passed (no credentials
+  needed) and 4/4 authenticated tests passed earlier with temporary QA accounts.
+  The publish test asserted the published document equals the draft and
+  `/ulasan` returned 200; rollback restored the draft. Clock-in/out used server
+  time from `/api/v1/hris/time` because the QA workstation clock was not
+  authoritative.
+- E2E against isolated staging: 6/6 passed, including mutations. The review test
   submitted a PENDING review, proved it was absent from the public API, approved
   it, proved it appeared, then deleted it and verified the public list contained
   only APPROVED rows. The test has a `finally` cleanup so a failed assertion

@@ -80,6 +80,16 @@ function ensureSessions() {
   return loginPromise;
 }
 
+test('E2E: API publik ulasan hanya mengembalikan APPROVED', { skip: !baseUrl }, async () => {
+  const response = await fetch(`${baseUrl}/api/v1/reviews`);
+  assert.equal(response.status, 200);
+  const body = await response.json() as { success?: boolean; reviews?: Array<{ status: string }> };
+  assert.equal(body.success, true);
+  for (const review of body.reviews ?? []) {
+    assert.equal(review.status, 'APPROVED');
+  }
+});
+
 test('E2E: RBAC CMS menolak anonim dan karyawan, menerima admin', { skip: !canRun }, async () => {
   await ensureSessions();
   const anonymous = await fetch(`${baseUrl}/api/v1/admin/cms/pages/reviews/draft`);
