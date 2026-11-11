@@ -145,6 +145,52 @@ test('E2E: publish lalu rollback draft CMS', { skip: !canRun || !allowMutations 
   assert.deepEqual(rollbackBody.document, beforeBody.page.draft);
 });
 
+test('E2E: ulasan PENDING tidak tampil publik sampai APPROVED', { skip: !canRun || !allowMutations }, async () => {
+  await ensureSessions();
+  const marker = `E2E-${Date.now()}`;
+  let reviewId: string | undefined;
+
+  try {
+    const submitted = await fetch(`${baseUrl}/api/v1/reviews`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        nama: 'QA E2E',
+        rating: 5,
+        komentar: `${marker} ulasan uji hanya boleh tampil setelah disetujui admin.`,
+      }),
+    });
+    assert.equal(submitted.status, 201);
+    const submittedBody = await submitted.json() as { review?: { id?: string; status?: string } };
+    reviewId = submittedBody.review?.id;
+    assert.ok(reviewId, 'ID ulasan baru harus dikembalikan');
+    assert.equal(submittedBody.review?.status, 'PENDING');
+
+    const before = await fetch(`${baseUrl}/api/v1/reviews`);
+    assert.equal(before.status, 200);
+    const beforeBody = await before.json() as { reviews?: Array<{ id: string; status: string }> };
+    assert.ok(beforeBody.reviews?.every((review) => review.status === 'APPROVED'));
+    assert.ok(!beforeBody.reviews?.some((review) => review.id === reviewId), 'ulasan PENDING tidak boleh tampil');
+
+    const approved = await admin.request(`/api/v1/reviews/${reviewId}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'APPROVED' }),
+    });
+    assert.equal(approved.status, 200);
+
+    const after = await fetch(`${baseUrl}/api/v1/reviews`);
+    assert.equal(after.status, 200);
+    const afterBody = await after.json() as { reviews?: Array<{ id: string; status: string }> };
+    assert.ok(afterBody.reviews?.every((review) => review.status === 'APPROVED'));
+    assert.ok(afterBody.reviews?.some((review) => review.id === reviewId), 'ulasan APPROVED harus tampil');
+  } finally {
+    if (reviewId) {
+      await admin.request(`/api/v1/reviews/${reviewId}`, { method: 'DELETE' });
+    }
+  }
+});
+
 test('E2E: clock-in dan clock-out akun QA', { skip: !canRun || !allowMutations }, async () => {
   await ensureSessions();
   // Jam perangkat penguji bisa berbeda dari server produksi; ambil waktu resmi

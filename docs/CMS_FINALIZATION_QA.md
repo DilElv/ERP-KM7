@@ -41,11 +41,10 @@ Baseline: `c68b9d2`. Working tree clean at audit start, 10 November 2026.
 - Import/verification of all existing hardcoded marketing content into drafts.
   The seeder is available, but its drafts require human visual verification and
   publishing. Video storage and a CMS map section remain unconfigured.
-- CMS publish/rollback, CMS RBAC, approved-only review queries, payment guard and
-  clock-in/out now have opt-in E2E coverage. Still missing: automated
-  approved-only query assertion directly against the reviews repository, and a
-  destructive payment mutation test (booking creation/DP/settlement) which must
-  run only in staging with sandbox payment credentials.
+- CMS publish/rollback, CMS RBAC, approved-only review lifecycle, payment guard
+  and clock-in/out now have opt-in E2E coverage. Still missing: a destructive
+  payment mutation test (booking creation/DP/settlement) which must run only in
+  staging with sandbox payment credentials.
 - Employee booking tasks are an explicitly narrow operational permission: they
   expose today/next-7-day customer names, masked phone numbers, field, time and
   payment status only. They do not expose amounts, proof images or finance APIs.
@@ -208,13 +207,17 @@ CMS/operational tables and media. Never seed/reset production.
 - `npm test`: 21 passed, 0 failed.
 - `npm run build`: passed; 81 pages generated.
 - New opt-in suite `npm run test:e2e` (`tests/e2e/production-flows.test.ts`):
-  CMS RBAC, payment guard, CMS publish/rollback, and employee clock-in/out.
-  Mutating tests require `E2E_ALLOW_MUTATIONS=true`.
+  CMS RBAC, payment guard, CMS publish/rollback, approved-only review lifecycle,
+  and employee clock-in/out. Mutating tests require `E2E_ALLOW_MUTATIONS=true`.
 - E2E against production: 4/4 passed with temporary QA accounts. The publish
   test asserted the published document equals the draft and `/ulasan` returned
   200; rollback restored the draft. Clock-in/out used server time from
   `/api/v1/hris/time` because the QA workstation clock was not authoritative.
-- E2E against isolated staging: 4/4 passed, including mutations.
+- E2E against isolated staging: 5/5 passed, including mutations. The review test
+  submitted a PENDING review, proved it was absent from the public API, approved
+  it, proved it appeared, then deleted it and verified the public list contained
+  only APPROVED rows. The test has a `finally` cleanup so a failed assertion
+  cannot leave a visible review behind.
 - Production cleanup after mutation tests: `reviews` restored to `DRAFT` with
   `published = null` and draft byte-equivalent to the pre-test snapshot; test
   attendance, test CMS revisions, test audit rows and both temporary QA users
