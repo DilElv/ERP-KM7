@@ -1,18 +1,33 @@
 # Staging and offsite operations
 
-## Staging requirements (not provisioned)
+## Staging terisolasi (provisioned 2026-11-11, same-host)
 
-- Separate hostname, service user, build directory, upload root and PostgreSQL DB.
-- Separate secrets and NextAuth URL; no production session/cookie sharing.
-- Restore a production snapshot only into an isolated sanitization database.
-  Replace names, phones, email, addresses and free-text identifiers; remove OTPs,
-  sessions, password hashes, recovery codes, selfie/payment images and provider
-  credentials. Verify sanitization before allowing staging application access.
-- Block outbound payment/WhatsApp/n8n/Sheets production hosts at network level;
-  use sandbox keys and mock receivers. Disable scheduled production jobs.
-- Run test users only in this isolated DB; never run seed against production.
-- Use staging for CMS publish/rollback, media guards, booking/finance and employee
-  selfie/geofence/server-time regression before any production release.
+Staging berjalan di VPS yang sama tetapi pada instalasi, database, role, secret,
+dan port terpisah. Server hanya listen di `127.0.0.1:3189` sehingga tidak
+terekspos publik; akses QA memakai SSH tunnel.
+
+- Aplikasi: `/var/www/km7-erp-staging`, service `km7-erp-staging`, port `3189`.
+- Database/role: `km7_erp_staging` / `km7_staging`; password di file root mode 0600.
+- Secret: `AUTH_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET` terpisah; provider
+  Xendit/WhatsApp/n8n/AI dikosongkan agar jatuh ke mode mock.
+- Build memakai salinan `.next` produksi saat provisioning. Setelah perubahan
+  kode, jalankan ulang build staging di direktori staging, jangan mengarahkan
+  perintah produksi ke database staging.
+- Data staging berasal dari `prisma db push` + seed mock, bukan snapshot data
+  pelanggan produksi. Akun QA staging hanya hidup di DB staging.
+- Jalankan E2E penuh (mutasi publish/rollback, clock-in/out) hanya di staging:
+
+  ```sh
+  ssh -N -L 3189:127.0.0.1:3189 root@203.194.115.231
+  E2E_BASE_URL=http://127.0.0.1:3189 \
+  E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... \
+  E2E_EMPLOYEE_EMAIL=... E2E_EMPLOYEE_PASSWORD=... \
+  E2E_ALLOW_MUTATIONS=true npm run test:e2e
+  ```
+
+- Keterbatasan: belum ada hostname/DNS/TLS terpisah, belum ada network block
+  outbound, dan belum ada build/worker user terpisah. Jangan pakai staging untuk
+  data nyata atau mengarahkannya ke kredensial produksi.
 
 ## Encrypted offsite backup runbook
 
@@ -48,4 +63,7 @@ KM7_AGE_RECIPIENT=age1... # public recipient only; private key stored offline
    verification. Keep private decryption keys outside the production server.
 
 An offsite destination, encryption recipient and successful restore evidence have
-not been configured or verified by this runbook.
+not been configured or verified by this runbook. Owner memutuskan backup offsite
+tidak dijalankan pada rilis ini karena backup database dan media sudah tersedia
+di server; keputusan ini tidak menghapus kebutuhan uji restore berkala dan salinan
+terenkripsi di luar server untuk disaster recovery.

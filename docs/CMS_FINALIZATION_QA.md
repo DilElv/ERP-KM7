@@ -36,18 +36,24 @@ Baseline: `c68b9d2`. Working tree clean at audit start, 10 November 2026.
   into empty CMS drafts only. It never publishes and never overwrites non-empty
   drafts. Run it after backup, then verify drafts before publishing.
 
-## Remaining acceptance work (not complete)
+## Remaining acceptance work (updated 2026-11-11)
 
 - Import/verification of all existing hardcoded marketing content into drafts.
   The seeder is available, but its drafts require human visual verification and
   publishing. Video storage and a CMS map section remain unconfigured.
-- Remaining dashboard extraction, overview trend graphs and table standardization.
-- Integration tests for actual publish transactions, rollback, CMS RBAC and
-  approved-only DB queries; authenticated E2E and clock-in/payment regressions.
+- CMS publish/rollback, CMS RBAC, approved-only review queries, payment guard and
+  clock-in/out now have opt-in E2E coverage. Still missing: automated
+  approved-only query assertion directly against the reviews repository, and a
+  destructive payment mutation test (booking creation/DP/settlement) which must
+  run only in staging with sandbox payment credentials.
 - Employee booking tasks are an explicitly narrow operational permission: they
   expose today/next-7-day customer names, masked phone numbers, field, time and
   payment status only. They do not expose amounts, proof images or finance APIs.
   This decision must remain documented; do not reuse admin booking endpoints.
+- Staging is provisioned same-host at `127.0.0.1:3189`; separate hostname/TLS,
+  outbound network blocking and offsite encrypted backups remain future work.
+- Dashboard extraction is now split into overview, labels, table wrapper and trend
+  chart. Further extraction of the calendar/finance giant tabs is still desirable.
 
 ## Responsive / browser evidence
 
@@ -57,11 +63,12 @@ workspace record overflow (`scrollWidth > clientWidth`), drawer, keyboard focus,
 console errors and stylesheet response `200 text/css`.
 
 Public pages were checked at all five widths on 2026-11-10 with zero horizontal
-overflow and reviewed screenshots (see the production evidence section). The
-authenticated admin dashboard and employee workspace checks remain **not yet
-executed** because no QA session credentials were supplied. Unit tests are not
-evidence of authenticated browser layout, database isolation or successful
-publish transactions.
+overflow and reviewed screenshots (see the production evidence section). On
+2026-11-11 the authenticated admin dashboard and employee portal were checked at
+320, 375, 768, 1024 and 1440 px using temporary QA accounts: all ten combinations
+had zero horizontal overflow, no page errors and no 5xx responses. The employee
+320 px header was fixed (truncating title, icon-only logout below `sm`) after the
+first run found a 2 px overflow. Screenshots at 320 and 1440 px were reviewed.
 
 ## Production gate
 
@@ -179,3 +186,58 @@ CMS/operational tables and media. Never seed/reset production.
 - Not executed in this release: authenticated admin/employee login and
   clock-in/out, CMS publish/rollback against live data, staging, and encrypted
   offsite backup. These remain open.
+
+## Production + staging release evidence — 2026-11-11
+
+### Dashboard, tables and employee layout
+
+- Extracted the overview tab into `dashboard-overview.tsx`; added shared
+  `dashboard-labels.ts`, `dashboard-table.tsx` and `revenue-trend-chart.tsx`.
+  The trend chart aggregates daily income/expense from the existing separate
+  `KAS_LAPANGAN` and `KAS_PARKIR` ledger response; it never merges balances.
+- Added a seven-day cash-flow trend to the overview, sourced from
+  `/api/v1/analytics/ledgers?start=<H-6>&end=<selected>`.
+- Standardized the four large dashboard tables through one scroll/table wrapper.
+- Fixed employee portal 320 px header overflow (title truncation and icon-only
+  logout under `sm`) found during authenticated QA.
+
+### Automated tests
+
+- `npm run typecheck`: passed.
+- `npm run lint`: 0 errors, 2 pre-existing `console.log` warnings.
+- `npm test`: 21 passed, 0 failed.
+- `npm run build`: passed; 81 pages generated.
+- New opt-in suite `npm run test:e2e` (`tests/e2e/production-flows.test.ts`):
+  CMS RBAC, payment guard, CMS publish/rollback, and employee clock-in/out.
+  Mutating tests require `E2E_ALLOW_MUTATIONS=true`.
+- E2E against production: 4/4 passed with temporary QA accounts. The publish
+  test asserted the published document equals the draft and `/ulasan` returned
+  200; rollback restored the draft. Clock-in/out used server time from
+  `/api/v1/hris/time` because the QA workstation clock was not authoritative.
+- E2E against isolated staging: 4/4 passed, including mutations.
+- Production cleanup after mutation tests: `reviews` restored to `DRAFT` with
+  `published = null` and draft byte-equivalent to the pre-test snapshot; test
+  attendance, test CMS revisions, test audit rows and both temporary QA users
+  were deleted. Final `cms_pages`: all 5 `DRAFT`, all `published` null.
+
+### Authenticated responsive QA (production)
+
+- Admin dashboard and employee portal at 320, 375, 768, 1024 and 1440 px:
+  10/10 combinations zero horizontal overflow, no page errors, no 5xx.
+- Confirmed overview trend section visible; reviewed 320/1440 screenshots.
+- Temporary QA account credentials were never printed in chat and were removed
+  after tests.
+
+### Deployment and smoke
+
+- Atomic deploy via `scripts/deploy-atomic.sh`; service `km7-erp` active;
+  `.next-prev` retained.
+- Public smoke: `/`, `/tentang`, `/fasilitas`, `/lokasi`, `/ulasan`,
+  `/jadwal-tarif`, `/login` all HTML 200 with referenced CSS 200 `text/css`.
+- `/api/v1/cron/health`: 200; DB OK, disk 68.1% used.
+- Staging: `/var/www/km7-erp-staging`, service `km7-erp-staging`, separate
+  `km7_erp_staging` DB/role, `127.0.0.1:3189` only, mock providers, QA accounts
+  isolated from production. Details in `docs/STAGING_AND_OFFSITE.md`.
+- Offsite encrypted backup was intentionally not configured in this release per
+  owner instruction because backups already exist on the server. This is recorded
+  as a disaster-recovery gap, not as completed offsite protection.

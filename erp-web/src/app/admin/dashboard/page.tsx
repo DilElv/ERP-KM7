@@ -16,6 +16,10 @@ import CmsMediaLibrary from './cms-media-library';
 import LandingCmsPanel from './landing-cms-panel';
 import CmsGlobalEditor from './cms-global-editor';
 import AdminSidebar from './admin-sidebar';
+import type { LedgerTrendPoint } from './revenue-trend-chart';
+import DashboardTable from './dashboard-table';
+import DashboardOverview from './dashboard-overview';
+import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL } from './dashboard-labels';
 import { adminTabMeta, type AdminTab } from './admin-nav';
 import { Badge, Button, Card, EmptyState, KpiCard, QuickAction, SectionHeader } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -191,21 +195,6 @@ interface BookingInstallmentInfo {
   name: string;
 }
 
-const BOOKING_STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Menunggu',
-  PAID: 'Terkonfirmasi',
-  CANCELLED: 'Dibatalkan',
-  EXPIRED: 'Kedaluwarsa',
-};
-
-const PAYMENT_STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Belum dibayar',
-  PAID: 'Lunas',
-  FAILED: 'Gagal',
-  EXPIRED: 'Kedaluwarsa',
-  CANCELLED: 'Dibatalkan',
-};
-
 const BOOKINGS_PER_PAGE = 6;
 
 const bookingStatusClass = (status: string) =>
@@ -272,6 +261,7 @@ export default function AdminDashboardPage() {
   const [recentTransactions, setRecentTransactions] = useState<TransactionExportRow[]>([]);
   const [financeSummary, setFinanceSummary] = useState<FinanceSummary | null>(null);
   const [cashLedgers, setCashLedgers] = useState<CashLedgerRow[]>([]);
+  const [ledgerTrend, setLedgerTrend] = useState<LedgerTrendPoint[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [newExpense, setNewExpense] = useState({
     kategori: 'OPERASIONAL',
@@ -340,7 +330,13 @@ export default function AdminDashboardPage() {
         ledgerQuery = `start=${iso(start)}&end=${iso(end)}`;
       }
 
-      const [calRes, sumRes, txRes, expRes, bookRes, holRes, ledgerRes] = await Promise.all([
+      // Grafik tren selalu memakai jendela 7 hari yang berakhir di tanggal
+      // operasional aktif, terlepas dari periode KPI yang dipilih.
+      const trendEnd = new Date(`${date}T00:00:00.000Z`);
+      const trendStart = new Date(trendEnd.getTime() - 6 * 86_400_000);
+      const trendQuery = `start=${trendStart.toISOString().slice(0, 10)}&end=${date}`;
+
+      const [calRes, sumRes, txRes, expRes, bookRes, holRes, ledgerRes, trendRes] = await Promise.all([
         fetch(`/api/v1/calendar?date=${date}`),
         fetch(`/api/v1/analytics/summary?${summaryQuery}`),
         fetch(`/api/v1/analytics/transactions?date=${date}`),
@@ -348,6 +344,7 @@ export default function AdminDashboardPage() {
         fetch(`/api/v1/bookings?scope=admin&date=${date}`),
         fetch(`/api/v1/holidays`),
         fetch(`/api/v1/analytics/ledgers?${ledgerQuery}`),
+        fetch(`/api/v1/analytics/ledgers?${trendQuery}`),
       ]);
       const cal = await calRes.json();
       const sum = await sumRes.json();
@@ -356,6 +353,7 @@ export default function AdminDashboardPage() {
       const book = await bookRes.json();
       const hol = await holRes.json();
       const led = await ledgerRes.json();
+      const trend = await trendRes.json();
 
       const toSlots = (arr: ApiSlot[]): SlotData[] =>
         arr.map((s) => ({ hour: s.hour, status: s.status, bookedBy: s.bookedBy, price: s.price }));
@@ -373,6 +371,7 @@ export default function AdminDashboardPage() {
       if (book?.success) setAdminBookings(book.bookings as AdminBookingRow[]);
       if (hol?.success) setHolidays(hol.rows as HolidayRow[]);
       if (led?.success) setCashLedgers(led.ledgers as CashLedgerRow[]);
+      if (trend?.success) setLedgerTrend((trend.trend || []) as LedgerTrendPoint[]);
     } finally {
       setIsLoading(false);
     }
@@ -1256,299 +1255,38 @@ export default function AdminDashboardPage() {
         
         {/* TAB DASHBOARD: ringkasan operasional & laporan singkat */}
         {activeTab === 'DASHBOARD' && (
-          <div className="space-y-4">
-            <div className="km7-premium-card rounded-3xl p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="km7-eyebrow">Pusat kendali hari ini</p><h2 className="mt-1 text-xl font-extrabold tracking-[-0.035em] text-on-surface">Ringkasan Operasional</h2>
-                  <p className="mt-0.5 text-xs text-on-surface-variant">
-                    {new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('id-ID', {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                      timeZone: 'UTC',
-                    })}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1 rounded-lg border border-outline-variant p-1">
-                    <button
-                      type="button"
-                      onClick={() => shiftSelectedDate(-1)}
-                      aria-label="Hari sebelumnya"
-                      className="rounded-md p-1.5 text-on-surface-variant hover:bg-surface-container"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDate(todayISO())}
-                      className="rounded-md px-2.5 py-1.5 text-[11px] font-bold text-on-surface hover:bg-surface-container"
-                    >
-                      Hari ini
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => shiftSelectedDate(1)}
-                      aria-label="Hari berikutnya"
-                      className="rounded-md p-1.5 text-on-surface-variant hover:bg-surface-container"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1 rounded-lg bg-surface-container p-1">
-                    {([
-                      { key: 'DAILY', label: 'Harian' },
-                      { key: 'WEEKLY', label: '7 Hari' },
-                      { key: 'MONTHLY', label: 'Bulan Ini' },
-                    ] as const).map((period) => (
-                      <button
-                        key={period.key}
-                        type="button"
-                        onClick={() => setSummaryPeriod(period.key)}
-                        className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
-                          summaryPeriod === period.key
-                            ? 'bg-secondary text-on-secondary'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                        }`}
-                      >
-                        {period.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <KpiCard
-                label="Omzet"
-                icon="payments"
-                tone="emerald"
-                loading={isLoading}
-                value={`Rp ${grandTotalRev.toLocaleString('id-ID')}`}
-                hint={`${periodLabel} · Booking Rp ${totalBookingRev.toLocaleString('id-ID')} · ${bookingCount} transaksi lunas`}
-              />
-              <KpiCard
-                label="Kas Lapangan"
-                icon="stadium"
-                tone="forest"
-                loading={isLoading}
-                value={
-                  <span className={cn((lapanganLedger?.net ?? 0) < 0 && 'text-error')}>
-                    Rp {(lapanganLedger?.net ?? 0).toLocaleString('id-ID')}
-                  </span>
-                }
-                hint={`Masuk Rp ${(lapanganLedger?.income ?? 0).toLocaleString('id-ID')} · Keluar Rp ${(lapanganLedger?.expense ?? 0).toLocaleString('id-ID')}`}
-              />
-              <KpiCard
-                label="Kas Parkir"
-                icon="local_parking"
-                tone="amber"
-                loading={isLoading}
-                value={
-                  <span className={cn((parkirLedger?.net ?? 0) < 0 && 'text-error')}>
-                    Rp {(parkirLedger?.net ?? 0).toLocaleString('id-ID')}
-                  </span>
-                }
-                hint={`Masuk Rp ${(parkirLedger?.income ?? 0).toLocaleString('id-ID')} · Keluar Rp ${(parkirLedger?.expense ?? 0).toLocaleString('id-ID')}`}
-              />
-              <KpiCard
-                label="Okupansi Lapangan"
-                icon="sports_soccer"
-                tone="sky"
-                loading={isLoading}
-                value={`${occupancyPct}% terisi`}
-                hint={`Lapangan A ${bookedA} slot · Lapangan B ${bookedB} slot · Saldo bersih Rp ${netBalance.toLocaleString('id-ID')}`}
-              />
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-3">
-              <div className="rounded-2xl border border-outline-variant bg-white p-5 xl:col-span-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-on-surface">Komposisi Pendapatan</h3>
-                    <p className="text-[11px] text-on-surface-variant">{periodLabel}</p>
-                  </div>
-                  <span className="material-symbols-outlined text-secondary">donut_large</span>
-                </div>
-                <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-                  <div
-                    className="relative h-44 w-44 shrink-0 rounded-full"
-                    style={{ background: revenueGradient }}
-                    role="img"
-                    aria-label={`Total pendapatan Rp ${revenueChartTotal.toLocaleString('id-ID')}`}
-                  >
-                    <div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-white text-center">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">
-                        Total
-                      </span>
-                      <span className="text-lg font-extrabold text-on-surface">
-                        Rp {revenueChartTotal.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="w-full space-y-3">
-                    {revenueSegments.length === 0 ? (
-                      <p className="rounded-lg bg-surface-container px-3 py-4 text-center text-xs text-on-surface-variant">
-                        Belum ada pendapatan pada periode ini.
-                      </p>
-                    ) : (
-                      revenueSegments.map((segment) => (
-                        <div key={segment.label}>
-                          <div className="flex items-center justify-between gap-3 text-xs">
-                            <span className="flex items-center gap-2 font-semibold text-on-surface">
-                              <span
-                                className="h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: segment.color }}
-                              />
-                              {segment.label}
-                            </span>
-                            <span className="font-mono font-bold text-on-surface">
-                              Rp {segment.value.toLocaleString('id-ID')}
-                            </span>
-                          </div>
-                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-container">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${revenueChartTotal ? (segment.value / revenueChartTotal) * 100 : 0}%`,
-                                backgroundColor: segment.color,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-outline-variant bg-white p-5">
-                <h3 className="text-sm font-extrabold text-on-surface">Status Booking</h3>
-                <p className="text-[11px] text-on-surface-variant">Berdasarkan tanggal terpilih</p>
-                <div className="mt-4 space-y-3">
-                  {[
-                    { key: 'PAID', label: 'Lunas', color: 'bg-secondary', value: bookingStatusCounts.PAID },
-                    { key: 'PENDING', label: 'Menunggu', color: 'bg-tertiary', value: bookingStatusCounts.PENDING },
-                    { key: 'CANCELLED', label: 'Dibatalkan', color: 'bg-slate-400', value: bookingStatusCounts.CANCELLED },
-                  ].map((status) => {
-                    const total = Math.max(adminBookings.length, 1);
-                    return (
-                      <div key={status.key}>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-on-surface">{status.label}</span>
-                          <span className="font-mono font-bold text-on-surface">{status.value}</span>
-                        </div>
-                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-container">
-                          <div
-                            className={`h-full rounded-full ${status.color}`}
-                            style={{ width: `${(status.value / total) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-5 rounded-xl bg-surface-container p-3 text-[11px] text-on-surface-variant">
-                  Total booking: <strong className="text-on-surface">{adminBookings.length}</strong> · Transaksi:{' '}
-                  <strong className="text-on-surface">{recentTransactions.length}</strong> · Pengeluaran:{' '}
-                  <strong className="text-on-surface">{expenses.length}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              {[
-                { label: 'Lapangan A', booked: bookedA, total: totalSlotsA, pct: occupancyA, tone: 'bg-secondary' },
-                { label: 'Lapangan B', booked: bookedB, total: totalSlotsB, pct: occupancyB, tone: 'bg-primary' },
-              ].map((field) => (
-                <div key={field.label} className="rounded-2xl border border-outline-variant bg-white p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-extrabold text-on-surface">{field.label}</h3>
-                    <span className="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface-variant">
-                      {field.booked} / {field.total} slot
-                    </span>
-                  </div>
-                  <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-surface-container">
-                    <div className={`h-full rounded-full ${field.tone}`} style={{ width: `${field.pct}%` }} />
-                  </div>
-                  <p className="mt-2 text-xs text-on-surface-variant">{field.pct}% terisi pada tanggal terpilih.</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-3">
-              <Card className="p-4 sm:p-5 xl:col-span-2">
-                <SectionHeader
-                  eyebrow="Jadwal terpilih"
-                  title="Booking Hari Ini"
-                  description={`${todayBookings.length} booking pada tanggal operasional aktif.`}
-                  icon="confirmation_number"
-                  action={
-                    <Button variant="secondary" size="sm" onClick={() => setActiveTab('CALENDAR')}>
-                      <span className="material-symbols-outlined text-[16px]">calendar_month</span>
-                      Buka jadwal
-                    </Button>
-                  }
-                />
-                <div className="mt-4 space-y-2">
-                  {todayBookings.length === 0 ? (
-                    <EmptyState
-                      icon="event_busy"
-                      title="Belum ada booking"
-                      description="Booking yang masuk pada tanggal ini akan muncul di sini."
-                      className="py-8"
-                    />
-                  ) : (
-                    todayBookings.slice(0, 5).map((booking) => (
-                      <div
-                        key={booking.id}
-                        className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-container/40 px-3 py-2.5"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-strong shadow-sm">
-                          <span className="material-symbols-outlined text-[17px]">sports_soccer</span>
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-extrabold text-ink">
-                            {booking.customerName} · {booking.fieldName}
-                          </p>
-                          <p className="text-[11px] text-muted">
-                            {String(booking.startHour).padStart(2, '0')}:00–{String(booking.endHour).padStart(2, '0')}:00 · {booking.bookingCode}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge tone={booking.status === 'PAID' ? 'success' : booking.status === 'PENDING' ? 'warning' : 'neutral'}>
-                            {BOOKING_STATUS_LABEL[booking.status] ?? booking.status}
-                          </Badge>
-                          <span className="text-xs font-extrabold text-ink">
-                            Rp {booking.totalAmount.toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </Card>
-
-              <Card className="p-4 sm:p-5">
-                <SectionHeader
-                  eyebrow="Pintasan"
-                  title="Aksi Cepat"
-                  description="Tugas yang paling sering dilakukan admin."
-                  icon="bolt"
-                />
-                <div className="mt-4 space-y-2">
-                  <QuickAction icon="add_circle" title="Tambah Booking" description="Catat booking manual" onClick={() => setActiveTab('CALENDAR')} />
-                  <QuickAction icon="calendar_month" title="Kelola Jadwal" description="Blokir atau buka slot" onClick={() => setActiveTab('CALENDAR')} tone="forest" />
-                  <QuickAction icon="payments" title="Input Keuangan" description="Catat pemasukan/pengeluaran" onClick={() => setActiveTab('FINANCE')} tone="amber" />
-                  <QuickAction icon="badge" title="Kelola Karyawan" description="Shift dan absensi tim" onClick={() => setActiveTab('HRIS')} tone="sky" />
-                  <QuickAction icon="palette" title="Akses CMS" description="Ubah konten company profile" onClick={() => setActiveTab('LANDING_CMS')} tone="slate" />
-                </div>
-              </Card>
-            </div>
-          </div>
+          <DashboardOverview
+            selectedDate={selectedDate}
+            summaryPeriod={summaryPeriod}
+            isLoading={isLoading}
+            onShiftDate={shiftSelectedDate}
+            onToday={() => setSelectedDate(todayISO())}
+            onPeriodChange={setSummaryPeriod}
+            onOpenTab={setActiveTab}
+            grandTotalRev={grandTotalRev}
+            periodLabel={periodLabel}
+            totalBookingRev={totalBookingRev}
+            bookingCount={bookingCount}
+            lapanganLedger={lapanganLedger}
+            parkirLedger={parkirLedger}
+            occupancyPct={occupancyPct}
+            bookedA={bookedA}
+            bookedB={bookedB}
+            totalSlotsA={totalSlotsA}
+            totalSlotsB={totalSlotsB}
+            occupancyA={occupancyA}
+            occupancyB={occupancyB}
+            netBalance={netBalance}
+            revenueSegments={revenueSegments}
+            revenueChartTotal={revenueChartTotal}
+            revenueGradient={revenueGradient}
+            bookingStatusCounts={bookingStatusCounts}
+            bookingTotal={adminBookings.length}
+            transactionCount={recentTransactions.length}
+            expenseCount={expenses.length}
+            todayBookings={todayBookings}
+            ledgerTrend={ledgerTrend}
+          />
         )}
 
         {/* TAB 1: ADVANCED CALENDAR WITH COLOR CODING */}
@@ -1983,8 +1721,7 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] text-left text-xs">
+                <DashboardTable minWidth={980}>
                     <thead className="border-b border-outline-variant bg-surface-container text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
                       <tr>
                         <th className="px-4 py-3">Kode / Lapangan</th>
@@ -2308,8 +2045,7 @@ export default function AdminDashboardPage() {
                         </React.Fragment>
                       ))}
                     </tbody>
-                  </table>
-                </div>
+                </DashboardTable>
               )}
 
               {filteredBookings.length > 0 && (
@@ -2666,8 +2402,7 @@ export default function AdminDashboardPage() {
             </form>
 
             {/* Tabel pengeluaran */}
-            <div className="overflow-x-auto rounded-xl border border-outline-variant/20">
-              <table className="w-full text-left text-xs">
+            <DashboardTable containerClassName="rounded-xl border border-outline-variant/20">
                 <thead className="bg-surface-container text-on-surface-variant uppercase text-[11px] font-semibold border-b border-outline-variant/20">
                   <tr>
                     <th className="px-4 py-3">Tanggal</th>
@@ -2815,8 +2550,7 @@ export default function AdminDashboardPage() {
                     )
                   )}
                 </tbody>
-              </table>
-            </div>
+            </DashboardTable>
 
             {/* Grafik ringkas arus kas (hanya jika ada data) */}
             {(recentTransactions.length > 0 || expenses.length > 0) && (
@@ -2922,8 +2656,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[860px] text-left text-xs">
+              <DashboardTable minWidth={860}>
                   <thead className="border-b border-outline-variant bg-surface-container text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
                     <tr>
                       <th className="px-4 py-3">Tanggal</th>
@@ -2986,8 +2719,7 @@ export default function AdminDashboardPage() {
                       ))
                     )}
                   </tbody>
-                </table>
-              </div>
+              </DashboardTable>
 
               {filteredTransactions.length > TX_PER_PAGE && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant px-4 py-3">
@@ -3466,8 +3198,7 @@ export default function AdminDashboardPage() {
               </a>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-outline-variant/20">
-              <table className="w-full text-left text-xs">
+            <DashboardTable containerClassName="rounded-xl border border-outline-variant/20">
                 <thead className="bg-surface-container text-on-surface-variant uppercase text-[11px] font-semibold border-b border-outline-variant/20">
                   <tr>
                     <th className="px-4 py-3">Waktu</th>
@@ -3514,8 +3245,7 @@ export default function AdminDashboardPage() {
                     ))
                   )}
                 </tbody>
-              </table>
-            </div>
+            </DashboardTable>
 
             <SecurityPanel />
           </div>

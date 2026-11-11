@@ -495,18 +495,18 @@ export default function EmployeePortalPage() {
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#0B8A66]">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#0B8A66]">
             <span className="material-symbols-outlined">sports_soccer</span>
           </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-extrabold text-base tracking-tight text-[#10231B]">Portal Karyawan KM7</h1>
-              <span className="rounded-full bg-[#E8F7F1] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#087354]">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-sm font-extrabold tracking-tight text-[#10231B] sm:text-base">Portal Karyawan KM7</h1>
+              <span className="hidden shrink-0 rounded-full bg-[#E8F7F1] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#087354] sm:inline-flex">
                 Karyawan
               </span>
             </div>
-            <p className="text-xs text-on-surface-variant">
+            <p className="truncate text-xs text-on-surface-variant">
               {loading
                 ? 'Memuat…'
                 : profile
@@ -518,10 +518,12 @@ export default function EmployeePortalPage() {
 
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-error"
+          aria-label="Keluar"
+          title="Keluar"
+          className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-error"
         >
           <span className="material-symbols-outlined text-sm">logout</span>
-          <span>Keluar</span>
+          <span className="hidden sm:inline">Keluar</span>
         </button>
         </div>
       </header>
