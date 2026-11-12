@@ -6,6 +6,27 @@ const text = (max: number) => z.string().trim().max(max);
 
 const base = z.object({ id, isVisible: z.boolean().default(true) });
 
+/** Google Maps embed yang diizinkan: hanya host Google dan path embed resmi. */
+export function isAllowedMapsEmbed(value: string): boolean {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return false;
+    if (!['www.google.com', 'google.com', 'maps.google.com'].includes(url.hostname)) return false;
+    return url.pathname.startsWith('/maps/embed')
+      || (url.pathname === '/maps' && url.searchParams.get('output') === 'embed');
+  } catch {
+    return false;
+  }
+}
+
+/** URL embed aman; bila tidak diisi, bangun dari alamat/judul (bukan HTML mentah). */
+export function googleMapsEmbedUrl(input: { embedUrl?: string; address?: string; title?: string }): string {
+  if (input.embedUrl && isAllowedMapsEmbed(input.embedUrl)) return input.embedUrl;
+  const query = (input.address || input.title || '').trim();
+  return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
+}
+
 export const cmsSectionSchema = z.discriminatedUnion('type', [
   base.extend({
     type: z.literal('HERO'),
@@ -40,6 +61,31 @@ export const cmsSectionSchema = z.discriminatedUnion('type', [
       ctaLabel: text(48),
       ctaHref: href,
       limit: z.coerce.number().int().min(1).max(48).default(12),
+    }),
+  }),
+  base.extend({
+    type: z.literal('VIDEO'),
+    config: z.object({
+      eyebrow: text(80),
+      title: text(140),
+      description: text(360),
+      videoUrl: href,
+      posterUrl: href.optional(),
+      caption: text(180),
+      aspect: z.enum(['16:9', '9:16', '1:1']).default('16:9'),
+    }),
+  }),
+  base.extend({
+    type: z.literal('MAP'),
+    config: z.object({
+      title: text(140),
+      description: text(360),
+      address: text(240),
+      mapsUrl: href,
+      embedUrl: z.string().trim().max(600).refine(
+        (value) => value === '' || isAllowedMapsEmbed(value),
+        'Embed map harus URL https://www.google.com/maps/embed yang valid.'
+      ).default(''),
     }),
   }),
 ]);

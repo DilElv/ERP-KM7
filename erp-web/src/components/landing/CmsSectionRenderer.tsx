@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { CmsDocument } from '@/lib/cms/document';
+import { googleMapsEmbedUrl } from '@/lib/cms/document';
 import { isSafeCmsUrl } from '@/lib/cms/url';
 
 const safe = (url: string | undefined) => url && isSafeCmsUrl(url) ? url : '';
@@ -39,6 +40,17 @@ export function CmsSectionRenderer({ document }: { document: CmsDocument }) {
     if (section.type === 'REVIEWS') {
       const c = section.config;
       return <section key={section.id} className="bg-white px-5 py-14"><div className="mx-auto max-w-3xl text-center"><p className="text-xs font-bold text-brand-emerald">{c.eyebrow}</p><h2 className="mt-2 text-3xl font-bold">{c.title}</h2>{c.description && <p className="mt-3 text-muted">{c.description}</p>}<p className="mt-5 rounded-xl bg-surface-container p-4 text-xs text-muted">Ulasan publik hanya berasal dari ulasan pelanggan berstatus APPROVED di database. Pratinjau ini tidak menampilkan testimoni contoh.</p>{safe(c.ctaHref) && c.ctaLabel && <Link href={c.ctaHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-emerald p-3 text-white">{c.ctaLabel}</Link>}</div></section>;
+    }
+    if (section.type === 'VIDEO') {
+      const c = section.config;
+      const src = safe(c.videoUrl);
+      const poster = safe(c.posterUrl);
+      const ratio = c.aspect === '9:16' ? 'aspect-[9/16] max-w-sm mx-auto' : c.aspect === '1:1' ? 'aspect-square max-w-2xl mx-auto' : 'aspect-video';
+      return <section key={section.id} className="bg-brand-deep px-5 py-14 text-white"><div className="mx-auto max-w-5xl"><p className="text-xs font-bold text-brand-lime">{c.eyebrow}</p><h2 className="mt-2 text-3xl font-bold">{c.title}</h2>{c.description && <p className="mt-3 text-white/80">{c.description}</p>}<div className={`mt-7 overflow-hidden rounded-2xl bg-black ${ratio}`}>{src ? <video className="h-full w-full" controls playsInline preload="metadata" poster={poster || undefined}><source src={src} /></video> : <div className="flex h-full min-h-56 items-center justify-center p-6 text-sm text-white/70">Video belum diunggah.</div>}</div>{c.caption && <p className="mt-3 text-center text-xs text-white/70">{c.caption}</p>}</div></section>;
+    }
+    if (section.type === 'MAP') {
+      const c = section.config;
+      return <section key={section.id} className="bg-white px-5 py-14"><div className="mx-auto max-w-6xl"><h2 className="text-3xl font-bold">{c.title}</h2>{c.description && <p className="mt-2 text-muted">{c.description}</p>}<div className="mt-7 overflow-hidden rounded-2xl border"><iframe src={googleMapsEmbedUrl(c)} title={c.title || 'Lokasi KM7'} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className="h-[420px] w-full" /></div><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted">{c.address}</p>{safe(c.mapsUrl) && <Link href={c.mapsUrl} className="inline-flex min-h-11 items-center rounded-xl bg-brand-emerald px-4 text-sm font-bold text-white">Buka di Google Maps</Link>}</div></div></section>;
     }
     return null;
   })}</div>;

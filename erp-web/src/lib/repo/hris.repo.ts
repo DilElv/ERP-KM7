@@ -194,6 +194,50 @@ export async function updateEmployee(
   return view!;
 }
 
+/**
+ * Hapus permanen karyawan yang belum memiliki riwayat HRIS.
+ *
+ * Karyawan dengan shift/absensi/payroll atau akun ADMIN sengaja ditolak agar
+ * jejak penggajian dan akses admin tidak hilang. UI menawarkan Nonaktifkan
+ * sebagai alternatif untuk karyawan yang sudah memiliki riwayat.
+ */
+export async function deleteEmployeePermanently(
+  id: string
+): Promise<{ nama: string }> {
+  const employee = await prisma.employee.findUnique({
+    where: { id },
+    include: {
+      user: { select: { id: true, fullName: true, role: true } },
+      _count: { select: { shifts: true, attendances: true, payrolls: true } },
+    },
+  });
+  if (!employee) {
+    const err = new Error('Karyawan tidak ditemukan.');
+    (err as Error & { code?: string }).code = 'EMPLOYEE_NOT_FOUND';
+    throw err;
+  }
+  if (employee.user.role === 'ADMIN') {
+    const err = new Error('Akun admin tidak dapat dihapus dari HRIS.');
+    (err as Error & { code?: string }).code = 'EMPLOYEE_IS_ADMIN';
+    throw err;
+  }
+  const history =
+    employee._count.shifts + employee._count.attendances + employee._count.payrolls;
+  if (history > 0) {
+    const err = new Error(
+      `${employee.user.fullName} memiliki riwayat shift/absensi/payroll sehingga tidak dapat dihapus permanen. Gunakan Nonaktifkan.`
+    );
+    (err as Error & { code?: string }).code = 'EMPLOYEE_HAS_HISTORY';
+    throw err;
+  }
+
+  await prisma.$transaction([
+    prisma.employee.delete({ where: { id } }),
+    prisma.user.delete({ where: { id: employee.userId } }),
+  ]);
+  return { nama: employee.user.fullName };
+}
+
 /** Atur shift karyawan pada satu tanggal (buat/perbarui). */
 export async function setShift(
   employeeId: string,
@@ -220,8 +264,25 @@ export async function setShift(
 
 /** Hapus shift karyawan pada satu tanggal. Gagal bila shift sudah punya absensi. */
 export async function deleteShift(employeeId: string, date: string): Promise<number> {
-  const result = await prisma.shift.deleteMany({
+  const shifts = await prisma.shift.findMany({
     where: { employeeId, shiftDate: toDbDate(date) },
+    select: { id: true },
+  });
+  if (shifts.length === 0) return 0;
+
+  // FK attendance.shiftId memakai ON DELETE SET NULL, jadi deleteMany tidak
+  // otomatis gagal. Cek eksplisit agar absensi tidak kehilangan relasi shift.
+  const attendanceCount = await prisma.attendance.count({
+    where: { shiftId: { in: shifts.map((shift) => shift.id) } },
+  });
+  if (attendanceCount > 0) {
+    const err = new Error('Shift sudah memiliki absensi sehingga tidak bisa dihapus.');
+    (err as Error & { code?: string }).code = 'SHIFT_HAS_ATTENDANCE';
+    throw err;
+  }
+
+  const result = await prisma.shift.deleteMany({
+    where: { id: { in: shifts.map((shift) => shift.id) } },
   });
   return result.count;
 }

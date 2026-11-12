@@ -147,7 +147,7 @@ export async function DELETE(req: Request) {
     });
   } catch (err: any) {
     // Shift yang sudah direferensikan absensi tidak boleh hilang (jejak HRIS).
-    if (err?.code === 'P2003') {
+    if (err?.code === 'P2003' || err?.code === 'SHIFT_HAS_ATTENDANCE') {
       return NextResponse.json(
         { success: false, message: 'Shift sudah memiliki absensi sehingga tidak bisa dihapus.' },
         { status: 409 }

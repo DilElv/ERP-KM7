@@ -8,9 +8,20 @@ export const mediaMetadataSchema = z.object({
 });
 export const mediaRegistrationSchema = mediaMetadataSchema.extend({
   url: cmsHrefSchema.refine(url => url.length > 0),
-  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-  sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']),
+  sizeBytes: z.number().int().positive(),
   provider: z.string().max(40).default('local'),
+}).superRefine((value, ctx) => {
+  const max = value.mimeType.startsWith('video/') ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+  if (value.sizeBytes > max) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['sizeBytes'],
+      message: value.mimeType.startsWith('video/')
+        ? 'Ukuran video maksimal 20 MB.'
+        : 'Ukuran gambar maksimal 5 MB.',
+    });
+  }
 });
 
 /** Compare JSON values rather than substrings (URLs can contain escaped characters). */

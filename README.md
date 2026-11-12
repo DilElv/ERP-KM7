@@ -64,8 +64,13 @@ $env:E2E_ADMIN_PASSWORD="..."
 $env:E2E_EMPLOYEE_EMAIL="..."
 $env:E2E_EMPLOYEE_PASSWORD="..."
 $env:E2E_ALLOW_MUTATIONS="true"
+$env:E2E_ALLOW_PAYMENT_MUTATIONS="true"
 npm run test:e2e
 ```
+
+`E2E_ALLOW_PAYMENT_MUTATIONS=true` menjalankan uji booking manual, verifikasi
+DP, pelunasan, dan reversal ledger. Uji ini hanya untuk staging dan wajib
+dibersihkan setelahnya.
 
 Staging berjalan sebagai service `km7-erp-staging` di `127.0.0.1:3189` dengan
 database `km7_erp_staging` terpisah. Akses dari laptop memakai SSH tunnel

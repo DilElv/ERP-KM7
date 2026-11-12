@@ -30,8 +30,19 @@ const EXT_BY_MIME: Record<string, string> = {
 /** MIME gambar yang diterima. */
 export const ALLOWED_IMAGE_MIMES = Object.keys(EXT_BY_MIME);
 
-/** Batas ukuran unggahan (5 MB). */
+/** Batas ukuran unggahan gambar (5 MB). */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+const VIDEO_EXT_BY_MIME: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+};
+
+/** MIME video CMS yang diterima. */
+export const ALLOWED_VIDEO_MIMES = Object.keys(VIDEO_EXT_BY_MIME);
+
+/** Batas video terpisah; tidak menaikkan batas gambar 5 MB. */
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
 /** Favicon lebih kecil dan memiliki format tambahan yang tervalidasi. */
 export const MAX_FAVICON_BYTES = 512 * 1024;
@@ -101,6 +112,29 @@ export function buildFileName(mime: string): string {
   return `${randomUUID()}.${ext}`;
 }
 
+/** Validasi signature video; MIME dari browser tidak boleh dipercaya sendiri. */
+export function hasValidVideoSignature(data: Buffer, mime: string): boolean {
+  if (mime === 'video/mp4') {
+    return data.length >= 12 && data.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  if (mime === 'video/webm') {
+    return (
+      data.length >= 4 &&
+      data[0] === 0x1a &&
+      data[1] === 0x45 &&
+      data[2] === 0xdf &&
+      data[3] === 0xa3
+    );
+  }
+  return false;
+}
+
+/** Nama berkas video acak + aman (ekstensi dari MIME, bukan dari user). */
+export function buildVideoFileName(mime: string): string {
+  const ext = VIDEO_EXT_BY_MIME[mime] ?? 'bin';
+  return `${randomUUID()}.${ext}`;
+}
+
 /** Simpan gambar, kembalikan URL publiknya. */
 export async function storeImage(
   data: Buffer,
@@ -112,4 +146,17 @@ export async function storeImage(
     return uploadToCloudinary(cfg, data, buildFileName(mime), mime, subdir);
   }
   return saveToLocalDisk(subdir, buildFileName(mime), data);
+}
+
+/** Simpan video CMS, kembalikan URL publiknya. */
+export async function storeVideo(
+  data: Buffer,
+  mime: string,
+  subdir = 'landing'
+): Promise<string> {
+  if (currentStorageProvider() === 'cloudinary') {
+    const cfg = cloudinaryFromEnv()!;
+    return uploadToCloudinary(cfg, data, buildVideoFileName(mime), mime, subdir, 'video');
+  }
+  return saveToLocalDisk(subdir, buildVideoFileName(mime), data);
 }

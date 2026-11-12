@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { clientIp, getActor, requireAdminAccess } from '@/lib/auth';
-import { updateEmployee } from '@/lib/repo/hris.repo';
+import { updateEmployee, deleteEmployeePermanently } from '@/lib/repo/hris.repo';
 import { recordAudit } from '@/lib/repo/audit.repo';
 
 /**
@@ -44,15 +44,38 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 }
 
 /**
- * Soft delete: jejak shift/absensi dan transaksi karyawan tidak dihapus.
- * Akun serta profil dibuat nonaktif dan masih dapat diaktifkan kembali Admin.
+ * DELETE /api/v1/hris/employees/:id
+ * Default: soft delete (nonaktifkan). `?permanent=true`: hapus permanen hanya
+ * bila belum ada riwayat shift/absensi/payroll dan akun bukan ADMIN.
  */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireAdminAccess(req);
   if (denied) return denied;
 
+  const url = new URL(req.url);
+  const permanent = url.searchParams.get('permanent') === 'true';
+
   try {
     const { id } = await params;
+    if (permanent) {
+      const employee = await deleteEmployeePermanently(id);
+      const actor = await getActor(req);
+      await recordAudit({
+        action: 'EMPLOYEE_DELETE',
+        entity: 'employee',
+        entityId: id,
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        ip: clientIp(req),
+        metadata: { nama: employee.nama, mode: 'permanent' },
+      });
+      return NextResponse.json({
+        success: true,
+        message: `${employee.nama} dihapus permanen.`,
+      });
+    }
+
     const employee = await updateEmployee(id, { status: 'INACTIVE' });
     const actor = await getActor(req);
     await recordAudit({
@@ -67,6 +90,22 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     });
     return NextResponse.json({ success: true, employee, message: `${employee.nama} dinonaktifkan. Riwayat tetap tersimpan.` });
   } catch (err: any) {
+    const code = err?.code as string | undefined;
+    if (code === 'EMPLOYEE_NOT_FOUND') {
+      return NextResponse.json({ success: false, message: err.message }, { status: 404 });
+    }
+    if (code === 'EMPLOYEE_HAS_HISTORY' || code === 'EMPLOYEE_IS_ADMIN' || code === 'P2003') {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            code === 'P2003'
+              ? 'Karyawan masih terhubung dengan data lain sehingga tidak dapat dihapus permanen. Gunakan Nonaktifkan.'
+              : err.message,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ success: false, message: err.message }, { status: 400 });
   }
 }

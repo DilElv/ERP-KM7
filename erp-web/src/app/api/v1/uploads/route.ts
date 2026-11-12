@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import {
   ALLOWED_IMAGE_MIMES,
+  ALLOWED_VIDEO_MIMES,
   hasValidImageSignature,
+  hasValidVideoSignature,
   MAX_UPLOAD_BYTES,
+  MAX_VIDEO_BYTES,
   currentStorageProvider,
   storeImage,
+  storeVideo,
 } from '@/lib/storage';
 
 export const runtime = 'nodejs';
@@ -41,10 +45,41 @@ export async function POST(req: Request) {
     }
 
     const mime = file.type;
-    if (!ALLOWED_IMAGE_MIMES.includes(mime)) {
+    const isVideo = ALLOWED_VIDEO_MIMES.includes(mime);
+    if (!isVideo && !ALLOWED_IMAGE_MIMES.includes(mime)) {
       return NextResponse.json(
-        { success: false, message: 'Format harus JPG, PNG, atau WEBP.' },
+        { success: false, message: 'Format harus JPG, PNG, WEBP, MP4, atau WEBM.' },
         { status: 400 }
+      );
+    }
+
+    const requestedFolder = String(form.get('folder') ?? 'selfies');
+    const folder = ['expenses', 'payments', 'landing'].includes(requestedFolder) ? requestedFolder : 'selfies';
+
+    if (isVideo) {
+      if (role !== 'ADMIN' || folder !== 'landing') {
+        return NextResponse.json(
+          { success: false, message: 'Video hanya dapat diunggah Admin ke folder landing.' },
+          { status: 403 }
+        );
+      }
+      if (file.size > MAX_VIDEO_BYTES) {
+        return NextResponse.json(
+          { success: false, message: 'Ukuran video maksimal 20 MB.' },
+          { status: 400 }
+        );
+      }
+      const data = Buffer.from(await file.arrayBuffer());
+      if (!hasValidVideoSignature(data, mime)) {
+        return NextResponse.json(
+          { success: false, message: 'Isi berkas tidak sesuai dengan format video yang dipilih.' },
+          { status: 400 }
+        );
+      }
+      const url = await storeVideo(data, mime, 'landing');
+      return NextResponse.json(
+        { success: true, url, provider: currentStorageProvider() },
+        { status: 201 }
       );
     }
 
@@ -64,11 +99,9 @@ export async function POST(req: Request) {
     }
 
     // Folder dibatasi agar tidak bisa menulis ke lokasi sembarang.
-    const requestedFolder = String(form.get('folder') ?? 'selfies');
     if (requestedFolder === 'landing' && role !== 'ADMIN') {
       return NextResponse.json({ success: false, message: 'Aset landing hanya dapat diunggah Admin.' }, { status: 403 });
     }
-    const folder = ['expenses', 'payments', 'landing'].includes(requestedFolder) ? requestedFolder : 'selfies';
     const url = await storeImage(data, mime, folder);
 
     return NextResponse.json(

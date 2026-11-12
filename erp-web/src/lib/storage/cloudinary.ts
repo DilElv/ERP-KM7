@@ -37,7 +37,8 @@ export async function uploadToCloudinary(
   data: Buffer,
   filename: string,
   mime: string,
-  subdir = 'selfies'
+  subdir = 'selfies',
+  resourceType: 'image' | 'video' = 'image'
 ): Promise<string> {
   const timestamp = Math.floor(Date.now() / 1000);
   const folder = `${cfg.folder}/${subdir}`;
@@ -54,7 +55,7 @@ export async function uploadToCloudinary(
   form.append('folder', folder);
   form.append('signature', signature);
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`, {
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/${resourceType}/upload`, {
     method: 'POST',
     body: form,
   });

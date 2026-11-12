@@ -12,6 +12,7 @@ import { test } from 'node:test';
 const baseUrl = process.env.E2E_BASE_URL?.replace(/\/$/, '');
 const canRun = Boolean(baseUrl && process.env.E2E_ADMIN_EMAIL && process.env.E2E_ADMIN_PASSWORD && process.env.E2E_EMPLOYEE_EMAIL && process.env.E2E_EMPLOYEE_PASSWORD);
 const allowMutations = process.env.E2E_ALLOW_MUTATIONS === 'true';
+const allowPaymentMutations = process.env.E2E_ALLOW_PAYMENT_MUTATIONS === 'true';
 
 class SessionClient {
   private readonly cookies = new Map<string, string>();
@@ -226,4 +227,128 @@ test('E2E: clock-in dan clock-out akun QA', { skip: !canRun || !allowMutations }
   assert.equal(clockOut.status, 200);
   const clockOutBody = await clockOut.json() as { success?: boolean };
   assert.equal(clockOutBody.success, true);
+});
+
+test('E2E: DP, pelunasan, dan reversal pembayaran manual (staging saja)', {
+  skip: !canRun || !allowMutations || !allowPaymentMutations,
+}, async () => {
+  await ensureSessions();
+  const date = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  // Transaksi ledger dicatat pada waktu verifikasi (hari ini WIB), bukan tanggal booking.
+  const paymentDate = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  const suffix = String(Date.now()).slice(-7);
+  const created = await admin.request('/api/v1/bookings/manual', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      field: 'B',
+      date,
+      startHour: 9,
+      endHour: 11,
+      customerName: 'QA E2E Payment',
+      customerPhone: `0812${suffix}`,
+      note: 'E2E payment mutation; aman dibersihkan di staging',
+    }),
+  });
+  assert.equal(created.status, 201, 'booking manual QA harus dibuat');
+  const createdBody = await created.json() as { success?: boolean; bookingCode?: string };
+  assert.equal(createdBody.success, true);
+  const bookingCode = createdBody.bookingCode;
+  assert.ok(bookingCode, 'bookingCode harus dikembalikan');
+
+  const first = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`);
+  assert.equal(first.status, 200);
+  const firstBody = await first.json() as {
+    totalAmount: number;
+    remainingAmount: number;
+    installments: Array<{ id: string; kind: string; status: string; amount: number }>;
+  };
+  const dp = firstBody.installments.find((item) => item.kind === 'DP');
+  const settlement = firstBody.installments.find((item) => item.kind === 'SETTLEMENT');
+  assert.ok(dp, 'booking harus memiliki tahap DP');
+  assert.ok(settlement, 'booking harus memiliki tahap pelunasan');
+  assert.equal(firstBody.remainingAmount, firstBody.totalAmount);
+
+  const dpPaid = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/confirm-payment`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ paymentMethod: 'TRANSFER', paymentStage: 'DP', note: 'E2E DP' }),
+  });
+  assert.equal(dpPaid.status, 200);
+  const dpBody = await dpPaid.json() as { success?: boolean; installment?: { kind?: string; status?: string } };
+  assert.equal(dpBody.success, true);
+  assert.equal(dpBody.installment?.kind, 'DP');
+  assert.equal(dpBody.installment?.status, 'VERIFIED');
+
+  const afterDp = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`);
+  const afterDpBody = await afterDp.json() as {
+    remainingAmount: number;
+    installments: Array<{ id: string; kind: string; status: string }>;
+  };
+  assert.ok(afterDpBody.remainingAmount > 0, 'setelah DP masih ada sisa pelunasan');
+  const settlementAfterDp = afterDpBody.installments.find((item) => item.kind === 'SETTLEMENT');
+  assert.ok(settlementAfterDp);
+
+  const settled = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/confirm-payment`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ paymentMethod: 'TRANSFER', paymentStage: 'SETTLEMENT', note: 'E2E pelunasan' }),
+  });
+  assert.equal(settled.status, 200);
+  const settledBody = await settled.json() as { success?: boolean; installment?: { kind?: string; status?: string } };
+  assert.equal(settledBody.success, true);
+  assert.equal(settledBody.installment?.kind, 'SETTLEMENT');
+  assert.equal(settledBody.installment?.status, 'VERIFIED');
+
+  const afterSettlement = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`);
+  const afterSettlementBody = await afterSettlement.json() as {
+    remainingAmount: number;
+    installments: Array<{ id: string; kind: string; status: string }>;
+  };
+  assert.equal(afterSettlementBody.remainingAmount, 0, 'setelah pelunasan sisa harus nol');
+  assert.ok(afterSettlementBody.installments.every((item) => item.status === 'VERIFIED'));
+
+  const paidList = await admin.request(`/api/v1/bookings?scope=admin&date=${date}`);
+  assert.equal(paidList.status, 200);
+  const paidListBody = await paidList.json() as { bookings?: Array<{ bookingCode: string; status: string }> };
+  assert.equal(paidListBody.bookings?.find((booking) => booking.bookingCode === bookingCode)?.status, 'PAID');
+
+  const ledger = await admin.request(`/api/v1/analytics/transactions?date=${paymentDate}`);
+  assert.equal(ledger.status, 200);
+  const ledgerBody = await ledger.json() as { rows?: Array<{ Deskripsi: string; Nominal: number }> };
+  assert.ok(
+    ledgerBody.rows?.some((row) => row.Deskripsi.includes(bookingCode!) && row.Nominal > 0),
+    'verifikasi DP/pelunasan harus membuat baris pemasukan ledger'
+  );
+
+  const voided = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      installmentId: settlementAfterDp!.id,
+      action: 'VOID',
+      note: 'E2E reversal pelunasan',
+    }),
+  });
+  assert.equal(voided.status, 200);
+  const voidedBody = await voided.json() as { success?: boolean };
+  assert.equal(voidedBody.success, true);
+
+  const afterVoid = await admin.request(`/api/v1/bookings/${encodeURIComponent(bookingCode)}/installments`);
+  const afterVoidBody = await afterVoid.json() as {
+    remainingAmount: number;
+    installments: Array<{ id: string; kind: string; status: string }>;
+  };
+  assert.ok(afterVoidBody.remainingAmount > 0, 'reversal harus mengembalikan sisa pelunasan');
+  assert.notEqual(
+    afterVoidBody.installments.find((item) => item.kind === 'SETTLEMENT')?.status,
+    'VERIFIED'
+  );
+
+  const reversal = await admin.request(`/api/v1/analytics/transactions?date=${paymentDate}`);
+  const reversalBody = await reversal.json() as { rows?: Array<{ Deskripsi: string; Nominal: number }> };
+  assert.ok(
+    reversalBody.rows?.some((row) => row.Deskripsi.includes('Reversal') && row.Deskripsi.includes(bookingCode!) && row.Nominal < 0),
+    'reversal harus membuat baris ledger negatif'
+  );
 });

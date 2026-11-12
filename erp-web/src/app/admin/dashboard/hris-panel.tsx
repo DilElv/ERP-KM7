@@ -261,6 +261,51 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     }
   };
 
+  const handlePermanentDeleteEmployee = async (employee: EmployeeRow) => {
+    if (
+      !window.confirm(
+        `Hapus permanen ${employee.nama}?\nData karyawan dan akun login akan hilang. Tindakan ini tidak bisa dibatalkan. Jika sudah punya riwayat shift/absensi/payroll, sistem akan menolak dan menyarankan Nonaktifkan.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch(`/api/v1/hris/employees/${employee.id}?permanent=true`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      setMessage(
+        data.message ?? (data.success ? 'Karyawan dihapus permanen.' : 'Gagal menghapus karyawan.')
+      );
+      if (data.success) await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+    } catch (err: any) {
+      setMessage(`Gagal menghapus karyawan: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteShiftFor = async (employee: Pick<EmployeeRow, 'id' | 'nama'>, date: string) => {
+    if (!window.confirm(`Hapus shift ${employee.nama} pada ${date}?`)) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const res = await fetch(
+        `/api/v1/hris/shifts?employeeId=${encodeURIComponent(employee.id)}&date=${encodeURIComponent(date)}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json();
+      setMessage(data.message ?? (data.success ? 'Shift dihapus.' : 'Gagal menghapus shift.'));
+      if (data.success) await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+    } catch (err: any) {
+      setMessage(`Gagal menghapus shift: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleGenerate = async () => {
     if (employees.length === 0) {
       setMessage('Tambahkan karyawan terlebih dahulu.');
@@ -714,6 +759,15 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                             Nonaktifkan
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handlePermanentDeleteEmployee(employee)}
+                          disabled={busy}
+                          title="Hapus permanen (hanya bila belum punya riwayat)"
+                          className="rounded-lg border border-error/30 px-2 py-1 text-[11px] font-bold text-error hover:bg-error-container disabled:opacity-50"
+                        >
+                          Hapus
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -833,14 +887,31 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                                         : `${date} · Libur`
                                     }
                                   >
-                                    <button
-                                      type="button"
-                                      onClick={() => startEditShift(employee, shift)}
-                                      className={`inline-flex h-6 min-w-6 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}
-                                      aria-label={`Atur shift ${employee.nama} pada ${date}`}
-                                    >
-                                      {code}
-                                    </button>
+                                    <span className="inline-flex items-center gap-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => startEditShift(employee, shift)}
+                                        className={`inline-flex h-6 min-w-6 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}
+                                        aria-label={`Atur shift ${employee.nama} pada ${date}`}
+                                      >
+                                        {code}
+                                      </button>
+                                      {shift && (
+                                        <button
+                                          type="button"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            void handleDeleteShiftFor(employee, date);
+                                          }}
+                                          disabled={busy}
+                                          title={`Hapus shift ${date}`}
+                                          aria-label={`Hapus shift ${employee.nama} pada ${date}`}
+                                          className="inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold text-error hover:bg-error-container disabled:opacity-40"
+                                        >
+                                          ×
+                                        </button>
+                                      )}
+                                    </span>
                                   </td>
                                 );
                               })}

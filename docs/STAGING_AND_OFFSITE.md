@@ -22,8 +22,13 @@ terekspos publik; akses QA memakai SSH tunnel.
   E2E_BASE_URL=http://127.0.0.1:3189 \
   E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... \
   E2E_EMPLOYEE_EMAIL=... E2E_EMPLOYEE_PASSWORD=... \
-  E2E_ALLOW_MUTATIONS=true npm run test:e2e
+  E2E_ALLOW_MUTATIONS=true E2E_ALLOW_PAYMENT_MUTATIONS=true npm run test:e2e
   ```
+
+  Uji pembayaran membuat booking manual, memverifikasi DP, melunasi, lalu
+  melakukan reversal pelunasan. Setelah suite, hapus booking/user QA, transaksi,
+  absensi, review, revisi CMS, dan audit log dari DB staging. Jangan menjalankan
+  gerbang pembayaran ini terhadap produksi.
 
 - Keterbatasan: belum ada hostname/DNS/TLS terpisah, belum ada network block
   outbound, dan belum ada build/worker user terpisah. Jangan pakai staging untuk

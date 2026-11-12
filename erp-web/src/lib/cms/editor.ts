@@ -24,5 +24,7 @@ export function sectionTemplate(type: CmsSection['type']): CmsSection {
   if (type === 'GALLERY') return { ...base, type, config: { title: '', description: '', items: [{ ...item, imageUrl: '', altText: '', caption: '' }] } };
   if (type === 'FAQ') return { ...base, type, config: { title: '', items: [{ ...item, question: '', answer: '' }] } };
   if (type === 'REVIEWS') return { ...base, type, config: { eyebrow: 'Review Komunitas', title: 'Ulasan Terverifikasi', description: '', ctaLabel: 'Cek jadwal', ctaHref: '/jadwal-tarif', limit: 12 } };
+  if (type === 'VIDEO') return { ...base, type, config: { eyebrow: '', title: '', description: '', videoUrl: '', posterUrl: '', caption: '', aspect: '16:9' } };
+  if (type === 'MAP') return { ...base, type, config: { title: '', description: '', address: '', mapsUrl: '', embedUrl: '' } };
   return { ...base, type, config: { title: '', body: '', buttonLabel: '', buttonHref: '/jadwal-tarif', imageUrl: '', altText: '' } };
 }

@@ -40,19 +40,29 @@ Baseline: `c68b9d2`. Working tree clean at audit start, 10 November 2026.
 
 - Import/verification of all existing hardcoded marketing content into drafts.
   The seeder is available, but its drafts require human visual verification and
-  publishing. Video storage and a CMS map section remain unconfigured.
-- CMS publish/rollback, CMS RBAC, approved-only review lifecycle, payment guard
-  and clock-in/out now have opt-in E2E coverage. Still missing: a destructive
-  payment mutation test (booking creation/DP/settlement) which must run only in
-  staging with sandbox payment credentials.
+  publishing.
+- CMS now supports additive `VIDEO` (MP4/WebM, 20 MB video-only policy) and
+  `MAP` (Google Maps embed allowlist) sections. Images keep the existing 5 MB
+  cap. Video/poster files upload through the existing media library with
+  separate signature checks and Range-capable local serving.
+- Employee table has explicit permanent delete with a history/admin guard;
+  employees with shifts, attendance, or payroll are blocked and must be
+  deactivated. Shift cells have per-shift delete with an explicit
+  attendance-reference guard and confirmation.
+- CMS publish/rollback, CMS RBAC, approved-only review lifecycle, payment guard,
+  clock-in/out, and destructive payment mutation (manual booking → DP →
+  settlement → reversal) now have opt-in E2E coverage. The payment mutation gate
+  runs only in staging and passed 7/7 there on 2026-11-12.
 - Employee booking tasks are an explicitly narrow operational permission: they
   expose today/next-7-day customer names, masked phone numbers, field, time and
   payment status only. They do not expose amounts, proof images or finance APIs.
   This decision must remain documented; do not reuse admin booking endpoints.
 - Staging is provisioned same-host at `127.0.0.1:3189`; separate hostname/TLS,
   outbound network blocking and offsite encrypted backups remain future work.
-- Dashboard extraction is now split into overview, labels, table wrapper and trend
-  chart. Further extraction of the calendar/finance giant tabs is still desirable.
+- Dashboard extraction is now split into overview, calendar panel, finance panel,
+  shared types, labels, table wrapper and trend chart. Cross-tab service/WA state
+  stays in the parent page; calendar/finance filters and mutation handlers are
+  local to their panels.
 
 ## Responsive / browser evidence
 

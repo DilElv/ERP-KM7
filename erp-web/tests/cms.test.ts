@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cmsDocumentSchema, emptyCmsDocument } from '../src/lib/cms/document';
+import { cmsDocumentSchema, emptyCmsDocument, googleMapsEmbedUrl } from '../src/lib/cms/document';
 import { duplicateSection, moveItem, sectionTemplate } from '../src/lib/cms/editor';
 import { isSafeCmsUrl } from '../src/lib/cms/url';
 import { contentUsesMedia, mediaRegistrationSchema } from '../src/lib/cms/media';
 import { globalCmsSchema } from '../src/lib/cms/global';
-import { hasValidFavicon, MAX_FAVICON_BYTES } from '../src/lib/storage';
+import { hasValidFavicon, hasValidVideoSignature, MAX_FAVICON_BYTES } from '../src/lib/storage';
 
 test('CMS links reject protocol confusion and unsafe schemes', () => {
   for (const url of ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'http://example.com', 'https://user:pass@example.com', '/\nevil', 'data:text/html,abc', 'https://']) assert.equal(isSafeCmsUrl(url), false, url);
@@ -14,12 +14,28 @@ test('CMS links reject protocol confusion and unsafe schemes', () => {
 
 test('all section templates and backward-compatible item visibility validate', () => {
   const document = emptyCmsDocument();
-  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
+  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
   assert.equal(cmsDocumentSchema.safeParse(document).success, true);
   const legacy = JSON.parse(JSON.stringify(document));
   delete legacy.sections[2].config.cards[0].isVisible;
   const parsed = cmsDocumentSchema.parse(legacy);
   assert.equal(parsed.sections[2].type === 'CARDS' && parsed.sections[2].config.cards[0].isVisible, true);
+});
+
+test('video and map sections reject unsafe embeds and keep empty templates valid', () => {
+  const video = sectionTemplate('VIDEO');
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [video] }).success, true);
+  if (video.type !== 'VIDEO') throw Error('Expected video');
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...video, config: { ...video.config, videoUrl: 'javascript:alert(1)' } }] }).success, false);
+
+  const map = sectionTemplate('MAP');
+  if (map.type !== 'MAP') throw Error('Expected map');
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [map] }).success, true);
+  for (const embedUrl of ['https://evil.example/maps/embed', 'https://www.google.com.evil.example/maps/embed', 'http://www.google.com/maps/embed?pb=x', 'https://www.google.com/not-maps']) {
+    assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...map, config: { ...map.config, embedUrl } }] }).success, false, embedUrl);
+  }
+  assert.equal(cmsDocumentSchema.safeParse({ ...emptyCmsDocument(), sections: [{ ...map, config: { ...map.config, embedUrl: 'https://www.google.com/maps/embed?pb=abc' } }] }).success, true);
+  assert.match(googleMapsEmbedUrl({ address: 'KM7 Arena & Jakarta' }), /^https:\/\/www\.google\.com\/maps\?q=KM7%20Arena%20%26%20Jakarta&output=embed$/);
 });
 
 test('CMS validates limits, duplicate IDs, and rejects arbitrary section types', () => {
@@ -53,6 +69,9 @@ test('media registration validates MIME, size and safe URLs', () => {
   const valid = { url: '/uploads/landing/a.webp', mimeType: 'image/webp', sizeBytes: 100 };
   assert.equal(mediaRegistrationSchema.safeParse(valid).success, true);
   for (const patch of [{ mimeType: 'image/svg+xml' }, { sizeBytes: 0 }, { sizeBytes: 6 * 1024 * 1024 }, { url: '//external.test/a' }]) assert.equal(mediaRegistrationSchema.safeParse({ ...valid, ...patch }).success, false);
+  const video = { url: '/uploads/landing/a.mp4', mimeType: 'video/mp4', sizeBytes: 6 * 1024 * 1024 };
+  assert.equal(mediaRegistrationSchema.safeParse(video).success, true);
+  assert.equal(mediaRegistrationSchema.safeParse({ ...video, sizeBytes: 21 * 1024 * 1024 }).success, false);
 });
 
 test('global settings validate navigation, phone and email without requiring fallback values', () => {
@@ -82,4 +101,13 @@ test('favicon validation accepts ICO/PNG/SVG and rejects script-bearing or overs
   assert.equal(hasValidFavicon(Buffer.from('<svg href="javascript:alert(1)"/>'), 'image/svg+xml'), false);
   assert.equal(hasValidFavicon(Buffer.concat([svg, Buffer.alloc(MAX_FAVICON_BYTES)]), 'image/svg+xml'), false);
   assert.equal(hasValidFavicon(Buffer.from('not-an-icon'), 'image/png'), false);
+});
+
+test('video signatures accept MP4/WebM containers and reject disguised files', () => {
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(8)]);
+  const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02]);
+  assert.equal(hasValidVideoSignature(mp4, 'video/mp4'), true);
+  assert.equal(hasValidVideoSignature(webm, 'video/webm'), true);
+  assert.equal(hasValidVideoSignature(Buffer.from('<script>alert(1)</script>'), 'video/mp4'), false);
+  assert.equal(hasValidVideoSignature(Buffer.from('RIFF....WEBP'), 'video/webm'), false);
 });
