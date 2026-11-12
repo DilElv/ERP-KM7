@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { signOut } from 'next-auth/react';
 
 export default function SecurityPanel() {
   const [status, setStatus] = useState<{ enabled: boolean; backupCodesRemaining: number } | null>(null);
@@ -13,6 +14,14 @@ export default function SecurityPanel() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -107,8 +116,91 @@ export default function SecurityPanel() {
     }
   };
 
+  const changePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPasswordBusy(true);
+    setPasswordNotice('');
+    setPasswordError('');
+    try {
+      const res = await fetch('/api/v1/admin/security/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(passwordForm),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Gagal mengubah password.');
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordNotice(data.message);
+      window.setTimeout(() => {
+        void signOut({ callbackUrl: '/login' });
+      }, 1600);
+    } catch (err: any) {
+      setPasswordError(err.message);
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
   return (
     <div className="grid gap-5 lg:grid-cols-2">
+      <div className="rounded-xl border border-outline-variant/20 bg-white p-4 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-on-surface">Ganti Password</h3>
+          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[10px] font-bold text-on-surface-variant">
+            AKUN SAYA
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] text-on-surface-variant">
+          Gunakan password yang kuat dan belum pernah dipakai. Setelah berhasil, semua sesi lama diputus dan Anda
+          diarahkan login ulang.
+        </p>
+        <form onSubmit={changePassword} className="mt-3 grid gap-2 sm:grid-cols-3">
+          <input
+            required
+            type="password"
+            autoComplete="current-password"
+            value={passwordForm.currentPassword}
+            onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
+            placeholder="Password lama"
+            className="rounded-lg border border-outline-variant/40 px-3 py-2 text-xs"
+          />
+          <input
+            required
+            minLength={8}
+            maxLength={200}
+            type="password"
+            autoComplete="new-password"
+            value={passwordForm.newPassword}
+            onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
+            placeholder="Password baru (min. 8 karakter)"
+            className="rounded-lg border border-outline-variant/40 px-3 py-2 text-xs"
+          />
+          <input
+            required
+            minLength={8}
+            maxLength={200}
+            type="password"
+            autoComplete="new-password"
+            value={passwordForm.confirmPassword}
+            onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+            placeholder="Ulangi password baru"
+            className="rounded-lg border border-outline-variant/40 px-3 py-2 text-xs"
+          />
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+            <button
+              type="submit"
+              disabled={passwordBusy}
+              className="rounded-lg bg-secondary px-3 py-2 text-xs font-bold text-on-secondary disabled:opacity-50"
+            >
+              {passwordBusy ? 'Menyimpan…' : 'Simpan Password Baru'}
+            </button>
+            <span className="text-[11px] text-on-surface-variant">Minimal 8 karakter.</span>
+          </div>
+        </form>
+        {passwordNotice && <p className="mt-2 text-xs font-semibold text-secondary">{passwordNotice}</p>}
+        {passwordError && <p className="mt-2 text-xs font-semibold text-error">{passwordError}</p>}
+      </div>
+
       <div className="rounded-xl border border-outline-variant/20 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-on-surface">Autentikasi Dua Faktor (2FA)</h3>
