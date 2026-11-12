@@ -12,7 +12,6 @@ import CmsVisualEditor from './cms-visual-editor';
 import CmsNavigationEditor from './cms-navigation-editor';
 import CmsRevisionHistory from './cms-revision-history';
 import CmsMediaLibrary from './cms-media-library';
-import LandingCmsPanel from './landing-cms-panel';
 import CmsGlobalEditor from './cms-global-editor';
 import AdminSidebar from './admin-sidebar';
 import type { LedgerTrendPoint } from './revenue-trend-chart';
@@ -718,11 +717,6 @@ export default function AdminDashboardPage() {
             </details>
             <CmsRevisionHistory />
             <CmsMediaLibrary />
-            <details className="rounded-2xl border border-line bg-white p-4">
-              <summary className="cursor-pointer text-sm font-extrabold text-ink">Konten landing lama (kompatibilitas)</summary>
-              <p className="mt-2 text-xs leading-relaxed text-muted">Pengaturan Hero, Galeri, dan Fasilitas lama tetap tersedia hingga konten telah dimigrasikan dan dipublikasikan melalui editor baru.</p>
-              <div className="mt-4"><LandingCmsPanel /></div>
-            </details>
           </div>
         )}
 

@@ -1,14 +1,56 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
-import { Button, Card, Field, Input, Textarea } from '@/components/ui';
+import { Badge, Button, Card, Field, Input, Textarea } from '@/components/ui';
 import { CMS_PAGE_KEYS, cmsDocumentSchema, emptyCmsDocument, type CmsDocument, type CmsPageKey, type CmsSection } from '@/lib/cms/document';
 import { duplicateSection, moveItem, sectionTemplate } from '@/lib/cms/editor';
 import CmsMediaLibrary from './cms-media-library';
 
 type Item = { id: string; isVisible: boolean; [key: string]: string | boolean };
+type SaveState = 'idle' | 'pending' | 'saving' | 'live' | 'error';
+
+const AUTOSAVE_DELAY_MS = 1000;
+
 const labels: Record<string, string> = { title: 'Judul', description: 'Deskripsi', badge: 'Badge', highlight: 'Sorotan', imageUrl: 'Gambar', altText: 'Teks alternatif', ctaLabel: 'Label CTA', ctaHref: 'Tautan CTA', eyebrow: 'Eyebrow', body: 'Isi', icon: 'Ikon', href: 'Tautan', caption: 'Caption', question: 'Pertanyaan', answer: 'Jawaban', buttonLabel: 'Label tombol', buttonHref: 'Tautan tombol', canonical: 'Canonical URL', videoUrl: 'Video', posterUrl: 'Poster video', aspect: 'Rasio video', address: 'Alamat', mapsUrl: 'Tautan Google Maps', embedUrl: 'URL embed Google Maps (opsional)' };
+
+const sectionLabels: Record<string, string> = {
+  HERO: 'Hero',
+  TEXT: 'Teks',
+  CARDS: 'Kartu',
+  GALLERY: 'Galeri',
+  FAQ: 'FAQ',
+  CTA: 'CTA',
+  REVIEWS: 'Ulasan',
+  VIDEO: 'Video',
+  MAP: 'Peta',
+};
+
+const publicPaths: Record<CmsPageKey, string> = {
+  home: '/',
+  about: '/tentang',
+  facilities: '/fasilitas',
+  location: '/lokasi',
+  reviews: '/ulasan',
+};
+
+const statusInfo: Record<SaveState, { label: string; tone: 'neutral' | 'info' | 'success' | 'danger' }> = {
+  idle: { label: 'Tersimpan', tone: 'neutral' },
+  pending: { label: 'Menunggu autosave', tone: 'info' },
+  saving: { label: 'Menyimpan…', tone: 'info' },
+  live: { label: 'Live di website', tone: 'success' },
+  error: { label: 'Gagal menyimpan', tone: 'danger' },
+};
+
+const formatTime = (date: Date | null) =>
+  date
+    ? date.toLocaleTimeString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : '—';
 
 function Fields({ value, onChange }: { value: Record<string, unknown>; onChange: (key: string, value: string | number) => void }) {
   const [picker, setPicker] = useState<{ kind: 'image' | 'video'; key: string } | null>(null);
@@ -22,6 +64,7 @@ function Fields({ value, onChange }: { value: Record<string, unknown>; onChange:
 export default function CmsVisualEditor() {
   const [document, setDocument] = useState<CmsDocument>(emptyCmsDocument);
   const [saved, setSaved] = useState<CmsDocument>(emptyCmsDocument);
+  const [savedJson, setSavedJson] = useState(JSON.stringify(emptyCmsDocument));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pageKey, setPageKey] = useState<CmsPageKey>('home');
   const [mode, setMode] = useState('desktop');
@@ -29,13 +72,36 @@ export default function CmsVisualEditor() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadedPage, setLoadedPage] = useState<CmsPageKey | null>(null);
+  const [autoLive, setAutoLive] = useState(true);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [lastLiveAt, setLastLiveAt] = useState<Date | null>(null);
+
+  const documentRef = useRef(document);
+  const pageKeyRef = useRef(pageKey);
+  const loadedPageRef = useRef<CmsPageKey | null>(null);
+  const savedJsonRef = useRef(JSON.stringify(emptyCmsDocument));
+  const publishedJsonRef = useRef('');
+  const lastFailedJsonRef = useRef<string | null>(null);
+  const savingRef = useRef(false);
+
   const selected = document.sections.find(s => s.id === selectedId);
-  const dirty = JSON.stringify(document) !== JSON.stringify(saved);
+  const dirty = JSON.stringify(document) !== savedJson;
+  const status = statusInfo[saveState];
+
+  useEffect(() => {
+    documentRef.current = document;
+  }, [document]);
+
+  useEffect(() => {
+    pageKeyRef.current = pageKey;
+  }, [pageKey]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    loadedPageRef.current = null;
     setLoadedPage(null);
+    setSaveState('idle');
     void (async () => {
       try {
         const options = { signal: controller.signal };
@@ -48,44 +114,225 @@ export default function CmsVisualEditor() {
         const data = await res.json();
         if (!res.ok || !data.success) throw Error(data.message || 'Gagal memuat CMS.');
         const parsed = cmsDocumentSchema.parse(data.page.draft);
-        if (!controller.signal.aborted) { setDocument(parsed); setSaved(parsed); setSelectedId(parsed.sections[0]?.id ?? null); setLoadedPage(pageKey); setNotice(''); }
+        const json = JSON.stringify(parsed);
+        if (!controller.signal.aborted) {
+          documentRef.current = parsed;
+          savedJsonRef.current = json;
+          publishedJsonRef.current = data.page.published ? JSON.stringify(data.page.published) : '';
+          loadedPageRef.current = pageKey;
+          lastFailedJsonRef.current = null;
+          setDocument(parsed);
+          setSaved(parsed);
+          setSavedJson(json);
+          setSelectedId(parsed.sections[0]?.id ?? null);
+          setLoadedPage(pageKey);
+          setLastLiveAt(data.page.publishedAt ? new Date(data.page.publishedAt) : null);
+          setNotice('');
+        }
       } catch (error) { if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Gagal memuat CMS.'); }
       finally { if (!controller.signal.aborted) setLoading(false); }
     })();
     return () => controller.abort();
   }, [pageKey]);
 
+  const persist = useCallback(async (publish: boolean, options?: { confirmPublish?: boolean; silent?: boolean }) => {
+    const key = pageKeyRef.current;
+    if (loadedPageRef.current !== key) {
+      setNotice('Halaman belum berhasil dimuat. Muat ulang sebelum menyimpan.');
+      return false;
+    }
+    if (options?.confirmPublish && publish && !window.confirm('Publikasikan konten ini ke website publik sekarang?')) return false;
+    if (savingRef.current) return false;
+
+    const source = documentRef.current;
+    const sourceJson = JSON.stringify(source);
+    const parsed = cmsDocumentSchema.safeParse(source);
+    if (!parsed.success) {
+      lastFailedJsonRef.current = sourceJson;
+      setSaveState('error');
+      setNotice(parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('\n'));
+      return false;
+    }
+
+    const canonicalJson = JSON.stringify(parsed.data);
+    const needsDraftSave = canonicalJson !== savedJsonRef.current;
+    const needsPublish = publish && canonicalJson !== publishedJsonRef.current;
+    if (!needsDraftSave && !needsPublish) {
+      setSaveState(publish ? 'live' : 'idle');
+      return true;
+    }
+
+    savingRef.current = true;
+    if (!options?.silent) setBusy(true);
+    setSaveState('saving');
+    setNotice(publish ? 'Menyimpan dan mempublikasikan…' : 'Menyimpan draft…');
+    try {
+      if (needsDraftSave) {
+        const res = await fetch(`/api/v1/admin/cms/pages/${key}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ document: parsed.data }) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw Error(data.message || 'Draft gagal disimpan.');
+      }
+      if (needsPublish) {
+        const result = await fetch(`/api/v1/admin/cms/pages/${key}/publish`, { method: 'POST' });
+        const payload = await result.json();
+        if (!result.ok || !payload.success) throw Error(payload.message || 'Publish gagal. Draft telah tersimpan.');
+      }
+      if (pageKeyRef.current !== key) return true;
+
+      savedJsonRef.current = canonicalJson;
+      setSavedJson(canonicalJson);
+      setSaved(parsed.data);
+      if (publish) publishedJsonRef.current = canonicalJson;
+      if (JSON.stringify(documentRef.current) === sourceJson) {
+        documentRef.current = parsed.data;
+        setDocument(parsed.data);
+      }
+      lastFailedJsonRef.current = null;
+      setSaveState(publish ? 'live' : 'idle');
+      if (publish) setLastLiveAt(new Date());
+      setNotice(publish ? `Tersimpan dan live di website (${formatTime(new Date())}).` : 'Draft tersimpan.');
+      return true;
+    } catch (error) {
+      lastFailedJsonRef.current = sourceJson;
+      setSaveState('error');
+      setNotice(error instanceof Error ? error.message : 'Permintaan gagal.');
+      return false;
+    } finally {
+      savingRef.current = false;
+      if (!options?.silent) setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (loading || loadedPage !== pageKey || !dirty || saveState === 'saving') return;
+    const currentJson = JSON.stringify(document);
+    if (currentJson === lastFailedJsonRef.current) return;
+    setSaveState('pending');
+    const timer = window.setTimeout(() => {
+      void persist(autoLive, { silent: true });
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoLive, dirty, document, loading, loadedPage, pageKey, persist, saveState, savedJson]);
+
   const update = (next: CmsSection) => setDocument(current => ({ ...current, sections: current.sections.map(s => s.id === next.id ? next : s) }));
   const reorder = (from: number, to: number) => setDocument(current => ({ ...current, sections: moveItem(current.sections, from, to) }));
-  const persist = async (publish: boolean) => {
-    if (loadedPage !== pageKey) { setNotice('Halaman belum berhasil dimuat. Muat ulang sebelum menyimpan.'); return; }
-    const parsed = cmsDocumentSchema.safeParse(document);
-    if (!parsed.success) { setNotice(parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('\n')); return; }
-    if (publish && !confirm('Publikasikan draft ke website publik?')) return;
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/v1/admin/cms/pages/${pageKey}/draft`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ document: parsed.data }) });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw Error(data.message || 'Draft gagal disimpan.');
-      setSaved(parsed.data); setDocument(parsed.data);
-      if (publish) {
-        const result = await fetch(`/api/v1/admin/cms/pages/${pageKey}/publish`, { method: 'POST' });
-        const payload = await result.json();
-        if (!result.ok || !payload.success) throw Error(payload.message || 'Publish gagal. Draft telah disimpan.');
-      }
-      setNotice(publish ? 'Konten berhasil dipublikasikan.' : 'Draft tersimpan.');
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Permintaan gagal.'); }
-    finally { setBusy(false); }
+  const reset = () => {
+    documentRef.current = saved;
+    lastFailedJsonRef.current = null;
+    setDocument(saved);
+    setSaveState('idle');
+    setNotice('Perubahan yang belum disimpan dibatalkan.');
   };
 
-  return <fieldset disabled={busy || loading} className="min-w-0 space-y-4">
-    <Card className="flex flex-wrap items-center gap-3 p-4"><h2 className="font-bold">Visual Content Editor</h2><select aria-label="Halaman CMS" value={pageKey} className="min-h-11 rounded-xl border p-2" onChange={e => { if (!dirty || confirm('Buang perubahan yang belum disimpan?')) setPageKey(e.target.value as CmsPageKey); }}>{CMS_PAGE_KEYS.map(key => <option key={key}>{key}</option>)}</select><span className="text-xs">{dirty ? 'Perubahan belum disimpan' : 'Tersimpan'}</span><Button disabled={!dirty} onClick={() => setDocument(saved)}>Reset</Button><Button onClick={() => void persist(false)}>Simpan draft</Button><Button onClick={() => void persist(true)}>Publish</Button></Card>
-    <p role="status" aria-live="polite" className="whitespace-pre-wrap break-words text-sm">{loading ? 'Memuat CMS…' : notice}</p>
-    <Card className="p-4"><h3 className="mb-3 font-bold">Metadata SEO</h3><Fields value={{ ...document.meta, imageUrl: document.meta.imageUrl || '', canonical: document.meta.canonical || '' }} onChange={(key, value) => setDocument(d => ({ ...d, meta: { ...d.meta, [key]: value } }))} /></Card>
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[220px_minmax(0,1fr)_minmax(0,1fr)]">
-      <Card className="min-w-0 p-3"><p className="mb-2 text-xs">Seret section, atau gunakan tombol naik/turun.</p>{document.sections.map((section, index) => <button key={section.id} type="button" draggable onDragStart={e => e.dataTransfer.setData('text/x-cms-section', String(index))} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-section'); if (source !== '') reorder(Number(source), index); }} onClick={() => setSelectedId(section.id)} className={`min-h-11 w-full rounded-xl p-2 text-left text-sm focus-visible:ring-2 ${section.id === selectedId ? 'bg-brand-mint' : ''}`}>{index + 1}. {section.type} {section.isVisible ? '' : '(tersembunyi)'}</button>)}<div className="mt-4 grid grid-cols-2 gap-2">{(['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'] as const).map(type => <Button key={type} disabled={document.sections.length >= 40} onClick={() => { const section = sectionTemplate(type); setDocument(d => ({ ...d, sections: [...d.sections, section] })); setSelectedId(section.id); }}>+ {type}</Button>)}</div></Card>
-      <Card className="min-w-0 p-4">{selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <p>Pilih section untuk mengedit.</p>}</Card>
-      <Card className="min-w-0 overflow-hidden"><div className="flex flex-wrap gap-2 p-3">{['desktop', 'tablet', 'mobile'].map(value => <Button key={value} variant="secondary" onClick={() => setMode(value)}>{value}</Button>)}</div><div className="bg-slate-100 p-2"><div className={`mx-auto overflow-hidden bg-white ${mode === 'mobile' ? 'max-w-[375px]' : mode === 'tablet' ? 'max-w-[768px]' : 'w-full'}`}><CmsSectionRenderer document={document} /></div></div></Card>
+  return <fieldset disabled={loading} className="min-w-0 space-y-4">
+    <Card className="overflow-hidden">
+      <div className="border-b border-line bg-gradient-to-r from-brand-mint/70 via-white to-white p-4">
+        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-forest text-white">
+              <span className="material-symbols-outlined">palette</span>
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">Visual Content Editor</h2>
+              <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
+                Pratinjau di kanan mengikuti setiap perubahan. Dengan Auto live aktif, perubahan disimpan dan dipublikasikan otomatis sekitar 1 detik setelah berhenti mengetik.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex min-h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-bold text-ink">
+              Halaman
+              <select aria-label="Halaman CMS" value={pageKey} className="bg-transparent text-xs font-bold outline-none" onChange={e => { const next = e.target.value as CmsPageKey; if (next === pageKey) return; if (dirty && !confirm('Buang perubahan yang belum tersimpan?')) return; setPageKey(next); }}>
+                {CMS_PAGE_KEYS.map(key => <option key={key} value={key}>{key}</option>)}
+              </select>
+            </label>
+            <Badge tone={status.tone}>{status.label}</Badge>
+            <label className="flex min-h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-bold text-ink">
+              <input type="checkbox" checked={autoLive} onChange={e => setAutoLive(e.target.checked)} />
+              Auto live
+            </label>
+            <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={reset}>Reset</Button>
+            <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={() => void persist(false)}>Draft</Button>
+            <Button size="sm" disabled={busy || saveState === 'saving'} onClick={() => void persist(true, { confirmPublish: true })}>Publish</Button>
+            <a href={publicPaths[pageKey]} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-bold text-brand-strong hover:bg-brand-mint/60">
+              Buka website
+            </a>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px] text-muted">
+        <p role="status" aria-live="polite" className="min-w-0 whitespace-pre-wrap break-words">{loading ? 'Memuat CMS…' : notice || (dirty ? 'Perubahan menunggu autosave…' : 'Semua perubahan sudah tersimpan.')}</p>
+        <span className="shrink-0">Terakhir live: {formatTime(lastLiveAt)} WIB</span>
+      </div>
+    </Card>
+
+    <Card className="p-4">
+      <details>
+        <summary className="cursor-pointer text-sm font-bold text-ink">Metadata SEO <span className="ml-1 text-[11px] font-normal text-muted">(opsional)</span></summary>
+        <div className="mt-4"><Fields value={{ ...document.meta, imageUrl: document.meta.imageUrl || '', canonical: document.meta.canonical || '' }} onChange={(key, value) => setDocument(d => ({ ...d, meta: { ...d.meta, [key]: value } }))} /></div>
+      </details>
+    </Card>
+
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[250px_minmax(0,1.05fr)_minmax(0,1.15fr)] xl:items-start">
+      <Card className="min-w-0 p-3 xl:sticky xl:top-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-ink">Struktur Halaman</h3>
+          <Badge tone="neutral">{document.sections.length} section</Badge>
+        </div>
+        <p className="mb-2 text-[11px] leading-relaxed text-muted">Seret untuk mengurutkan. Klik section untuk mengedit.</p>
+        <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
+          {document.sections.map((section, index) => (
+            <button
+              key={section.id}
+              type="button"
+              draggable
+              onDragStart={e => e.dataTransfer.setData('text/x-cms-section', String(index))}
+              onDragOver={e => e.preventDefault()}
+              onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-section'); if (source !== '') reorder(Number(source), index); }}
+              onClick={() => setSelectedId(section.id)}
+              className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:ring-brand-emerald/40 ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
+            >
+              <span className="material-symbols-outlined text-[16px] text-muted">drag_indicator</span>
+              <span className="min-w-0 flex-1 truncate font-bold">{index + 1}. {sectionLabels[section.type] || section.type}</span>
+              {!section.isVisible && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">OFF</span>}
+            </button>
+          ))}
+          {document.sections.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-center text-xs text-muted">Belum ada section.</p>}
+        </div>
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-muted">Tambah section</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'] as const).map(type => (
+              <Button key={type} size="sm" variant="secondary" disabled={document.sections.length >= 40} onClick={() => { const section = sectionTemplate(type); setDocument(d => ({ ...d, sections: [...d.sections, section] })); setSelectedId(section.id); }}>+ {sectionLabels[type] || type}</Button>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Card className="min-w-0 p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-ink">Editor Section</h3>
+          {selected && <Badge tone="info">{sectionLabels[selected.type] || selected.type}</Badge>}
+        </div>
+        {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
+      </Card>
+
+      <Card className="min-w-0 overflow-hidden xl:sticky xl:top-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
+          <div>
+            <p className="text-sm font-extrabold text-ink">Live Preview</p>
+            <p className="text-[10px] text-muted">Perubahan langsung terlihat tanpa menyimpan.</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {['desktop', 'tablet', 'mobile'].map(value => <Button key={value} size="sm" variant={mode === value ? 'primary' : 'secondary'} onClick={() => setMode(value)}>{value}</Button>)}
+          </div>
+        </div>
+        <div className="max-h-[72vh] overflow-y-auto bg-slate-100 p-2">
+          <div className={`mx-auto overflow-hidden rounded-lg bg-white shadow-sm ${mode === 'mobile' ? 'max-w-[375px]' : mode === 'tablet' ? 'max-w-[768px]' : 'w-full'}`}>
+            <CmsSectionRenderer document={document} />
+          </div>
+        </div>
+      </Card>
     </div>
   </fieldset>;
 }
@@ -98,8 +345,8 @@ function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { s
   const limit = section.type === 'CARDS' ? 12 : section.type === 'FAQ' ? 20 : 24;
   const fields = { ...config, ...(['CARDS', 'CTA'].includes(section.type) ? { imageUrl: 'imageUrl' in config ? config.imageUrl || '' : '', altText: 'altText' in config ? config.altText || '' : '' } : {}) };
   if (section.type === 'CARDS') { delete (fields as Record<string, unknown>).imageUrl; delete (fields as Record<string, unknown>).altText; }
-  return <div className="space-y-4"><h3 className="font-bold">{section.type}</h3><div className="flex flex-wrap gap-2"><Button aria-label="Monter section" onClick={() => onMove(-1)}>↑ Naik</Button><Button onClick={() => onMove(1)}>↓ Turun</Button><Button onClick={onDuplicate}>Duplikasi</Button><Button variant="danger" onClick={onDelete}>Hapus</Button></div><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={section.isVisible} onChange={e => onChange({ ...section, isVisible: e.target.checked })} />Tampilkan section</label><Fields value={fields} onChange={set} />
-    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border p-3" draggable onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/x-cms-item', String(index)); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-item'); if (source !== '') set(itemKey, moveItem(items, Number(source), index)); }}><p className="font-bold">Item {index + 1}</p><Fields value={section.type === 'CARDS' ? { ...item, imageUrl: item.imageUrl || '', altText: item.altText || '' } : item} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} /><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={item.isVisible !== false} onChange={e => set(itemKey, items.map((entry, i) => i === index ? { ...entry, isVisible: e.target.checked } : entry))} />Tampilkan item</label><div className="flex flex-wrap gap-2"><Button disabled={index === 0} onClick={() => set(itemKey, moveItem(items, index, index - 1))}>↑ Naik</Button><Button disabled={index === items.length - 1} onClick={() => set(itemKey, moveItem(items, index, index + 1))}>↓ Turun</Button><Button disabled={items.length >= limit} onClick={() => set(itemKey, [...items, { ...item, id: crypto.randomUUID() }])}>Duplikasi</Button><Button disabled={items.length <= 1} variant="danger" onClick={() => { if (confirm('Hapus item ini?')) set(itemKey, items.filter(entry => entry.id !== item.id)); }}>Hapus</Button></div></div>)}
-    {items.length > 0 && <Button disabled={items.length >= limit} onClick={() => { const base = sectionTemplate(section.type).config; const fresh = 'cards' in base ? base.cards[0] : 'items' in base ? base.items[0] : null; if (fresh) set(itemKey, [...items, fresh]); }}>Tambah item</Button>}
+  return <div className="space-y-4"><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" aria-label="Naikkan section" onClick={() => onMove(-1)}>↑ Naik</Button><Button size="sm" variant="secondary" onClick={() => onMove(1)}>↓ Turun</Button><Button size="sm" variant="secondary" onClick={onDuplicate}>Duplikasi</Button><Button size="sm" variant="danger" onClick={onDelete}>Hapus</Button></div><label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container/40 px-3 text-sm font-bold"><input type="checkbox" checked={section.isVisible} onChange={e => onChange({ ...section, isVisible: e.target.checked })} />Tampilkan section ini</label><Fields value={fields} onChange={set} />
+    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border border-line p-3" draggable onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/x-cms-item', String(index)); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-item'); if (source !== '') set(itemKey, moveItem(items, Number(source), index)); }}><div className="flex items-center justify-between gap-2"><p className="text-xs font-extrabold uppercase tracking-wide text-muted">Item {index + 1}</p><label className="flex items-center gap-1.5 text-[11px] font-bold text-muted"><input type="checkbox" checked={item.isVisible !== false} onChange={e => set(itemKey, items.map((entry, i) => i === index ? { ...entry, isVisible: e.target.checked } : entry))} />Tampilkan</label></div><Fields value={section.type === 'CARDS' ? { ...item, imageUrl: item.imageUrl || '', altText: item.altText || '' } : item} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} /><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={index === 0} onClick={() => set(itemKey, moveItem(items, index, index - 1))}>↑ Naik</Button><Button size="sm" variant="secondary" disabled={index === items.length - 1} onClick={() => set(itemKey, moveItem(items, index, index + 1))}>↓ Turun</Button><Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => set(itemKey, [...items, { ...item, id: crypto.randomUUID() }])}>Duplikasi</Button><Button size="sm" variant="danger" disabled={items.length <= 1} onClick={() => { if (confirm('Hapus item ini?')) set(itemKey, items.filter(entry => entry.id !== item.id)); }}>Hapus</Button></div></div>)}
+    {items.length > 0 && <Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => { const base = sectionTemplate(section.type).config; const fresh = 'cards' in base ? base.cards[0] : 'items' in base ? base.items[0] : null; if (fresh) set(itemKey, [...items, fresh]); }}>Tambah item</Button>}
   </div>;
 }

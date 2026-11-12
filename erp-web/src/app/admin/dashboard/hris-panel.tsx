@@ -17,6 +17,8 @@ interface EmployeeRow {
   status: 'ACTIVE' | 'INACTIVE';
   dailyRate: number;
   shift: string;
+  historyCount: number;
+  canDeletePermanently: boolean;
 }
 
 interface AttendanceRow {
@@ -262,9 +264,15 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   };
 
   const handlePermanentDeleteEmployee = async (employee: EmployeeRow) => {
+    if (!employee.canDeletePermanently) {
+      window.alert(
+        `${employee.nama} memiliki ${employee.historyCount} riwayat shift/absensi/payroll, sehingga tidak dapat dihapus permanen.\n\nGunakan tombol Nonaktifkan agar akun tidak bisa dipakai lagi tetapi riwayat tetap aman.`
+      );
+      return;
+    }
     if (
       !window.confirm(
-        `Hapus permanen ${employee.nama}?\nData karyawan dan akun login akan hilang. Tindakan ini tidak bisa dibatalkan. Jika sudah punya riwayat shift/absensi/payroll, sistem akan menolak dan menyarankan Nonaktifkan.`
+        `Hapus permanen ${employee.nama}?\nData karyawan dan akun login akan hilang. Tindakan ini tidak bisa dibatalkan.`
       )
     ) {
       return;
@@ -280,8 +288,10 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         data.message ?? (data.success ? 'Karyawan dihapus permanen.' : 'Gagal menghapus karyawan.')
       );
       if (data.success) await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+      else window.alert(data.message || 'Gagal menghapus karyawan.');
     } catch (err: any) {
       setMessage(`Gagal menghapus karyawan: ${err.message}`);
+      window.alert(`Gagal menghapus karyawan: ${err.message}`);
     } finally {
       setBusy(false);
     }
@@ -693,6 +703,11 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                       <span className="mt-0.5 block text-[10px] text-on-surface-variant">
                         {employee.email || 'Email belum diatur'}
                       </span>
+                      <span className="mt-0.5 block text-[10px] text-on-surface-variant">
+                        {employee.historyCount > 0
+                          ? `${employee.historyCount} riwayat HRIS · gunakan Nonaktifkan`
+                          : 'Belum punya riwayat HRIS · boleh dihapus permanen'}
+                      </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-on-surface-variant">
                       {employee.phone || 'Belum diisi'}
@@ -763,8 +778,16 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                           type="button"
                           onClick={() => handlePermanentDeleteEmployee(employee)}
                           disabled={busy}
-                          title="Hapus permanen (hanya bila belum punya riwayat)"
-                          className="rounded-lg border border-error/30 px-2 py-1 text-[11px] font-bold text-error hover:bg-error-container disabled:opacity-50"
+                          title={
+                            employee.canDeletePermanently
+                              ? 'Hapus permanen karyawan dan akun login'
+                              : `Tidak bisa dihapus permanen: sudah punya ${employee.historyCount} riwayat HRIS`
+                          }
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-bold hover:bg-error-container disabled:opacity-50 ${
+                            employee.canDeletePermanently
+                              ? 'border-error/30 text-error'
+                              : 'border-outline-variant/40 text-on-surface-variant'
+                          }`}
                         >
                           Hapus
                         </button>

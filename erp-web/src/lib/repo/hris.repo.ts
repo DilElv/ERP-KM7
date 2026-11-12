@@ -37,6 +37,10 @@ export interface EmployeeView {
   dailyRate: number;
   /** Shift hari ini (mis. "07:00 - 15:00 WIB"), kosong bila tidak ada. */
   shift: string;
+  /** Jumlah riwayat shift + absensi + payroll. */
+  historyCount: number;
+  /** Hanya karyawan tanpa riwayat dan bukan ADMIN yang boleh dihapus permanen. */
+  canDeletePermanently: boolean;
 }
 
 type RawEmployee = {
@@ -44,28 +48,35 @@ type RawEmployee = {
   position: string;
   isActive: boolean;
   dailyRate: number;
-  user: { id: string; fullName: string; phone: string; email: string | null };
+  user: { id: string; fullName: string; phone: string; email: string | null; role: string };
   shifts: { startTime: string; endTime: string }[];
+  _count: { shifts: number; attendances: number; payrolls: number };
 };
 
-const mapEmployee = (e: RawEmployee): EmployeeView => ({
-  id: e.id,
-  userId: e.user.id,
-  nama: e.user.fullName,
-  posisi: e.position,
-  phone: isPendingEmployeePhone(e.user.phone) ? null : e.user.phone,
-  email: e.user.email,
-  status: e.isActive ? 'ACTIVE' : 'INACTIVE',
-  dailyRate: e.dailyRate ?? 0,
-  shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
-});
+const mapEmployee = (e: RawEmployee): EmployeeView => {
+  const historyCount = e._count.shifts + e._count.attendances + e._count.payrolls;
+  return {
+    id: e.id,
+    userId: e.user.id,
+    nama: e.user.fullName,
+    posisi: e.position,
+    phone: isPendingEmployeePhone(e.user.phone) ? null : e.user.phone,
+    email: e.user.email,
+    status: e.isActive ? 'ACTIVE' : 'INACTIVE',
+    dailyRate: e.dailyRate ?? 0,
+    shift: e.shifts[0] ? `${e.shifts[0].startTime} - ${e.shifts[0].endTime} WIB` : '',
+    historyCount,
+    canDeletePermanently: historyCount === 0 && e.user.role !== 'ADMIN',
+  };
+};
 
 const employeeInclude = (date: string) => ({
-  user: { select: { id: true, fullName: true, phone: true, email: true } },
+  user: { select: { id: true, fullName: true, phone: true, email: true, role: true } },
   shifts: {
     where: { shiftDate: toDbDate(date) },
     select: { startTime: true, endTime: true },
   },
+  _count: { select: { shifts: true, attendances: true, payrolls: true } },
 });
 
 /** Daftar karyawan + shift pada tanggal tertentu (default: hari ini). */
