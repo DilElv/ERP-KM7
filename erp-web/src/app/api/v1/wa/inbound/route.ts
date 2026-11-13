@@ -37,13 +37,21 @@ async function saveAssistantMessage(phone: string, text: string) {
 }
 
 async function notifyAdmins(fromPhone: string, messageText: string) {
-  const admins = await prisma.user.findMany({
-    where: { role: 'ADMIN', isActive: true },
-    select: { phone: true },
-  });
+  const configuredEscalationPhone = normalizePhone(process.env.WA_ESCALATION_ADMIN_PHONE || '');
+  const admins = configuredEscalationPhone
+    ? [{ phone: configuredEscalationPhone }]
+    : await prisma.user.findMany({
+        where: { role: 'ADMIN', isActive: true },
+        select: { phone: true },
+      });
+  const customerChatTemplate = `Halo Kak, saya admin KM7 Minisoccer. Saya lanjut bantu terkait pesan Kakak ya.`;
+  const customerChatUrl = `https://wa.me/${fromPhone}?text=${encodeURIComponent(customerChatTemplate)}`;
   const message =
-    `⚠️ Permintaan admin dari pelanggan\nNomor: ${fromPhone}\nPesan terakhir: ${messageText.slice(0, 500)}\n\n` +
-    'Bot untuk nomor ini telah dihentikan. Silakan balas pelanggan langsung dari WhatsApp.';
+    `⚠️ *Permintaan admin dari pelanggan*\n\n` +
+    `Nomor pelanggan: +${fromPhone}\n` +
+    `Pesan terakhir: ${messageText.slice(0, 500)}\n\n` +
+    `Balas langsung ke pelanggan:\n${customerChatUrl}\n\n` +
+    'Bot untuk nomor ini dihentikan sementara. Pelanggan akan menunggu balasan petugas.';
 
   // Notifikasi gagal tidak boleh membuat pelanggan kehilangan konfirmasi eskalasi.
   await Promise.allSettled(admins.map((admin) => sendWhatsAppMessage(admin.phone, message)));
