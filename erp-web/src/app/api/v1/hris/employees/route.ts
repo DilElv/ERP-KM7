@@ -72,6 +72,18 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (err: any) {
+    if (err?.code === 'PHONE_IN_USE' || err?.code === 'P2002') {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            err?.code === 'P2002'
+              ? 'Nomor WhatsApp sudah dipakai akun lain. Gunakan nomor berbeda.'
+              : err.message,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
 }

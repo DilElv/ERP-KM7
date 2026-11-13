@@ -39,6 +39,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     return NextResponse.json({ success: true, employee, message: 'Data karyawan diperbarui.' });
   } catch (err: any) {
+    if (err?.code === 'PHONE_IN_USE' || err?.code === 'P2002') {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            err?.code === 'P2002'
+              ? 'Nomor WhatsApp sudah dipakai akun lain. Gunakan nomor berbeda.'
+              : err.message,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ success: false, message: err.message }, { status: 400 });
   }
 }
