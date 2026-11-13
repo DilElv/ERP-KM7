@@ -513,10 +513,11 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   const dayHeaders = Array.from({ length: scheduleDays }, (_, index) => index + 1);
 
   return (
-    <div className="space-y-5 rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 sm:p-6">
+    <div className="space-y-6">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-on-surface">Jadwal Shift Karyawan</h2>
+          <p className="km7-eyebrow">Manajemen tim</p>
+          <h2 className="mt-1 text-xl font-extrabold tracking-tight text-on-surface">Karyawan & Shift</h2>
           <p className="text-xs text-on-surface-variant">
             Kelola data karyawan, buat jadwal otomatis satu bulan, dan unduh laporan.
           </p>
@@ -600,14 +601,14 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
       </div>
 
       {message && (
-        <p className="rounded-lg bg-surface-container px-3 py-2 text-xs text-on-surface-variant">
+        <p className="rounded-xl bg-surface-container px-3 py-2 text-xs text-on-surface-variant">
           {message}
         </p>
       )}
 
       <form
         onSubmit={handleSubmitEmployee}
-        className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 sm:grid-cols-2 lg:grid-cols-7"
+        className="km7-workspace-panel grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-7"
       >
         <input
           value={form.nama}
@@ -673,7 +674,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-outline-variant/20 bg-white">
+      <div className="km7-workspace-panel overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="border-b border-outline-variant bg-surface-container text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
             <tr>

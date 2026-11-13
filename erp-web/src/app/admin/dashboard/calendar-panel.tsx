@@ -386,12 +386,13 @@ export default function CalendarPanel({
   };
 
   return (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {/* Toolbar jadwal: navigasi hari + filter lapangan */}
-            <div className="rounded-2xl border border-outline-variant bg-white p-4 sm:p-5">
+            <div className="km7-toolbar">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-extrabold tracking-tight text-on-surface">Jadwal Lapangan</h2>
+                    <p className="km7-eyebrow">Ruang kerja operasional</p>
+                    <h2 className="mt-1 text-lg font-extrabold tracking-tight text-on-surface">Jadwal Lapangan</h2>
                   <p className="mt-0.5 text-xs text-on-surface-variant">
                     {new Date(`${selectedDate}T00:00:00.000Z`).toLocaleDateString('id-ID', {
                       weekday: 'long',
@@ -481,7 +482,12 @@ export default function CalendarPanel({
             </div>
 
             {/* Color Legend Card */}
-            <div className="bg-surface-container-low border border-outline-variant/20 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+            <details className="rounded-2xl border border-outline-variant/20 bg-white px-4 py-3 text-xs shadow-[0_8px_24px_rgba(15,38,28,0.04)]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold text-on-surface">
+                <span className="inline-flex items-center gap-2"><span className="material-symbols-outlined text-sm text-secondary">palette</span>Panduan status slot</span>
+                <span className="text-[11px] font-semibold text-on-surface-variant">Buka panduan</span>
+              </summary>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1 font-semibold text-on-surface">
                 <span className="material-symbols-outlined text-sm">palette</span>
                 <span>Panduan Kode Warna Kalender:</span>
@@ -515,14 +521,15 @@ export default function CalendarPanel({
               <div className="text-[11px] text-on-surface-variant">
                 *Mode {calendarAction === 'BOOK' ? 'Booking manual' : 'Blokir slot'} aktif. Klik slot BOOKED untuk melihat dan mengubah jadwal booking. Hitam otomatis untuk hari libur atau lapangan tutup sehari penuh.
               </div>
-            </div>
+              </div>
+            </details>
 
             {/* Dual Pitch Grid */}
             <div className={`grid grid-cols-1 gap-6 ${visibleFields.length > 1 ? 'lg:grid-cols-2' : ''}`}>
               
               {/* LAPANGAN A */}
               {visibleFields.includes('A') && (
-              <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-5 space-y-4">
+               <div className="km7-workspace-panel p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-outline-variant/15 pb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-secondary"></span>
@@ -573,7 +580,7 @@ export default function CalendarPanel({
 
               {/* LAPANGAN B */}
               {visibleFields.includes('B') && (
-              <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-5 space-y-4">
+               <div className="km7-workspace-panel p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-outline-variant/15 pb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-primary"></span>
