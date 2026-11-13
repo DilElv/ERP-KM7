@@ -91,6 +91,17 @@ interface MeResponse {
   activity: ActivityView[];
 }
 
+type EmployeeTab = 'HOME' | 'ATTENDANCE' | 'TASKS' | 'SCHEDULE' | 'HISTORY' | 'ACTIVITY';
+
+const EMPLOYEE_NAV: Array<{ id: EmployeeTab; label: string; short: string; icon: string }> = [
+  { id: 'HOME', label: 'Ringkasan', short: 'Beranda', icon: 'space_dashboard' },
+  { id: 'ATTENDANCE', label: 'Absensi', short: 'Absensi', icon: 'photo_camera' },
+  { id: 'TASKS', label: 'Tugas Booking', short: 'Tugas', icon: 'fact_check' },
+  { id: 'SCHEDULE', label: 'Jadwal Shift', short: 'Jadwal', icon: 'calendar_month' },
+  { id: 'HISTORY', label: 'Riwayat Absensi', short: 'Riwayat', icon: 'history' },
+  { id: 'ACTIVITY', label: 'Aktivitas Akun', short: 'Aktivitas', icon: 'manage_history' },
+];
+
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('id-ID', {
     timeZone: 'Asia/Jakarta',
@@ -207,6 +218,7 @@ export default function EmployeePortalPage() {
   const [checkin, setCheckin] = useState<CheckinResult | null>(null);
   const [checkinBusy, setCheckinBusy] = useState(false);
   const [dismissedNotices, setDismissedNotices] = useState<string[]>([]);
+  const [activeView, setActiveView] = useState<EmployeeTab>('HOME');
 
   useEffect(() => {
     try {
@@ -478,6 +490,11 @@ export default function EmployeePortalPage() {
     }
   };
 
+  const selectView = (view: EmployeeTab) => {
+    setActiveView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const attendance = profile?.attendance ?? null;
   const todayShift = profile?.shifts.find((shift) => shift.date === profile?.today);
   const nextShift = profile?.shifts.find((shift) => shift.date > (profile?.today ?? ''));
@@ -493,11 +510,68 @@ export default function EmployeePortalPage() {
 
   return (
     <div className="km7-app-shell min-h-screen text-on-surface">
+      {/* Sidebar desktop: menu karyawan dipisah per fungsi. */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/10 bg-[#102B1A] px-3 py-5 lg:flex">
+        <Link href="/" className="flex items-center gap-3 rounded-2xl bg-brand-deep px-3 py-3 text-white" title="Kembali ke website">
+          <Km7Logo
+            className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10"
+            imageClassName="h-full w-full object-contain p-1"
+            fallbackClassName="text-[22px] text-brand-lime"
+          />
+          <span className="min-w-0">
+            <strong className="block text-base leading-tight tracking-tight">KM7</strong>
+            <span className="block text-[9px] font-bold uppercase tracking-[0.16em] text-white/60">Portal Karyawan</span>
+          </span>
+        </Link>
+
+        <nav className="mt-6 flex-1 space-y-1 overflow-y-auto pb-3" aria-label="Menu karyawan">
+          <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-white/45">Menu Saya</p>
+          {EMPLOYEE_NAV.map((item) => {
+            const active = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectView(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-bold transition ${
+                  active ? 'bg-[#2F6F3D] text-white shadow-[0_8px_20px_rgba(0,0,0,0.18)]' : 'text-white/70 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[20px] ${active ? 'text-brand-lime' : ''}`}>{item.icon}</span>
+                <span className="min-w-0 truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/10 pt-3">
+          <div className="mb-2 flex items-center gap-2 px-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-mint text-brand-strong">
+              <span className="material-symbols-outlined text-[17px]">person</span>
+            </span>
+            <span className="min-w-0 text-xs">
+              <strong className="block truncate text-white">{profile?.employee.nama || 'Karyawan'}</strong>
+              <span className="block truncate text-white/50">{profile?.employee.posisi || 'Memuat…'}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: '/login' })}
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-white/60 transition hover:bg-white/10 hover:text-[#FFB4AB]"
+          >
+            <span className="material-symbols-outlined text-[19px]">logout</span>
+            <span>Keluar</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="lg:pl-64">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E8F7F1]" aria-label="Beranda KM7">
+          <Link href="/" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E8F7F1] lg:hidden" aria-label="Beranda KM7">
             <Km7Logo
               className="flex h-full w-full items-center justify-center"
               imageClassName="h-full w-full object-contain p-1"
@@ -525,7 +599,7 @@ export default function EmployeePortalPage() {
           onClick={() => signOut({ callbackUrl: '/login' })}
           aria-label="Keluar"
           title="Keluar"
-          className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-error"
+          className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-error lg:hidden"
         >
           <span className="material-symbols-outlined text-sm">logout</span>
           <span className="hidden sm:inline">Keluar</span>
@@ -533,7 +607,7 @@ export default function EmployeePortalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <main className="mx-auto max-w-6xl space-y-6 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">
         {notEmployee ? (
           <div className="km7-premium-card rounded-3xl p-6 text-sm text-on-surface-variant">
             Akun ini belum terhubung ke data karyawan. Hubungi admin untuk menautkan akun Anda.
@@ -541,6 +615,7 @@ export default function EmployeePortalPage() {
         ) : (
           <>
             {/* Mobile-first workspace: tindakan dan konteks harian selalu di atas. */}
+            {activeView === 'HOME' && (
             <section className="space-y-4">
               <SectionHeader
                 eyebrow="Ruang kerja hari ini"
@@ -594,10 +669,12 @@ export default function EmployeePortalPage() {
                   </ul>
                 </Card>
               )}
-              {!attendance && <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-extrabold text-ink">Mulai aktivitas dengan check-in</p><p className="mt-0.5 text-xs text-muted">Gunakan kamera perangkat; foto akan diberi watermark waktu server dan ID karyawan.</p></div><Button onClick={() => document.getElementById('attendance-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span className="material-symbols-outlined text-[18px]">photo_camera</span>Check-in sekarang</Button></Card>}
+              {!attendance && <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-extrabold text-ink">Mulai aktivitas dengan check-in</p><p className="mt-0.5 text-xs text-muted">Gunakan kamera perangkat; foto akan diberi watermark waktu server dan ID karyawan.</p></div><Button onClick={() => selectView('ATTENDANCE')}><span className="material-symbols-outlined text-[18px]">photo_camera</span>Check-in sekarang</Button></Card>}
             </section>
+            )}
 
             {/* SECTION 1: PRESENSI / ATTENDANCE */}
+            {activeView === 'ATTENDANCE' && (
             <div id="attendance-workspace" className="km7-premium-card scroll-mt-24 rounded-3xl p-5 sm:p-7 space-y-5">
               <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-5">
                 <div>
@@ -739,8 +816,10 @@ export default function EmployeePortalPage() {
                 </div>
               )}
             </div>
+            )}
 
             {/* SECTION: TUGAS BOOKING & CHECK-IN PELANGGAN */}
+            {activeView === 'TASKS' && (
             <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3ECE6] pb-4">
                 <div>
@@ -794,8 +873,10 @@ export default function EmployeePortalPage() {
                 )}
               </div>
             </div>
+            )}
 
             {/* SECTION 2: JADWAL SHIFT (READ-ONLY) */}
+            {activeView === 'SCHEDULE' && (
             <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
               <div className="flex items-center justify-between border-b border-[#E3ECE6] pb-4">
                 <div>
@@ -849,8 +930,10 @@ export default function EmployeePortalPage() {
                 <p className="text-xs text-on-surface-variant">Belum ada jadwal shift untuk Anda.</p>
               )}
             </div>
+            )}
 
             {/* SECTION 3: RIWAYAT ABSENSI PRIBADI */}
+            {activeView === 'HISTORY' && (
             <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-4">
               <div className="border-b border-[#E3ECE6] pb-4">
                 <p className="km7-eyebrow">Arsip pribadi</p>
@@ -882,8 +965,10 @@ export default function EmployeePortalPage() {
                 </div>
               )}
             </div>
+            )}
 
             {/* SECTION 4: AKTIVITAS AKUN SENDIRI */}
+            {activeView === 'ACTIVITY' && (
             <div className="km7-premium-card rounded-3xl p-5 sm:p-7 space-y-3">
               <div>
                 <p className="km7-eyebrow">Jejak aktivitas</p>
@@ -906,9 +991,36 @@ export default function EmployeePortalPage() {
                 </ul>
               )}
             </div>
+            )}
           </>
         )}
       </main>
+      </div>
+
+      {/* Mobile/tablet: menu bawah agar semua fungsi terpisah dan mudah dijangkau. */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,38,28,0.08)] backdrop-blur-xl lg:hidden"
+        aria-label="Menu karyawan"
+      >
+        {EMPLOYEE_NAV.map((item) => {
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectView(item.id)}
+              aria-current={active ? 'page' : undefined}
+              aria-label={item.label}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[9px] font-bold transition ${
+                active ? 'text-brand-emerald' : 'text-muted'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
+              <span className="max-w-full truncate px-0.5">{item.short}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
