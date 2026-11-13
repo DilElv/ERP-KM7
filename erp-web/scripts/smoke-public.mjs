@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Read-only public release checks. Does not assert authenticated/DB health. */
-const base = new URL(process.env.SMOKE_BASE_URL || 'https://kolu.sixstarsacademy.com');
+const base = new URL(process.env.SMOKE_BASE_URL || 'https://km7.bikinsaas.com');
 let failures = 0;
 for (const path of ['/', '/tentang', '/fasilitas', '/lokasi', '/ulasan', '/jadwal-tarif', '/login']) {
   try {

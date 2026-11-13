@@ -12,7 +12,7 @@
 2. Configure OAuth consent screen. Pilih **Internal** bila memakai Google Workspace perusahaan.
 3. Buat **OAuth Client ID → Web application**.
 4. Tambahkan redirect URI:
-   `https://kolu.sixstarsacademy.com/api/auth/callback/google`
+   `https://km7.bikinsaas.com/api/auth/callback/google`
 5. Isi `.env` production:
    ```env
    AUTH_GOOGLE_ID="...apps.googleusercontent.com"
