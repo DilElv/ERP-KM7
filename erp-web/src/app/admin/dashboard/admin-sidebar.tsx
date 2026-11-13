@@ -181,21 +181,21 @@ export default function AdminSidebar({
       )}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-line bg-white px-3 py-5 shadow-xl transition-transform duration-200 lg:hidden',
+          'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-[#102B1A] px-3 py-5 shadow-xl transition-transform duration-200 lg:hidden',
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
         aria-hidden={!mobileOpen}
       >
         <div className="flex items-center justify-between px-3">
-          <Link href="/" className="flex items-center gap-2 text-ink" onClick={onCloseMobile}>
+          <Link href="/" className="flex items-center gap-2 text-white" onClick={onCloseMobile}>
             <Km7Logo
-              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-mint"
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10"
               imageClassName="h-full w-full object-contain p-1"
-              fallbackClassName="text-[20px] text-brand-strong"
+              fallbackClassName="text-[20px] text-brand-lime"
             />
             <span>
               <strong className="block text-base leading-tight tracking-tight">KM7</strong>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">
                 Minisoccer ERP
               </span>
             </span>
@@ -203,7 +203,7 @@ export default function AdminSidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="rounded-lg p-2 text-muted hover:bg-surface-container"
+            className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"
             aria-label="Tutup menu"
           >
             <span className="material-symbols-outlined">close</span>
@@ -217,7 +217,7 @@ export default function AdminSidebar({
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-error-container hover:text-error"
+          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-white/60 hover:bg-white/10 hover:text-[#FFB4AB]"
         >
           <span className="material-symbols-outlined text-[19px]">logout</span>
           <span>Keluar</span>
