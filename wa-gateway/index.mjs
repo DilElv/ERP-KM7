@@ -127,7 +127,20 @@ async function sendReplyWithAdminButton(activeSock, jid, text) {
   const adminHint = /\bketik\s+\*?admin\*?/i.test(safeText)
     ? ''
     : '\n\nButuh bantuan petugas? Ketik *ADMIN*.';
-  await activeSock.sendMessage(jid, { text: `${safeText}${adminHint}` });
+  const payload = { text: `${safeText}${adminHint}` };
+  let lastFailure = null;
+  // Koneksi WhatsApp bisa sebentar terganggu setelah reconnect. Coba sekali
+  // lagi agar pesan pelanggan tidak hilang karena kegagalan transient.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await activeSock.sendMessage(jid, payload);
+      return;
+    } catch (err) {
+      lastFailure = err;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+  }
+  throw lastFailure;
 }
 
 function isDuplicateInbound(id) {

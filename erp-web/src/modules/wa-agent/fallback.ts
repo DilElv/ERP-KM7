@@ -451,7 +451,7 @@ export async function runFallbackAgent(
   if (GREETING.test(lower) && lower.length <= 24) {
     return {
       replyText:
-        'Hai, Kak! Saya KM7 Arena Bot. Mau cek jadwal, tanya tarif, atau ada yang bisa saya bantu? ⚽',
+        'Hai, Kak! 👋 Saya asisten virtual KM7.\n\nMau cek jadwal, tanya tarif, atau cari lapangan untuk main? Tinggal tulis kebutuhan Kakak ya.',
       toolCalls: [],
     };
   }
@@ -459,7 +459,7 @@ export async function runFallbackAgent(
   if (/^(makasih|terima kasih|thanks|thank you|tks|thx)\b/.test(lower)) {
     return {
       replyText:
-        'Sama-sama, Kak! 😊 Kalau nanti mau cek jadwal, tarif, atau booking lagi, tinggal chat saya ya. ⚽',
+        'Sama-sama, Kak. Senang bisa bantu 😊\n\nKalau nanti mau cek slot atau lanjut booking, tinggal chat lagi ya.',
       toolCalls: [],
     };
   }

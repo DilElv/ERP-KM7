@@ -93,9 +93,14 @@ export async function POST(req: Request) {
     // Auto-reply hanya berjalan setelah Admin mengaktifkannya dari dashboard.
     // Gateway tetap boleh terhubung, tetapi pesan tidak dibalas saat sakelar mati.
     if (!(await isWaBotEnabled())) {
+      const reply =
+        'Halo, Kak. Asisten chat KM7 sedang tidak aktif sementara, tetapi pesan Kakak sudah kami terima. ' +
+        'Silakan tunggu balasan petugas, atau ketik *ADMIN* untuk meminta bantuan langsung.';
+      await saveAssistantMessage(fromPhone, reply);
       return NextResponse.json({
         success: true,
         disabled: true,
+        reply,
         message: 'Bot auto-reply sedang dinonaktifkan Admin.',
       });
     }

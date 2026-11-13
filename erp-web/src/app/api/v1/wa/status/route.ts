@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentWaProvider } from '@/modules/wa/wa-sender';
+import { isWaBotEnabled } from '@/lib/system-settings';
 
 /**
  * GET /api/v1/wa/status
@@ -8,11 +9,13 @@ import { currentWaProvider } from '@/modules/wa/wa-sender';
  */
 export async function GET() {
   const provider = currentWaProvider();
+  const botEnabled = await isWaBotEnabled();
 
   if (provider === 'console') {
     return NextResponse.json({
       success: true,
       provider,
+      botEnabled,
       connected: null,
       message: 'Mode dev: OTP hanya dicatat di konsol server.',
     });
@@ -23,6 +26,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       provider,
+      botEnabled,
       connected: configured ? true : null,
       message: configured
         ? 'Cloud API terkonfigurasi (mode resmi Meta).'
@@ -35,6 +39,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       provider,
+      botEnabled,
       connected: false,
       message: 'WA_BAILEYS_URL belum diisi di .env.',
     });
@@ -46,6 +51,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       provider,
+      botEnabled,
       connected: Boolean(data.connected),
       me: data.me ?? null,
       connectedAt: data.connectedAt ?? null,
@@ -60,6 +66,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       provider,
+      botEnabled,
       connected: false,
       message: `Gateway tidak bisa dihubungi. Jalankan: npm run wa:gateway (${err.message})`,
     });
