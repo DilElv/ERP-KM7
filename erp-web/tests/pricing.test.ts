@@ -7,9 +7,9 @@ import {
   ratePer2Hours,
 } from '../src/modules/pricing/pricing';
 
-test('rate card per 2 jam konsisten (Senin siang Rp640.000)', () => {
-  assert.equal(ratePer2Hours('2026-11-09', 10), 640_000); // Senin
-  assert.equal(hourlyRate('2026-11-09', 10), 320_000);
+test('rate card per 2 jam Senin–Jumat siang Rp750.000', () => {
+  assert.equal(ratePer2Hours('2026-11-09', 10), 750_000); // Senin
+  assert.equal(hourlyRate('2026-11-09', 10), 375_000);
 });
 
 test('weekday malam memakai tarif Rp1.760.000 per 2 jam', () => {
@@ -17,8 +17,8 @@ test('weekday malam memakai tarif Rp1.760.000 per 2 jam', () => {
   assert.equal(hourlyRate('2026-11-10', 19), 880_000);
 });
 
-test('akhir pekan memakai tarif weekend', () => {
-  assert.equal(ratePer2Hours('2026-11-08', 8), 1_650_000); // Minggu 08:00
+test('akhir pekan memakai tarif normal seragam', () => {
+  assert.equal(ratePer2Hours('2026-11-08', 8), 1_760_000); // Minggu 08:00
   assert.equal(ratePer2Hours('2026-11-08', 17), 1_760_000); // Minggu 17:00
 });
 

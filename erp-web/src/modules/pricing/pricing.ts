@@ -18,20 +18,17 @@ export const PRICE_UNIT_HOURS = 2;
 /** Tabel harga resmi KM7 (harga per 2 jam). */
 export const PRICING_RULES: PricingRule[] = [
   // Senin — "I Like Monday"
-  { dayType: 'MONDAY', startHour: 6, endHour: 16, pricePer2Hours: 640_000 },
+  { dayType: 'MONDAY', startHour: 6, endHour: 16, pricePer2Hours: 750_000 },
   { dayType: 'MONDAY', startHour: 16, endHour: 22, pricePer2Hours: 1_560_000 },
   { dayType: 'MONDAY', startHour: 22, endHour: 24, pricePer2Hours: 1_560_000 },
 
   // Selasa - Jumat
-  { dayType: 'WEEKDAY', startHour: 6, endHour: 16, pricePer2Hours: 640_000 },
+  { dayType: 'WEEKDAY', startHour: 6, endHour: 16, pricePer2Hours: 750_000 },
   { dayType: 'WEEKDAY', startHour: 16, endHour: 22, pricePer2Hours: 1_760_000 },
   { dayType: 'WEEKDAY', startHour: 22, endHour: 24, pricePer2Hours: 1_440_000 },
 
   // Sabtu - Minggu & Libur Nasional
-  { dayType: 'WEEKEND_HOLIDAY', startHour: 6, endHour: 10, pricePer2Hours: 1_650_000 },
-  { dayType: 'WEEKEND_HOLIDAY', startHour: 10, endHour: 16, pricePer2Hours: 1_350_000 },
-  { dayType: 'WEEKEND_HOLIDAY', startHour: 16, endHour: 22, pricePer2Hours: 1_760_000 },
-  { dayType: 'WEEKEND_HOLIDAY', startHour: 22, endHour: 24, pricePer2Hours: 1_760_000 },
+  { dayType: 'WEEKEND_HOLIDAY', startHour: 6, endHour: 24, pricePer2Hours: 1_760_000 },
 ];
 
 /** Apakah tanggal (YYYY-MM-DD) termasuk hari libur nasional. */

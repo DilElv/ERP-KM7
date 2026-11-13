@@ -12,7 +12,6 @@ interface AdminSidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   mobileOpen: boolean;
-  onOpenMobile: () => void;
   onCloseMobile: () => void;
 }
 
@@ -86,7 +85,6 @@ export default function AdminSidebar({
   collapsed,
   onToggleCollapsed,
   mobileOpen,
-  onOpenMobile,
   onCloseMobile,
 }: AdminSidebarProps) {
   const handleSelect = (tab: AdminTab) => {
@@ -226,40 +224,6 @@ export default function AdminSidebar({
         </button>
       </aside>
 
-      {/* Navigasi utama yang mudah dijangkau di mobile. Menu lain tetap di drawer. */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid h-[76px] grid-cols-5 border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,38,28,0.08)] backdrop-blur-xl lg:hidden"
-        aria-label="Navigasi utama admin"
-      >
-        {(['DASHBOARD', 'CALENDAR', 'HRIS', 'FINANCE'] as const).map((tab) => {
-          const item = ADMIN_NAV.find((entry) => entry.id === tab)!;
-          const active = activeTab === tab;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onSelect(tab)}
-              className={cn(
-                'flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold transition',
-                active ? 'text-brand-emerald' : 'text-muted'
-              )}
-              aria-current={active ? 'page' : undefined}
-            >
-              <span className="material-symbols-outlined text-[19px]">{item.icon}</span>
-              <span className="max-w-full truncate">{tab === 'DASHBOARD' ? 'Beranda' : tab === 'CALENDAR' ? 'Jadwal' : tab === 'HRIS' ? 'Tim' : 'Keuangan'}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={onOpenMobile}
-          className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold text-muted"
-          aria-label="Menu lainnya"
-        >
-          <span className="material-symbols-outlined text-[19px]">more_horiz</span>
-          <span>Lainnya</span>
-        </button>
-      </nav>
     </>
   );
 }

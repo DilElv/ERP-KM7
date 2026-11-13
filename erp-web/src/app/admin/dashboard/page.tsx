@@ -585,7 +585,6 @@ export default function AdminDashboardPage() {
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
         mobileOpen={sidebarOpen}
-        onOpenMobile={() => setSidebarOpen(true)}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
@@ -627,7 +626,7 @@ export default function AdminDashboardPage() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1600px] space-y-6 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
+        <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
         
         {/* TAB DASHBOARD: ringkasan operasional & laporan singkat */}
         {activeTab === 'DASHBOARD' && (
