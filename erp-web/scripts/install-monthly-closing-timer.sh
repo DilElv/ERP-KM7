@@ -8,6 +8,10 @@ if ! grep -q 'monthly-closing' "$CRON_RUNNER"; then
   sed -i 's/sheets|health|maintenance)/sheets|health|maintenance|monthly-closing)/' "$CRON_RUNNER"
 fi
 
+# Semua pemanggilan cron harus menuju domain produksi yang aktif, bukan domain
+# lama yang hanya melakukan redirect dan membuat curl --fail berhenti.
+sed -i 's#https://kolu\.sixstarsacademy\.com#https://km7.bikinsaas.com#' "$CRON_RUNNER"
+
 cat >/etc/systemd/system/km7-erp-monthly-closing.service <<'EOF'
 [Unit]
 Description=KM7 ERP monthly separate-ledger closing
