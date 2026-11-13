@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { Badge, Button, Card, KpiCard, SectionHeader } from '@/components/ui';
+import { Km7Logo } from '@/components/ui/km7-logo';
 
 interface ShiftView {
   date: string;
@@ -496,8 +497,12 @@ export default function EmployeePortalPage() {
       <header className="sticky top-0 z-40 border-b border-[#E1EAE5] bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F7F1] text-[#0B8A66]">
-            <span className="material-symbols-outlined">sports_soccer</span>
+          <Link href="/" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E8F7F1]" aria-label="Beranda KM7">
+            <Km7Logo
+              className="flex h-full w-full items-center justify-center"
+              imageClassName="h-full w-full object-contain p-1"
+              fallbackClassName="text-[#0B8A66]"
+            />
           </Link>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">

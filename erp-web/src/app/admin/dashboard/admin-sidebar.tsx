@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { cn } from '@/lib/cn';
+import { Km7Logo } from '@/components/ui/km7-logo';
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, type AdminNavGroup, type AdminTab } from './admin-nav';
 
 interface AdminSidebarProps {
@@ -108,7 +109,11 @@ export default function AdminSidebar({
           )}
           title="Kembali ke website"
         >
-          <span className="material-symbols-outlined text-[22px] text-brand-lime">sports_soccer</span>
+          <Km7Logo
+            className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10"
+            imageClassName="h-full w-full object-contain p-1"
+            fallbackClassName="text-[22px] text-brand-lime"
+          />
           {!collapsed && (
             <span className="min-w-0">
               <strong className="block text-base leading-tight tracking-tight">KM7</strong>
@@ -183,9 +188,11 @@ export default function AdminSidebar({
       >
         <div className="flex items-center justify-between px-3">
           <Link href="/" className="flex items-center gap-2 text-ink" onClick={onCloseMobile}>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-mint text-brand-strong">
-              <span className="material-symbols-outlined text-[20px]">sports_soccer</span>
-            </span>
+            <Km7Logo
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-mint"
+              imageClassName="h-full w-full object-contain p-1"
+              fallbackClassName="text-[20px] text-brand-strong"
+            />
             <span>
               <strong className="block text-base leading-tight tracking-tight">KM7</strong>
               <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
