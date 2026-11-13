@@ -12,6 +12,7 @@ interface AdminSidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   mobileOpen: boolean;
+  onOpenMobile: () => void;
   onCloseMobile: () => void;
 }
 
@@ -40,9 +41,9 @@ function NavItems({
         return (
           <div key={group} className={collapsed ? 'mt-3 first:mt-0' : 'mt-5 first:mt-0'}>
             {collapsed ? (
-              <div className="mx-auto mb-2 h-px w-8 bg-line" />
+              <div className="mx-auto mb-2 h-px w-8 bg-white/15" />
             ) : (
-              <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-muted/80">
+              <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-white/45">
                 {GROUP_LABEL[group]}
               </p>
             )}
@@ -60,11 +61,11 @@ function NavItems({
                       'flex w-full items-center gap-3 rounded-xl text-left text-sm font-bold transition',
                       collapsed ? 'h-11 w-11 justify-center' : 'min-h-11 px-3',
                       active
-                        ? 'bg-brand-mint text-brand-strong shadow-sm'
-                        : 'text-muted hover:bg-brand-mint/50 hover:text-ink'
+                        ? 'bg-[#2F6F3D] text-white shadow-[0_8px_20px_rgba(0,0,0,0.18)]'
+                        : 'text-white/70 hover:bg-white/10 hover:text-white'
                     )}
                   >
-                    <span className={cn('material-symbols-outlined text-[20px]', active && 'text-brand-emerald')}>
+                    <span className={cn('material-symbols-outlined text-[20px]', active && 'text-brand-lime')}>
                       {item.icon}
                     </span>
                     {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
@@ -85,6 +86,7 @@ export default function AdminSidebar({
   collapsed,
   onToggleCollapsed,
   mobileOpen,
+  onOpenMobile,
   onCloseMobile,
 }: AdminSidebarProps) {
   const handleSelect = (tab: AdminTab) => {
@@ -97,7 +99,7 @@ export default function AdminSidebar({
       {/* Desktop */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-white transition-[width] duration-200 lg:flex',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#102B1A] transition-[width] duration-200 lg:flex',
           collapsed ? 'w-20 px-2 py-4' : 'w-64 px-3 py-5'
         )}
       >
@@ -128,15 +130,15 @@ export default function AdminSidebar({
           <NavItems activeTab={activeTab} collapsed={collapsed} onSelect={onSelect} />
         </div>
 
-        <div className={cn('border-t border-line pt-3', collapsed && 'flex flex-col items-center gap-2')}>
+        <div className={cn('border-t border-white/10 pt-3', collapsed && 'flex flex-col items-center gap-2')}>
           {!collapsed && (
             <div className="mb-2 flex items-center gap-2 px-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-mint text-brand-strong">
                 <span className="material-symbols-outlined text-[17px]">admin_panel_settings</span>
               </span>
               <span className="min-w-0 text-xs">
-                <strong className="block truncate text-ink">Administrator</strong>
-                <span className="block truncate text-muted">Akun internal KM7</span>
+                <strong className="block truncate text-white">Administrator</strong>
+                <span className="block truncate text-white/50">Akun internal KM7</span>
               </span>
             </div>
           )}
@@ -144,7 +146,7 @@ export default function AdminSidebar({
             type="button"
             onClick={onToggleCollapsed}
             className={cn(
-              'flex items-center gap-3 rounded-xl text-xs font-bold text-muted transition hover:bg-brand-mint/60 hover:text-ink',
+              'flex items-center gap-3 rounded-xl text-xs font-bold text-white/60 transition hover:bg-white/10 hover:text-white',
               collapsed ? 'h-11 w-11 justify-center' : 'min-h-10 w-full px-3'
             )}
             aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
@@ -159,7 +161,7 @@ export default function AdminSidebar({
             type="button"
             onClick={() => signOut({ callbackUrl: '/login' })}
             className={cn(
-              'flex items-center gap-3 rounded-xl text-sm font-semibold text-muted transition hover:bg-error-container hover:text-error',
+              'flex items-center gap-3 rounded-xl text-sm font-semibold text-white/60 transition hover:bg-white/10 hover:text-[#FFB4AB]',
               collapsed ? 'h-11 w-11 justify-center' : 'min-h-11 w-full px-3'
             )}
             title="Keluar"
@@ -223,6 +225,41 @@ export default function AdminSidebar({
           <span>Keluar</span>
         </button>
       </aside>
+
+      {/* Navigasi utama yang mudah dijangkau di mobile. Menu lain tetap di drawer. */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 grid h-[76px] grid-cols-5 border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,38,28,0.08)] backdrop-blur-xl lg:hidden"
+        aria-label="Navigasi utama admin"
+      >
+        {(['DASHBOARD', 'CALENDAR', 'HRIS', 'FINANCE'] as const).map((tab) => {
+          const item = ADMIN_NAV.find((entry) => entry.id === tab)!;
+          const active = activeTab === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => onSelect(tab)}
+              className={cn(
+                'flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold transition',
+                active ? 'text-brand-emerald' : 'text-muted'
+              )}
+              aria-current={active ? 'page' : undefined}
+            >
+              <span className="material-symbols-outlined text-[19px]">{item.icon}</span>
+              <span className="max-w-full truncate">{tab === 'DASHBOARD' ? 'Beranda' : tab === 'CALENDAR' ? 'Jadwal' : tab === 'HRIS' ? 'Tim' : 'Keuangan'}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onOpenMobile}
+          className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-bold text-muted"
+          aria-label="Menu lainnya"
+        >
+          <span className="material-symbols-outlined text-[19px]">more_horiz</span>
+          <span>Lainnya</span>
+        </button>
+      </nav>
     </>
   );
 }

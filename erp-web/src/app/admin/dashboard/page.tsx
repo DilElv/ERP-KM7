@@ -585,48 +585,49 @@ export default function AdminDashboardPage() {
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
         mobileOpen={sidebarOpen}
+        onOpenMobile={() => setSidebarOpen(true)}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
       <div className={sidebarCollapsed ? 'min-h-screen lg:pl-20' : 'min-h-screen lg:pl-64'}>
-        <header className="sticky top-0 z-30 flex min-h-[72px] items-center justify-between gap-3 border-b border-line bg-white/[0.9] px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-white/10 bg-[#102B1A]/95 px-4 py-3 text-white shadow-[0_10px_32px_rgba(10,35,21,0.16)] backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl p-2 text-muted hover:bg-brand-mint/60 lg:hidden"
+              className="rounded-xl p-2 text-white/75 hover:bg-white/10 lg:hidden"
               aria-label="Buka menu"
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
             <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
                 <span>Admin</span>
                 <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-                <span className="truncate text-brand-emerald">{adminTabMeta(activeTab).group.toLowerCase()}</span>
+                <span className="truncate text-brand-lime">{adminTabMeta(activeTab).group.toLowerCase()}</span>
               </nav>
-              <h1 className="mt-0.5 truncate text-xl font-extrabold tracking-[-0.03em] text-ink">
+              <h1 className="mt-0.5 truncate text-xl font-extrabold tracking-[-0.03em] text-white">
                 {adminTabMeta(activeTab).label}
               </h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isLoading && <span className="hidden text-[11px] font-semibold text-brand-emerald sm:inline">Memuat data…</span>}
+            {isLoading && <span className="hidden text-[11px] font-semibold text-brand-lime sm:inline">Memuat data…</span>}
             <label className="sr-only" htmlFor="dashboard-date">Tanggal operasional</label>
             <input
               id="dashboard-date"
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="min-h-10 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink outline-none focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/15"
+              className="min-h-10 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white outline-none [color-scheme:dark] focus:border-brand-lime focus:ring-2 focus:ring-brand-lime/20"
             />
-            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-strong sm:flex">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-brand-lime text-brand-deep sm:flex">
               <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
             </span>
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto max-w-[1600px] space-y-6 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
         
         {/* TAB DASHBOARD: ringkasan operasional & laporan singkat */}
         {activeTab === 'DASHBOARD' && (

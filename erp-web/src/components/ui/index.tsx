@@ -61,7 +61,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,38,28,0.04)]', className)}
+      className={cn('rounded-3xl border border-white/90 bg-white shadow-[0_14px_36px_rgba(15,38,28,0.07)]', className)}
       {...props}
     >
       {children}
@@ -88,7 +88,7 @@ export function SectionHeader({
     <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
       <div className="flex min-w-0 items-start gap-3">
         {icon && (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-strong">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-strong shadow-[0_8px_20px_rgba(40,104,55,0.12)]">
             <span className="material-symbols-outlined text-[20px]">{icon}</span>
           </span>
         )}
