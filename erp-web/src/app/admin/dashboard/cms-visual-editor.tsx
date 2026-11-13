@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
 import { Badge, Button, Card, Field, Input, Textarea } from '@/components/ui';
 import { CMS_PAGE_KEYS, cmsDocumentSchema, emptyCmsDocument, type CmsDocument, type CmsPageKey, type CmsSection } from '@/lib/cms/document';
@@ -61,13 +62,96 @@ function Fields({ value, onChange }: { value: Record<string, unknown>; onChange:
   </Field>)}{picker && <CmsMediaLibrary kind={picker.kind} onPick={asset => { onChange(picker.key, asset.url); setPicker(null); }} />}</div>;
 }
 
+const previewSizes = {
+  desktop: { width: 1280, label: 'Desktop' },
+  tablet: { width: 768, label: 'Tablet' },
+  mobile: { width: 375, label: 'Mobile' },
+} as const;
+
+type PreviewMode = keyof typeof previewSizes;
+
+function LivePreviewFrame({ cmsDocument, mode }: { cmsDocument: CmsDocument; mode: PreviewMode }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [scale, setScale] = useState(1);
+  const [frameHeight, setFrameHeight] = useState(900);
+  const viewportWidth = previewSizes[mode].width;
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const update = () => {
+      const nextScale = Math.min(1, Math.max(0.1, container.clientWidth / viewportWidth));
+      setScale(nextScale);
+      setFrameHeight(Math.max(900, container.clientHeight / nextScale));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [viewportWidth]);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const doc = frame.contentDocument;
+    if (!doc) return;
+
+    doc.open();
+    doc.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>');
+    doc.close();
+
+    const parentDocument = window.document;
+    for (const node of Array.from(parentDocument.querySelectorAll('link[rel="stylesheet"], style'))) {
+      const clone = node.cloneNode(true) as HTMLElement;
+      if (clone instanceof HTMLLinkElement) clone.href = (node as HTMLLinkElement).href;
+      doc.head.appendChild(clone);
+    }
+
+    const bodyStyle = getComputedStyle(parentDocument.body);
+    doc.documentElement.style.background = '#F8F7F2';
+    doc.body.style.margin = '0';
+    doc.body.style.background = '#F8F7F2';
+    doc.body.style.fontFamily = bodyStyle.fontFamily;
+    doc.body.style.color = bodyStyle.color;
+    doc.body.style.overflowX = 'hidden';
+
+    // Pratinjau hanya untuk melihat tampilan; jangan biarkan link Next.js
+    // mengubah halaman admin saat pengguna mencoba mengklik elemen di preview.
+    doc.addEventListener('click', event => {
+      if ((event.target as HTMLElement | null)?.closest('a')) event.preventDefault();
+    }, true);
+
+    setBody(doc.body);
+    return () => setBody(null);
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative h-[62vh] min-h-[420px] w-full overflow-hidden bg-[#F8F7F2] sm:h-[68vh]">
+      <iframe
+        ref={frameRef}
+        title={`Pratinjau ${previewSizes[mode].label}`}
+        className="absolute left-0 top-0 border-0 bg-[#F8F7F2]"
+        style={{
+          width: viewportWidth,
+          height: frameHeight,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+      />
+      {body && createPortal(<CmsSectionRenderer document={cmsDocument} />, body)}
+    </div>
+  );
+}
+
 export default function CmsVisualEditor() {
   const [document, setDocument] = useState<CmsDocument>(emptyCmsDocument);
   const [saved, setSaved] = useState<CmsDocument>(emptyCmsDocument);
   const [savedJson, setSavedJson] = useState(JSON.stringify(emptyCmsDocument));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pageKey, setPageKey] = useState<CmsPageKey>('home');
-  const [mode, setMode] = useState('desktop');
+  const [mode, setMode] = useState<PreviewMode>('desktop');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -273,14 +357,14 @@ export default function CmsVisualEditor() {
       </details>
     </Card>
 
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[250px_minmax(0,1.05fr)_minmax(0,1.15fr)] xl:items-start">
-      <Card className="min-w-0 p-3 xl:sticky xl:top-4">
+    <div className="grid min-w-0 gap-4 md:grid-cols-[200px_minmax(0,1fr)] md:items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1.05fr)_minmax(0,1.15fr)]">
+      <Card className="min-w-0 p-3 md:sticky md:top-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-ink">Struktur Halaman</h3>
           <Badge tone="neutral">{document.sections.length} section</Badge>
         </div>
         <p className="mb-2 text-[11px] leading-relaxed text-muted">Seret untuk mengurutkan. Klik section untuk mengedit.</p>
-        <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
+        <div className="max-h-[42vh] space-y-1 overflow-y-auto pr-1 md:max-h-[56vh]">
           {document.sections.map((section, index) => (
             <button
               key={section.id}
@@ -317,19 +401,23 @@ export default function CmsVisualEditor() {
         {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
       </Card>
 
-      <Card className="min-w-0 overflow-hidden xl:sticky xl:top-4">
+      <Card className="min-w-0 overflow-hidden md:col-span-2 xl:col-span-1 xl:sticky xl:top-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
           <div>
             <p className="text-sm font-extrabold text-ink">Live Preview</p>
-            <p className="text-[10px] text-muted">Perubahan langsung terlihat tanpa menyimpan.</p>
+            <p className="text-[10px] text-muted">Simulasi lebar layar asli: {previewSizes[mode].label} {previewSizes[mode].width}px.</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {['desktop', 'tablet', 'mobile'].map(value => <Button key={value} size="sm" variant={mode === value ? 'primary' : 'secondary'} onClick={() => setMode(value)}>{value}</Button>)}
+            {(Object.keys(previewSizes) as PreviewMode[]).map(value => (
+              <Button key={value} size="sm" variant={mode === value ? 'primary' : 'secondary'} onClick={() => setMode(value)}>
+                {previewSizes[value].label}
+              </Button>
+            ))}
           </div>
         </div>
-        <div className="max-h-[72vh] overflow-y-auto bg-slate-100 p-2">
-          <div className={`mx-auto overflow-hidden rounded-lg bg-white shadow-sm ${mode === 'mobile' ? 'max-w-[375px]' : mode === 'tablet' ? 'max-w-[768px]' : 'w-full'}`}>
-            <CmsSectionRenderer document={document} />
+        <div className="bg-slate-100 p-2 sm:p-3">
+          <div className="mx-auto overflow-hidden rounded-xl border border-line bg-white shadow-sm">
+            <LivePreviewFrame cmsDocument={document} mode={mode} />
           </div>
         </div>
       </Card>

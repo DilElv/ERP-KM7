@@ -526,10 +526,10 @@ export default function CalendarPanel({
                 <div className="flex items-center justify-between border-b border-outline-variant/15 pb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-secondary"></span>
-                    <h2 className="font-bold text-base text-on-surface">LAPANGAN A (25Ãƒâ€”15m)</h2>
+                    <h2 className="font-bold text-base text-on-surface">LAPANGAN A (25×15m)</h2>
                   </div>
                   <span className="text-xs px-2.5 py-1 rounded-full bg-surface-container font-mono text-secondary">
-                    Rumput Pro Ã‚Â· LED 800 Lux
+                    Rumput Pro · LED 800 Lux
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-2 text-[11px]"><span className="text-on-surface-variant">Pilih seluruh slot yang bukan booking untuk aksi massal.</span><button type="button" onClick={() => selectAllAvailableSlots('A')} className="shrink-0 rounded-lg border border-outline-variant px-2.5 py-1.5 font-bold text-secondary">Pilih Semua</button></div>
@@ -577,10 +577,10 @@ export default function CalendarPanel({
                 <div className="flex items-center justify-between border-b border-outline-variant/15 pb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-primary"></span>
-                    <h2 className="font-bold text-base text-on-surface">LAPANGAN B (20Ãƒâ€”13m)</h2>
+                    <h2 className="font-bold text-base text-on-surface">LAPANGAN B (20×13m)</h2>
                   </div>
                   <span className="text-xs px-2.5 py-1 rounded-full bg-surface-container font-mono text-primary">
-                    Serbaguna Ã‚Â· 5v5 / 6v6
+                    Serbaguna · 5v5 / 6v6
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-2 text-[11px]"><span className="text-on-surface-variant">Pilih seluruh slot yang bukan booking untuk aksi massal.</span><button type="button" onClick={() => selectAllAvailableSlots('B')} className="shrink-0 rounded-lg border border-outline-variant px-2.5 py-1.5 font-bold text-secondary">Pilih Semua</button></div>
@@ -717,7 +717,7 @@ export default function CalendarPanel({
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <p className="text-[11px] text-on-surface-variant">
-                    Rentang dipilih: {String(manualBooking.startHour).padStart(2, '0')}:00Ã¢â‚¬â€œ{String(manualBooking.endHour).padStart(2, '0')}:00.
+                    Rentang dipilih: {String(manualBooking.startHour).padStart(2, '0')}:00–{String(manualBooking.endHour).padStart(2, '0')}:00.
                   </p>
                   <button type="submit" className="rounded-lg bg-secondary px-3 py-2 text-[11px] font-bold text-on-secondary">
                     Simpan & Kunci Slot
@@ -841,7 +841,7 @@ export default function CalendarPanel({
                               </span>
                             </td>
                             <td className="px-4 py-3 text-on-surface">
-                              {String(b.startHour).padStart(2, '0')}:00Ã¢â‚¬â€œ
+                              {String(b.startHour).padStart(2, '0')}:00–
                               {String(b.endHour).padStart(2, '0')}:00
                               <span className="mt-1 block text-[11px] text-on-surface-variant">
                                 {b.date}
@@ -871,7 +871,7 @@ export default function CalendarPanel({
                               {b.paymentStatus === 'PAID' && (
                                 <span className="mt-1 block text-[10px] text-on-surface-variant">
                                   {b.paymentMethod ?? '-'}
-                                  {b.confirmedBy ? ` Ã‚Â· ${b.confirmedBy}` : ''}
+                                  {b.confirmedBy ? ` · ${b.confirmedBy}` : ''}
                                 </span>
                               )}
                               {b.proofUrl && (
@@ -958,7 +958,7 @@ export default function CalendarPanel({
                                                 }`}
                                               >
                                                 {item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp{' '}
-                                                {item.amount.toLocaleString('id-ID')} Ã‚Â· {item.status}
+                                                {item.amount.toLocaleString('id-ID')} · {item.status}
                                               </span>
                                               {item.status === 'VERIFIED' && (
                                                 <button
@@ -976,14 +976,14 @@ export default function CalendarPanel({
                                           ))}
                                           <span className="text-[10px] text-on-surface-variant">
                                             Terverifikasi Rp{' '}
-                                            {installmentInfo[b.bookingCode].verifiedAmount.toLocaleString('id-ID')} Ã‚Â·
+                                            {installmentInfo[b.bookingCode].verifiedAmount.toLocaleString('id-ID')} ·
                                             Sisa Rp{' '}
                                             {installmentInfo[b.bookingCode].remainingAmount.toLocaleString('id-ID')}
                                           </span>
                                         </div>
                                       ) : (
                                         <p className="mt-1 text-[10px] text-on-surface-variant">
-                                          Memuat rincian DP/pelunasanÃ¢â‚¬Â¦
+                                          Memuat rincian DP/pelunasan…
                                         </p>
                                       )}
                                     </div>
@@ -1146,7 +1146,7 @@ export default function CalendarPanel({
               {filteredBookings.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant px-4 py-3 sm:px-5">
                   <p className="text-[11px] text-on-surface-variant">
-                    Menampilkan {(safeBookingPage - 1) * BOOKINGS_PER_PAGE + 1}Ã¢â‚¬â€œ
+                    Menampilkan {(safeBookingPage - 1) * BOOKINGS_PER_PAGE + 1}–
                     {Math.min(safeBookingPage * BOOKINGS_PER_PAGE, filteredBookings.length)} dari{' '}
                     {filteredBookings.length} booking
                   </p>
