@@ -237,7 +237,8 @@ export const CASH_LEDGERS: Record<CashLedgerCode, CashLedgerDefinition> = {
  */
 export function resolveCashLedger(input: { category?: string | null; type?: string | null }): CashLedgerCode {
   const haystack = `${input.category ?? ''} ${input.type ?? ''}`.toUpperCase();
-  return haystack.includes('PARKIR') ? 'KAS_PARKIR' : 'KAS_LAPANGAN';
+  // Data historis memakai dua ejaan: "PARKIR" (Indonesia) dan "PARKING" (kategori lama/WA).
+  return haystack.includes('PARKIR') || haystack.includes('PARKING') ? 'KAS_PARKIR' : 'KAS_LAPANGAN';
 }
 
 export interface CashLedgerSummary {
