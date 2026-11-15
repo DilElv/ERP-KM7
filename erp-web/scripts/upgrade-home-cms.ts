@@ -28,6 +28,18 @@ async function main() {
   });
   const mediaUrl = media?.url || '/background.jpg';
 
+  if (media) {
+    const alt = media.altText?.trim() || '';
+    const altIsJustDimensions = !alt || /53\s*[x×]\s*27/i.test(alt) || /^\s*\d+\s*[x×]\s*\d+\s*m?\s*$/i.test(alt);
+    await prisma.cmsMediaAsset.update({
+      where: { id: media.id },
+      data: {
+        altText: altIsJustDimensions ? 'Lapangan A KM7 Minisoccer · 25×15m' : media.altText,
+        caption: media.caption?.trim() || 'Lapangan A · 25×15m',
+      },
+    });
+  }
+
   const page = await prisma.cmsPage.findUnique({ where: { key: 'home' } });
   if (!page) {
     const document = upgradeHomeDocument(defaultHomeDocument(), mediaUrl);
