@@ -38,6 +38,25 @@ export function GalleryStrip({
 
   if (!gallery.length) return null;
 
+  const count = gallery.length;
+  const gridCols = count === 1 ? 'md:grid-cols-1' : count === 2 ? 'md:grid-cols-2' : 'md:grid-cols-12';
+  const itemClass = (index: number) =>
+    count === 1
+      ? ''
+      : count === 2
+        ? 'md:col-span-1'
+        : index === 0
+          ? 'md:col-span-6 md:row-span-2'
+          : 'md:col-span-3';
+  const imageHeight = (index: number) =>
+    count === 1
+      ? 'h-[360px] md:h-[520px]'
+      : count === 2
+        ? 'h-[300px] md:h-[420px]'
+        : index === 0
+          ? 'h-[360px] md:h-full'
+          : 'h-[220px]';
+
   return (
     <section id="galeri" className="scroll-mt-20 bg-[#F8F7F2] py-16 md:py-24">
       <div className="mx-auto max-w-[1240px] px-4 lg:px-6">
@@ -46,14 +65,14 @@ export function GalleryStrip({
           <p className="max-w-sm text-[15px] leading-relaxed text-[#667066]">{description}</p>
         </motion.div>
 
-        <div className="mt-10 grid gap-4 md:grid-cols-12">
+        <div className={`mt-10 grid gap-4 ${gridCols}`}>
           {gallery.map((g, index) => (
-            <motion.button key={`${g.title}-${index}`} type="button" onClick={() => g.image && setActive(index)} initial={reduceMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.42, delay: reduceMotion ? 0 : index * 0.07, ease: [0.22, 1, 0.36, 1] }} whileHover={reduceMotion ? undefined : { y: -3 }} className={`group relative overflow-hidden rounded-[22px] text-left outline-none ring-offset-4 transition focus:ring-2 focus:ring-[#42834B] ${index === 0 ? 'md:col-span-6 md:row-span-2' : 'md:col-span-3'}`}>
+            <motion.button key={`${g.title}-${index}`} type="button" onClick={() => g.image && setActive(index)} initial={reduceMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.42, delay: reduceMotion ? 0 : index * 0.07, ease: [0.22, 1, 0.36, 1] }} whileHover={reduceMotion ? undefined : { y: -3 }} className={`group relative overflow-hidden rounded-[22px] text-left outline-none ring-offset-4 transition focus:ring-2 focus:ring-[#42834B] ${itemClass(index)}`}>
               {g.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={g.image} alt={`${g.alt} — buka foto`} loading="lazy" className={`w-full object-cover transition duration-500 group-hover:scale-[1.035] ${index === 0 ? 'h-[360px] md:h-full' : 'h-[220px]'}`} />
+                <img src={g.image} alt={`${g.alt} — buka foto`} loading="lazy" className={`w-full object-cover transition duration-500 group-hover:scale-[1.035] ${imageHeight(index)}`} />
               ) : (
-                <span className={`flex w-full flex-col items-center justify-center gap-2 bg-[#E8F0E9] text-[#52705C] ${index === 0 ? 'h-[360px] md:h-full' : 'h-[220px]'}`}>
+                <span className={`flex w-full flex-col items-center justify-center gap-2 bg-[#E8F0E9] text-[#52705C] ${imageHeight(index)}`}>
                   <span className="material-symbols-outlined text-3xl">add_photo_alternate</span>
                   <span className="text-[11px] font-bold">Gambar belum dipilih</span>
                 </span>
