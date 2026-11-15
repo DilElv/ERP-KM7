@@ -6,6 +6,7 @@ import {
   hourlyRate,
   ratePer2Hours,
 } from '../src/modules/pricing/pricing';
+import { RATE_CARD } from '../src/lib/landing-data';
 
 test('rate card per 2 jam Senin–Jumat siang Rp750.000', () => {
   assert.equal(ratePer2Hours('2026-11-09', 10), 750_000); // Senin
@@ -20,6 +21,13 @@ test('weekday malam memakai tarif Rp1.760.000 per 2 jam', () => {
 test('akhir pekan memakai tarif normal seragam', () => {
   assert.equal(ratePer2Hours('2026-11-08', 8), 1_760_000); // Minggu 08:00
   assert.equal(ratePer2Hours('2026-11-08', 17), 1_760_000); // Minggu 17:00
+});
+
+test('rate card menampilkan tarif akhir pekan Rp1.760.000 di semua band', () => {
+  const weekendRows = RATE_CARD.flatMap((band) =>
+    band.rows.filter((row) => row.label === 'Sabtu - Minggu').map((row) => row.price),
+  );
+  assert.deepEqual(weekendRows, [1_760_000, 1_760_000, 1_760_000]);
 });
 
 test('hari libur menimpa tipe hari kerja', () => {

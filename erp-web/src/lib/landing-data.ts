@@ -204,6 +204,10 @@ export const OPERATING_HOURS = [
 const rulePrice = (dayType: DayType, startHour: number) =>
   PRICING_RULES.find((r) => r.dayType === dayType && r.startHour === startHour)?.pricePer2Hours ?? 0;
 
+/** Sabtu - Minggu memakai satu tarif flat untuk seluruh jam operasional. */
+export const WEEKEND_RATE_PER_2_HOURS = rulePrice('WEEKEND_HOLIDAY', 6);
+const weekendPrice = WEEKEND_RATE_PER_2_HOURS;
+
 export interface RateRow {
   label: string;
   sub?: string;
@@ -226,8 +230,7 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 6) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 6) },
-      { label: 'Sabtu - Minggu', sub: '06:00 - 10:00', price: rulePrice('WEEKEND_HOLIDAY', 6) },
-      { label: 'Sabtu - Minggu', sub: '10:00 - 16:00', price: rulePrice('WEEKEND_HOLIDAY', 10) },
+      { label: 'Sabtu - Minggu', sub: '06:00 - 16:00', price: weekendPrice },
     ],
   },
   {
@@ -237,7 +240,7 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 16) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 16) },
-      { label: 'Sabtu - Minggu', price: rulePrice('WEEKEND_HOLIDAY', 16) },
+      { label: 'Sabtu - Minggu', price: weekendPrice },
     ],
   },
   {
@@ -247,7 +250,7 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 22) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 22) },
-      { label: 'Sabtu - Minggu', price: rulePrice('WEEKEND_HOLIDAY', 22) },
+      { label: 'Sabtu - Minggu', price: weekendPrice },
     ],
   },
 ];

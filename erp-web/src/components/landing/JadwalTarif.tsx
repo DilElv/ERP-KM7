@@ -1,4 +1,4 @@
-import { OPERATING_HOURS, RATE_CARD } from '@/lib/landing-data';
+import { OPERATING_HOURS, RATE_CARD, WEEKEND_RATE_PER_2_HOURS } from '@/lib/landing-data';
 import { BookingForm, type BookingSelection } from './BookingForm';
 import { Reveal } from './Reveal';
 import { SectionHeading } from './SectionHeading';
@@ -127,6 +127,11 @@ export function JadwalTarif({ selection }: { selection?: BookingSelection }) {
                 </div>
               </Reveal>
             ))}
+            <p className="rounded-xl border border-[#E5ECF3] bg-[#F7FAF9] px-4 py-3 text-[12px] leading-relaxed text-[#5C6B7F]">
+              Sabtu - Minggu berlaku tarif flat{' '}
+              <strong className="font-bold text-[#0A1A2F]">{rupiah(WEEKEND_RATE_PER_2_HOURS)} per 2 jam</strong> untuk
+              semua jam operasional (06:00 - 24:00 WIB).
+            </p>
           </div>
 
           {/* Form Booking */}
