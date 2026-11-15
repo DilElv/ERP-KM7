@@ -66,17 +66,33 @@ function upgradeCards(section: CmsSection, mediaUrl: string, fallbackCards: CmsS
   return { ...section, config };
 }
 
+function upgradeFields(section: CmsSection, mediaUrl: string): CmsSection {
+  if (section.type !== 'FIELDS') return section;
+  const config = { ...section.config };
+  config.items = config.items.map((item, index) => {
+    const next = { ...item };
+    if (index === 0 && (!next.imageUrl || /images\.unsplash\.com/i.test(next.imageUrl))) next.imageUrl = mediaUrl;
+    next.altText = cleanLandingDimension(cleanLandingText(next.altText || ''));
+    return next;
+  });
+  return { ...section, config };
+}
+
 function upgradeGallery(section: CmsSection, mediaUrl: string, fallbackGallery: CmsSection | undefined): CmsSection {
   if (section.type !== 'GALLERY') return section;
   const config = { ...section.config };
   if (!config.items.length && fallbackGallery?.type === 'GALLERY') {
     return { ...section, config: { ...fallbackGallery.config, items: fallbackGallery.config.items } };
   }
-  const pool = Array.from(new Set([mediaUrl, '/background.jpg', FIELD_CARDS[0].image, FIELD_CARDS[1].image].filter(Boolean)));
+  const pool = Array.from(new Set([mediaUrl, '/background.jpg'].filter(Boolean)));
   let cursor = 0;
   config.items = config.items.map((item) => {
     const next = { ...item };
-    if (!next.imageUrl) next.imageUrl = pool[cursor++ % pool.length] || mediaUrl;
+    if (!next.imageUrl) next.imageUrl = cursor === 0 ? pool[0] : pool[cursor] || '';
+    cursor += 1;
+    if (/images\.unsplash\.com/i.test(next.imageUrl) && /malam|lampu stadion/i.test(`${next.caption} ${next.altText}`)) {
+      next.imageUrl = '/background.jpg';
+    }
     next.altText = cleanLandingDimension(cleanLandingText(next.altText || ''));
     next.caption = cleanLandingDimension(cleanLandingText(next.caption || ''));
     return next;
@@ -117,6 +133,7 @@ function upgradeCta(section: CmsSection): CmsSection {
 function upgradeSection(section: CmsSection, mediaUrl: string, defaults: Map<string, CmsSection>): CmsSection {
   switch (section.type) {
     case 'HERO': return upgradeHero(section, mediaUrl);
+    case 'FIELDS': return upgradeFields(section, mediaUrl);
     case 'CARDS': return upgradeCards(section, mediaUrl, defaults.get('CARDS'));
     case 'GALLERY': return upgradeGallery(section, mediaUrl, defaults.get('GALLERY'));
     case 'FAQ': return upgradeFaq(section);
@@ -148,7 +165,7 @@ export function upgradeHomeDocument(document: CmsDocument, mediaUrl = '/backgrou
       sections.push(...existing.map((section) => upgradeSection(section, mediaUrl, defaultByType)));
     } else {
       const fallback = defaultByType.get(type);
-      if (fallback) sections.push(structuredClone(fallback));
+      if (fallback) sections.push(upgradeSection(structuredClone(fallback), mediaUrl, defaultByType));
     }
   }
   for (const [type, list] of grouped) {

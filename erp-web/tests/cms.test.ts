@@ -139,7 +139,10 @@ test('landing upgrade fills missing sections, connects media, and removes libur 
   const upgradedHero = upgraded.sections.find((section) => section.type === 'HERO');
   assert.equal(upgradedHero?.type === 'HERO' && upgradedHero.config.title, 'More than');
   assert.equal(upgradedHero?.type === 'HERO' && upgradedHero.config.imageUrl, '/media/lapangan-a.jpg');
+  const upgradedFields = upgraded.sections.find((section) => section.type === 'FIELDS');
+  assert.equal(upgradedFields?.type === 'FIELDS' && upgradedFields.config.items[0].imageUrl, '/media/lapangan-a.jpg');
   const upgradedGallery = upgraded.sections.find((section) => section.type === 'GALLERY');
   assert.equal(upgradedGallery?.type === 'GALLERY' && upgradedGallery.config.items[0].imageUrl, '/media/lapangan-a.jpg');
+  assert.equal(upgradedGallery?.type === 'GALLERY' && upgradedGallery.config.items[2].imageUrl, '/background.jpg');
   assert.equal(JSON.stringify(upgraded).toLowerCase().includes('libur'), false);
 });

@@ -73,9 +73,9 @@ export function FieldShowcase({
             <article className="group relative min-h-[480px] overflow-hidden rounded-[30px] bg-[#102014] p-6 text-white sm:min-h-[560px] sm:p-9">
               {fieldA.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fieldA.image} alt={fieldA.altText || fieldA.label} loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80 transition duration-700 group-hover:scale-[1.035]" />
+                <img src={fieldA.image} alt={fieldA.altText || fieldA.label} loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-90 transition duration-700 group-hover:scale-[1.035]" />
               ) : <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(180,232,132,0.18),transparent_45%),linear-gradient(135deg,#173D27,#0B2115)]" />}
-              <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,21,13,0.88)_0%,rgba(8,21,13,0.5)_52%,rgba(8,21,13,0.12)_100%)]" />
+              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,21,13,0.18)_0%,rgba(8,21,13,0.5)_45%,rgba(8,21,13,0.92)_100%)] sm:bg-[linear-gradient(90deg,rgba(8,21,13,0.88)_0%,rgba(8,21,13,0.5)_52%,rgba(8,21,13,0.12)_100%)]" />
               <div className="relative flex h-full min-h-[432px] flex-col justify-between sm:min-h-[488px]">
                 <span className="w-fit rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] backdrop-blur-sm">{fieldA.label}</span>
                 <div className="max-w-md">
@@ -95,7 +95,7 @@ export function FieldShowcase({
               {rest.map((field, index) => (
                 <Reveal key={`${field.label}-${index}`} delay={0.13 + index * 0.04}>
                   <article className="group flex h-full min-h-[260px] flex-col overflow-hidden rounded-[30px] border border-[#DDE5DA] bg-white">
-                    <div className="relative h-40 overflow-hidden">
+                    <div className="relative h-40 overflow-hidden bg-[linear-gradient(135deg,#EAF7F1,#CFEADB)]">
                       {field.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={field.image} alt={field.altText || field.label} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.035]" />
