@@ -1,14 +1,6 @@
-import { Hero } from '@/components/landing/Hero';
 import { cmsMetadata } from '@/lib/cms/metadata';
-import { CtaBand } from '@/components/landing/home/CtaBand';
-import { LandingFeatureStrip } from '@/components/landing/home/LandingFeatureStrip';
-import { LandingFacilities } from '@/components/landing/home/LandingFacilities';
-import { GalleryStrip } from '@/components/landing/home/GalleryStrip';
-import { FieldShowcase } from '@/components/landing/home/FieldShowcase';
-import { HowToBook } from '@/components/landing/home/HowToBook';
-import { Location } from '@/components/landing/Location';
-import { getLandingCms } from '@/lib/landing-cms';
 import { getPublishedCmsPage } from '@/lib/cms/repo';
+import { defaultHomeDocument } from '@/lib/cms/default-home';
 import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
 
 export const generateMetadata = () => cmsMetadata('home', {
@@ -17,24 +9,14 @@ export const generateMetadata = () => cmsMetadata('home', {
 });
 
 /**
- * Beranda Company Profile.
+ * Beranda company profile.
  *
- * Company profile satu halaman. Ulasan tidak dimuat di beranda karena hanya
- * ulasan terverifikasi yang boleh ditampilkan.
+ * Satu sumber konten: CMS `home`. Bila admin belum pernah mengisi section,
+ * konten default yang mengikuti desain referensi tetap tampil. Ulasan tidak
+ * dimuat di beranda karena hanya ulasan terverifikasi yang boleh ditampilkan.
  */
 export default async function HomePage() {
-  const [cms, dynamicPage] = await Promise.all([getLandingCms(), getPublishedCmsPage('home')]);
-  if (dynamicPage?.sections.length) return <CmsSectionRenderer document={dynamicPage} />;
-  return (
-    <div className="bg-[#F8F7F2]">
-      <Hero cms={cms} />
-      <LandingFeatureStrip />
-      <FieldShowcase />
-      <HowToBook />
-      <LandingFacilities media={cms.facilities} />
-      <GalleryStrip items={cms.gallery} />
-      <Location />
-      <CtaBand />
-    </div>
-  );
+  const page = await getPublishedCmsPage('home');
+  const document = page?.sections.length ? page : defaultHomeDocument();
+  return <CmsSectionRenderer document={document} />;
 }

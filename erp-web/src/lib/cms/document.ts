@@ -37,6 +37,55 @@ export const cmsSectionSchema = z.discriminatedUnion('type', [
     config: z.object({ eyebrow: text(80), title: text(140), body: text(1200), align: z.enum(['LEFT', 'CENTER']).default('LEFT') }),
   }),
   base.extend({
+    type: z.literal('FEATURES'),
+    config: z.object({
+      title: text(140),
+      description: text(360),
+      items: z.array(z.object({
+        id,
+        isVisible: z.boolean().default(true),
+        icon: text(48),
+        value: text(80),
+        text: text(180),
+      })).min(1).max(6),
+    }),
+  }),
+  base.extend({
+    type: z.literal('FIELDS'),
+    config: z.object({
+      eyebrow: text(80),
+      title: text(140),
+      description: text(360),
+      items: z.array(z.object({
+        id,
+        isVisible: z.boolean().default(true),
+        label: text(80),
+        name: text(140),
+        tag: text(100),
+        text: text(360),
+        imageUrl: href,
+        altText: text(180).optional(),
+        href,
+      })).min(1).max(6),
+    }),
+  }),
+  base.extend({
+    type: z.literal('STEPS'),
+    config: z.object({
+      eyebrow: text(80),
+      title: text(140),
+      description: text(360),
+      ctaLabel: text(48),
+      ctaHref: href,
+      items: z.array(z.object({
+        id,
+        isVisible: z.boolean().default(true),
+        title: text(120),
+        text: text(280),
+      })).min(1).max(8),
+    }),
+  }),
+  base.extend({
     type: z.literal('CARDS'),
     config: z.object({ title: text(140), description: text(360), cards: z.array(z.object({ id, isVisible: z.boolean().default(true), icon: text(48), title: text(100), body: text(280), href, imageUrl: href.optional(), altText: text(180).optional() })).min(1).max(12) }),
   }),

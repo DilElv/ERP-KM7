@@ -5,20 +5,24 @@ import { createPortal } from 'react-dom';
 import { CmsSectionRenderer } from '@/components/landing/CmsSectionRenderer';
 import { Badge, Button, Card, Field, Input, Textarea } from '@/components/ui';
 import { CMS_PAGE_KEYS, cmsDocumentSchema, emptyCmsDocument, type CmsDocument, type CmsPageKey, type CmsSection } from '@/lib/cms/document';
+import { defaultHomeDocument } from '@/lib/cms/default-home';
 import { duplicateSection, moveItem, sectionTemplate } from '@/lib/cms/editor';
-import CmsMediaLibrary from './cms-media-library';
+import CmsMediaLibrary, { type CmsMediaAsset } from './cms-media-library';
 
 type Item = { id: string; isVisible: boolean; [key: string]: string | boolean };
 type SaveState = 'idle' | 'pending' | 'saving' | 'live' | 'error';
 
 const AUTOSAVE_DELAY_MS = 1000;
 
-const labels: Record<string, string> = { title: 'Judul', description: 'Deskripsi', badge: 'Badge', highlight: 'Sorotan', imageUrl: 'Gambar', altText: 'Teks alternatif', ctaLabel: 'Label CTA', ctaHref: 'Tautan CTA', eyebrow: 'Eyebrow', body: 'Isi', icon: 'Ikon', href: 'Tautan', caption: 'Caption', question: 'Pertanyaan', answer: 'Jawaban', buttonLabel: 'Label tombol', buttonHref: 'Tautan tombol', canonical: 'Canonical URL', videoUrl: 'Video', posterUrl: 'Poster video', aspect: 'Rasio video', address: 'Alamat', mapsUrl: 'Tautan Google Maps', embedUrl: 'URL embed Google Maps (opsional)' };
+const labels: Record<string, string> = { title: 'Judul', description: 'Deskripsi', badge: 'Badge', highlight: 'Sorotan', imageUrl: 'Gambar', altText: 'Teks alternatif', ctaLabel: 'Label CTA', ctaHref: 'Tautan CTA', eyebrow: 'Eyebrow', body: 'Isi', icon: 'Ikon', href: 'Tautan', caption: 'Caption', question: 'Pertanyaan', answer: 'Jawaban', buttonLabel: 'Label tombol', buttonHref: 'Tautan tombol', canonical: 'Canonical URL', videoUrl: 'Video', posterUrl: 'Poster video', aspect: 'Rasio video', address: 'Alamat', mapsUrl: 'Tautan Google Maps', embedUrl: 'URL embed Google Maps (opsional)', value: 'Nilai utama', text: 'Teks pendukung', label: 'Label', name: 'Nama lapangan', tag: 'Keterangan ukuran' };
 
 const sectionLabels: Record<string, string> = {
   HERO: 'Hero',
   TEXT: 'Teks',
-  CARDS: 'Kartu',
+  FEATURES: 'Keunggulan',
+  FIELDS: 'Lapangan',
+  STEPS: 'Cara Booking',
+  CARDS: 'Fasilitas',
   GALLERY: 'Galeri',
   FAQ: 'FAQ',
   CTA: 'CTA',
@@ -53,13 +57,22 @@ const formatTime = (date: Date | null) =>
       })
     : '—';
 
-function Fields({ value, onChange }: { value: Record<string, unknown>; onChange: (key: string, value: string | number) => void }) {
+function Fields({
+  value,
+  onChange,
+  onPickAsset,
+}: {
+  value: Record<string, unknown>;
+  onChange: (key: string, value: string | number) => void;
+  onPickAsset?: (key: string, asset: CmsMediaAsset) => void;
+}) {
   const [picker, setPicker] = useState<{ kind: 'image' | 'video'; key: string } | null>(null);
   return <div className="grid min-w-0 gap-3">{Object.entries(value).filter(([key, val]) => typeof val === 'string' && key !== 'id').map(([key, val]) => <Field key={key} label={labels[key] || key}>
-    {key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
-    {(key === 'imageUrl' || key === 'posterUrl') && <Button variant="secondary" onClick={() => setPicker({ kind: 'image', key })}>Pilih / ganti gambar</Button>}
+    {key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer', 'text'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
+    {(key === 'imageUrl' || key === 'posterUrl') && <div className="mt-1 flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={() => setPicker({ kind: 'image', key })}>Pilih / ganti gambar</Button>{String(val) && <span className="text-[11px] font-medium text-muted">Gambar terpasang</span>}</div>}
+    {(key === 'imageUrl' || key === 'posterUrl') && String(val) && <div className="mt-2 overflow-hidden rounded-lg border border-line bg-surface-container/40"><img src={String(val)} alt="Pratinjau media" className="h-28 w-full object-cover" /></div>}
     {key === 'videoUrl' && <Button variant="secondary" onClick={() => setPicker({ kind: 'video', key })}>Pilih / ganti video</Button>}
-  </Field>)}{picker && <CmsMediaLibrary kind={picker.kind} onPick={asset => { onChange(picker.key, asset.url); setPicker(null); }} />}</div>;
+  </Field>)}{picker && <CmsMediaLibrary kind={picker.kind} onPick={asset => { if (onPickAsset) onPickAsset(picker.key, asset); else onChange(picker.key, asset.url); setPicker(null); }} />}</div>;
 }
 
 const previewSizes = {
@@ -70,11 +83,12 @@ const previewSizes = {
 
 type PreviewMode = keyof typeof previewSizes;
 
-function LivePreviewFrame({ cmsDocument, mode }: { cmsDocument: CmsDocument; mode: PreviewMode }) {
+function LivePreviewFrame({ cmsDocument, mode, expanded = false }: { cmsDocument: CmsDocument; mode: PreviewMode; expanded?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [scale, setScale] = useState(1);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [frameHeight, setFrameHeight] = useState(900);
   const viewportWidth = previewSizes[mode].width;
 
@@ -82,7 +96,9 @@ function LivePreviewFrame({ cmsDocument, mode }: { cmsDocument: CmsDocument; mod
     const container = containerRef.current;
     if (!container) return;
     const update = () => {
-      const nextScale = Math.min(1, Math.max(0.1, container.clientWidth / viewportWidth));
+      const width = container.clientWidth;
+      const nextScale = Math.min(1, Math.max(0.1, width / viewportWidth));
+      setContainerWidth(width);
       setScale(nextScale);
       setFrameHeight(Math.max(900, container.clientHeight / nextScale));
     };
@@ -90,7 +106,7 @@ function LivePreviewFrame({ cmsDocument, mode }: { cmsDocument: CmsDocument; mod
     const observer = new ResizeObserver(update);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [viewportWidth]);
+  }, [viewportWidth, expanded]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -127,20 +143,24 @@ function LivePreviewFrame({ cmsDocument, mode }: { cmsDocument: CmsDocument; mod
     return () => setBody(null);
   }, []);
 
+  const scaledWidth = viewportWidth * scale;
+  const left = Math.max(0, (containerWidth - scaledWidth) / 2);
+
   return (
-    <div ref={containerRef} className="relative h-[62vh] min-h-[420px] w-full overflow-hidden bg-[#F8F7F2] sm:h-[68vh]">
+    <div ref={containerRef} className={`relative w-full overflow-hidden bg-[#F8F7F2] ${expanded ? 'h-[calc(100vh-150px)] min-h-[520px]' : 'h-[76vh] min-h-[600px] sm:h-[78vh]'}`}>
       <iframe
         ref={frameRef}
         title={`Pratinjau ${previewSizes[mode].label}`}
-        className="absolute left-0 top-0 border-0 bg-[#F8F7F2]"
+        className="absolute top-0 border-0 bg-[#F8F7F2]"
         style={{
+          left,
           width: viewportWidth,
           height: frameHeight,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
         }}
       />
-      {body && createPortal(<CmsSectionRenderer document={cmsDocument} />, body)}
+      {body && createPortal(<CmsSectionRenderer document={cmsDocument} preview />, body)}
     </div>
   );
 }
@@ -152,6 +172,7 @@ export default function CmsVisualEditor() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pageKey, setPageKey] = useState<CmsPageKey>('home');
   const [mode, setMode] = useState<PreviewMode>('desktop');
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -319,7 +340,7 @@ export default function CmsVisualEditor() {
             <div className="min-w-0">
               <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">Visual Content Editor</h2>
               <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-                Pratinjau di kanan mengikuti setiap perubahan. Dengan Auto live aktif, perubahan disimpan dan dipublikasikan otomatis sekitar 1 detik setelah berhenti mengetik.
+                Pratinjau besar di bawah mengikuti setiap perubahan. Dengan Auto live aktif, perubahan disimpan dan dipublikasikan otomatis sekitar 1 detik setelah berhenti mengetik.
               </p>
             </div>
           </div>
@@ -335,6 +356,7 @@ export default function CmsVisualEditor() {
               <input type="checkbox" checked={autoLive} onChange={e => setAutoLive(e.target.checked)} />
               Auto live
             </label>
+            {pageKey === 'home' && <Button variant="secondary" size="sm" disabled={busy || saveState === 'saving'} onClick={() => { if (!confirm('Isi halaman dengan template landing lengkap? Konten yang ada di editor akan diganti.')) return; const next = defaultHomeDocument(); setDocument(next); setSelectedId(next.sections[0]?.id ?? null); }}>Template landing</Button>}
             <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={reset}>Reset</Button>
             <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={() => void persist(false)}>Draft</Button>
             <Button size="sm" disabled={busy || saveState === 'saving'} onClick={() => void persist(true, { confirmPublish: true })}>Publish</Button>
@@ -357,7 +379,7 @@ export default function CmsVisualEditor() {
       </details>
     </Card>
 
-    <div className="grid min-w-0 gap-4 md:grid-cols-[200px_minmax(0,1fr)] md:items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1.05fr)_minmax(0,1.15fr)]">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
       <Card className="min-w-0 p-3 md:sticky md:top-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-ink">Struktur Halaman</h3>
@@ -386,7 +408,7 @@ export default function CmsVisualEditor() {
         <div className="mt-3 border-t border-line pt-3">
           <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-muted">Tambah section</p>
           <div className="grid grid-cols-2 gap-2">
-            {(['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'] as const).map(type => (
+            {(['HERO', 'FEATURES', 'FIELDS', 'STEPS', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP', 'TEXT'] as const).map(type => (
               <Button key={type} size="sm" variant="secondary" disabled={document.sections.length >= 40} onClick={() => { const section = sectionTemplate(type); setDocument(d => ({ ...d, sections: [...d.sections, section] })); setSelectedId(section.id); }}>+ {sectionLabels[type] || type}</Button>
             ))}
           </div>
@@ -401,7 +423,7 @@ export default function CmsVisualEditor() {
         {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
       </Card>
 
-      <Card className="min-w-0 overflow-hidden md:col-span-2 xl:col-span-1 xl:sticky xl:top-4">
+      <Card className={`min-w-0 overflow-hidden bg-white lg:col-span-2 ${previewExpanded ? 'fixed inset-3 z-[120] flex flex-col shadow-2xl ring-1 ring-black/10' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
           <div>
             <p className="text-sm font-extrabold text-ink">Live Preview</p>
@@ -413,11 +435,14 @@ export default function CmsVisualEditor() {
                 {previewSizes[value].label}
               </Button>
             ))}
+            <Button size="sm" variant="secondary" onClick={() => setPreviewExpanded(value => !value)}>
+              {previewExpanded ? 'Tutup pratinjau' : 'Perbesar'}
+            </Button>
           </div>
         </div>
-        <div className="bg-slate-100 p-2 sm:p-3">
+        <div className={`bg-slate-100 p-2 sm:p-4 ${previewExpanded ? 'flex-1 overflow-auto' : ''}`}>
           <div className="mx-auto overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-            <LivePreviewFrame cmsDocument={document} mode={mode} />
+            <LivePreviewFrame cmsDocument={document} mode={mode} expanded={previewExpanded} />
           </div>
         </div>
       </Card>
@@ -428,13 +453,51 @@ export default function CmsVisualEditor() {
 function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { section: CmsSection; onChange: (section: CmsSection) => void; onMove: (direction: -1 | 1) => void; onDuplicate: () => void; onDelete: () => void }) {
   const config = section.config;
   const set = (key: string, value: unknown) => onChange({ ...section, config: { ...config, [key]: value } } as CmsSection);
-  const itemKey = section.type === 'CARDS' ? 'cards' : 'items';
+  const itemKey = 'cards' in config ? 'cards' : 'items';
   const items = ('cards' in config ? config.cards : 'items' in config ? config.items : []) as Item[];
-  const limit = section.type === 'CARDS' ? 12 : section.type === 'FAQ' ? 20 : 24;
-  const fields = { ...config, ...(['CARDS', 'CTA'].includes(section.type) ? { imageUrl: 'imageUrl' in config ? config.imageUrl || '' : '', altText: 'altText' in config ? config.altText || '' : '' } : {}) };
-  if (section.type === 'CARDS') { delete (fields as Record<string, unknown>).imageUrl; delete (fields as Record<string, unknown>).altText; }
-  return <div className="space-y-4"><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" aria-label="Naikkan section" onClick={() => onMove(-1)}>↑ Naik</Button><Button size="sm" variant="secondary" onClick={() => onMove(1)}>↓ Turun</Button><Button size="sm" variant="secondary" onClick={onDuplicate}>Duplikasi</Button><Button size="sm" variant="danger" onClick={onDelete}>Hapus</Button></div><label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container/40 px-3 text-sm font-bold"><input type="checkbox" checked={section.isVisible} onChange={e => onChange({ ...section, isVisible: e.target.checked })} />Tampilkan section ini</label><Fields value={fields} onChange={set} />
-    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border border-line p-3" draggable onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/x-cms-item', String(index)); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-item'); if (source !== '') set(itemKey, moveItem(items, Number(source), index)); }}><div className="flex items-center justify-between gap-2"><p className="text-xs font-extrabold uppercase tracking-wide text-muted">Item {index + 1}</p><label className="flex items-center gap-1.5 text-[11px] font-bold text-muted"><input type="checkbox" checked={item.isVisible !== false} onChange={e => set(itemKey, items.map((entry, i) => i === index ? { ...entry, isVisible: e.target.checked } : entry))} />Tampilkan</label></div><Fields value={section.type === 'CARDS' ? { ...item, imageUrl: item.imageUrl || '', altText: item.altText || '' } : item} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} /><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={index === 0} onClick={() => set(itemKey, moveItem(items, index, index - 1))}>↑ Naik</Button><Button size="sm" variant="secondary" disabled={index === items.length - 1} onClick={() => set(itemKey, moveItem(items, index, index + 1))}>↓ Turun</Button><Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => set(itemKey, [...items, { ...item, id: crypto.randomUUID() }])}>Duplikasi</Button><Button size="sm" variant="danger" disabled={items.length <= 1} onClick={() => { if (confirm('Hapus item ini?')) set(itemKey, items.filter(entry => entry.id !== item.id)); }}>Hapus</Button></div></div>)}
+  const limit = section.type === 'CARDS' ? 12 : section.type === 'FAQ' ? 20 : section.type === 'FEATURES' ? 6 : section.type === 'FIELDS' ? 6 : section.type === 'STEPS' ? 8 : 24;
+  const fields = { ...config } as Record<string, unknown>;
+  if (section.type === 'CARDS') { delete fields.imageUrl; delete fields.altText; }
+  if (!('imageUrl' in fields) && ['CARDS', 'CTA'].includes(section.type)) fields.imageUrl = '';
+  if (!('altText' in fields) && ['CARDS', 'CTA'].includes(section.type)) fields.altText = '';
+
+  const pickConfigAsset = (key: string, asset: CmsMediaAsset) => {
+    const next = { ...config, [key]: asset.url } as Record<string, unknown>;
+    const currentAlt = 'altText' in config ? config.altText : '';
+    if (!currentAlt) next.altText = asset.altText || asset.title || '';
+    onChange({ ...section, config: next } as CmsSection);
+  };
+
+  const pickItemAsset = (index: number, key: string, asset: CmsMediaAsset) => {
+    set(itemKey, items.map((entry, i) => {
+      if (i !== index) return entry;
+      const next: Item = { ...entry, [key]: asset.url };
+      if (['CARDS', 'FIELDS', 'GALLERY'].includes(section.type) && !entry.altText) next.altText = asset.altText || asset.title || '';
+      if (section.type === 'GALLERY' && !entry.caption) next.caption = asset.title || asset.altText || '';
+      return next;
+    }));
+  };
+
+  const itemFields = (item: Item) => {
+    const next: Record<string, unknown> = { ...item };
+    if (section.type === 'CARDS' || section.type === 'FIELDS' || section.type === 'GALLERY') {
+      next.imageUrl = item.imageUrl || '';
+      next.altText = item.altText || '';
+    }
+    if (section.type === 'GALLERY') next.caption = item.caption || '';
+    return next;
+  };
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" aria-label="Naikkan section" onClick={() => onMove(-1)}>↑ Naik</Button><Button size="sm" variant="secondary" onClick={() => onMove(1)}>↓ Turun</Button><Button size="sm" variant="secondary" onClick={onDuplicate}>Duplikasi</Button><Button size="sm" variant="danger" onClick={onDelete}>Hapus</Button></div>
+    <label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container/40 px-3 text-sm font-bold"><input type="checkbox" checked={section.isVisible} onChange={e => onChange({ ...section, isVisible: e.target.checked })} />Tampilkan section ini</label>
+    <Fields value={fields} onChange={set} onPickAsset={pickConfigAsset} />
+    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border border-line p-3" draggable onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/x-cms-item', String(index)); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-item'); if (source !== '') set(itemKey, moveItem(items, Number(source), index)); }}>
+      <div className="flex items-center justify-between gap-2"><p className="text-xs font-extrabold uppercase tracking-wide text-muted">Item {index + 1}</p><label className="flex items-center gap-1.5 text-[11px] font-bold text-muted"><input type="checkbox" checked={item.isVisible !== false} onChange={e => set(itemKey, items.map((entry, i) => i === index ? { ...entry, isVisible: e.target.checked } : entry))} />Tampilkan</label></div>
+      <Fields value={itemFields(item)} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} onPickAsset={(key, asset) => pickItemAsset(index, key, asset)} />
+      {['CARDS', 'FIELDS', 'GALLERY'].includes(section.type) && !item.imageUrl && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">Gambar belum dipilih. Landing akan memakai placeholder sampai gambar diisi.</p>}
+      <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={index === 0} onClick={() => set(itemKey, moveItem(items, index, index - 1))}>↑ Naik</Button><Button size="sm" variant="secondary" disabled={index === items.length - 1} onClick={() => set(itemKey, moveItem(items, index, index + 1))}>↓ Turun</Button><Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => set(itemKey, [...items, { ...item, id: crypto.randomUUID() }])}>Duplikasi</Button><Button size="sm" variant="danger" disabled={items.length <= 1} onClick={() => { if (confirm('Hapus item ini?')) set(itemKey, items.filter(entry => entry.id !== item.id)); }}>Hapus</Button></div>
+    </div>)}
     {items.length > 0 && <Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => { const base = sectionTemplate(section.type).config; const fresh = 'cards' in base ? base.cards[0] : 'items' in base ? base.items[0] : null; if (fresh) set(itemKey, [...items, fresh]); }}>Tambah item</Button>}
   </div>;
 }

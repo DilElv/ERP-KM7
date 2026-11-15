@@ -17,6 +17,7 @@
     "db:generate": "prisma generate",
     "db:seed": "prisma db seed",
     "cms:seed-drafts": "tsx scripts/seed-cms-drafts.ts",
+    "cms:upgrade-home": "tsx scripts/upgrade-home-cms.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma db push --force-reset && prisma db seed",
     "wa:gateway": "npm --prefix ../wa-gateway start",

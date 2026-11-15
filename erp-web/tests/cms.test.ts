@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cmsDocumentSchema, emptyCmsDocument, googleMapsEmbedUrl } from '../src/lib/cms/document';
+import { defaultHomeDocument } from '../src/lib/cms/default-home';
+import { upgradeHomeDocument } from '../src/lib/cms/upgrade-home';
 import { duplicateSection, moveItem, sectionTemplate } from '../src/lib/cms/editor';
 import { isSafeCmsUrl } from '../src/lib/cms/url';
 import { contentUsesMedia, mediaRegistrationSchema } from '../src/lib/cms/media';
@@ -14,12 +16,14 @@ test('CMS links reject protocol confusion and unsafe schemes', () => {
 
 test('all section templates and backward-compatible item visibility validate', () => {
   const document = emptyCmsDocument();
-  document.sections = ['HERO', 'TEXT', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
+  document.sections = ['HERO', 'TEXT', 'FEATURES', 'FIELDS', 'STEPS', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP'].map(type => sectionTemplate(type as Parameters<typeof sectionTemplate>[0]));
   assert.equal(cmsDocumentSchema.safeParse(document).success, true);
   const legacy = JSON.parse(JSON.stringify(document));
-  delete legacy.sections[2].config.cards[0].isVisible;
+  const cardsIndex = legacy.sections.findIndex((section: { type: string }) => section.type === 'CARDS');
+  delete legacy.sections[cardsIndex].config.cards[0].isVisible;
   const parsed = cmsDocumentSchema.parse(legacy);
-  assert.equal(parsed.sections[2].type === 'CARDS' && parsed.sections[2].config.cards[0].isVisible, true);
+  const parsedCards = parsed.sections[cardsIndex];
+  assert.equal(parsedCards.type === 'CARDS' && parsedCards.config.cards[0].isVisible, true);
 });
 
 test('video and map sections reject unsafe embeds and keep empty templates valid', () => {
@@ -110,4 +114,32 @@ test('video signatures accept MP4/WebM containers and reject disguised files', (
   assert.equal(hasValidVideoSignature(webm, 'video/webm'), true);
   assert.equal(hasValidVideoSignature(Buffer.from('<script>alert(1)</script>'), 'video/mp4'), false);
   assert.equal(hasValidVideoSignature(Buffer.from('RIFF....WEBP'), 'video/webm'), false);
+});
+
+test('landing upgrade fills missing sections, connects media, and removes libur wording', () => {
+  const base = defaultHomeDocument();
+  const partial = {
+    ...base,
+    sections: base.sections.filter((section) => ['HERO', 'CARDS', 'GALLERY', 'FAQ', 'CTA'].includes(section.type)),
+  };
+  const hero = partial.sections.find((section) => section.type === 'HERO');
+  if (!hero || hero.type !== 'HERO') throw Error('Expected hero');
+  hero.config.title = 'Arena Minisoccer';
+  hero.config.highlight = 'Kelas Premium';
+  hero.config.imageUrl = 'https://images.unsplash.com/photo-old';
+  const gallery = partial.sections.find((section) => section.type === 'GALLERY');
+  if (!gallery || gallery.type !== 'GALLERY') throw Error('Expected gallery');
+  gallery.config.items[0].imageUrl = '';
+  const faq = partial.sections.find((section) => section.type === 'FAQ');
+  if (!faq || faq.type !== 'FAQ') throw Error('Expected faq');
+  faq.config.items[0].answer = 'Tarif berlaku Sabtu, Minggu, dan hari libur nasional.';
+
+  const upgraded = upgradeHomeDocument(partial, '/media/lapangan-a.jpg');
+  assert.deepEqual(upgraded.sections.map((section) => section.type), ['HERO', 'FEATURES', 'FIELDS', 'STEPS', 'CARDS', 'GALLERY', 'FAQ', 'MAP', 'CTA']);
+  const upgradedHero = upgraded.sections.find((section) => section.type === 'HERO');
+  assert.equal(upgradedHero?.type === 'HERO' && upgradedHero.config.title, 'More than');
+  assert.equal(upgradedHero?.type === 'HERO' && upgradedHero.config.imageUrl, '/media/lapangan-a.jpg');
+  const upgradedGallery = upgraded.sections.find((section) => section.type === 'GALLERY');
+  assert.equal(upgradedGallery?.type === 'GALLERY' && upgradedGallery.config.items[0].imageUrl, '/media/lapangan-a.jpg');
+  assert.equal(JSON.stringify(upgraded).toLowerCase().includes('libur'), false);
 });

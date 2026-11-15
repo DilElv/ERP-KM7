@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Field, Input } from '@/components/ui';
 
-type Asset = { id: string; url: string; title: string | null; altText: string | null; caption: string | null; mimeType: string; sizeBytes: number };
+export type CmsMediaAsset = { id: string; url: string; title: string | null; altText: string | null; caption: string | null; mimeType: string; sizeBytes: number };
 
-export default function CmsMediaLibrary({ onPick, kind = 'image' }: { onPick?: (asset: Asset) => void; kind?: 'image' | 'video' }) {
-  const [assets, setAssets] = useState<Asset[]>([]);
+export default function CmsMediaLibrary({ onPick, kind = 'image' }: { onPick?: (asset: CmsMediaAsset) => void; kind?: 'image' | 'video' }) {
+  const [assets, setAssets] = useState<CmsMediaAsset[]>([]);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
@@ -41,7 +41,7 @@ export default function CmsMediaLibrary({ onPick, kind = 'image' }: { onPick?: (
     }
     setNotice(`${count} ${kind === 'video' ? 'video' : 'gambar'} tersimpan. ${errors.join(' ')}`); setBusy(false); setRefresh(n => n + 1);
   };
-  const save = async (asset: Asset) => {
+  const save = async (asset: CmsMediaAsset) => {
     setBusy(true);
     try {
       const result = await fetch('/api/v1/admin/cms/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: asset.id, title: asset.title || '', altText: asset.altText || '', caption: asset.caption || '' }) }).then(r => r.json());
@@ -50,7 +50,7 @@ export default function CmsMediaLibrary({ onPick, kind = 'image' }: { onPick?: (
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Gagal menyimpan.'); }
     finally { setBusy(false); }
   };
-  const remove = async (asset: Asset) => {
+  const remove = async (asset: CmsMediaAsset) => {
     if (!confirm('Hapus referensi media ini?')) return;
     setBusy(true);
     try {

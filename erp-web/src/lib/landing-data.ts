@@ -194,7 +194,6 @@ export const SUPPORT_FACILITIES = [
 export const OPERATING_HOURS = [
   { label: 'Senin – Jumat', value: '06:00 – 24:00 WIB' },
   { label: 'Sabtu – Minggu', value: '06:00 – 24:00 WIB' },
-  { label: 'Hari Libur Nasional', value: '06:00 – 24:00 WIB' },
   { label: 'Event / Turnamen', value: 'By appointment' },
 ];
 
@@ -227,8 +226,8 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 6) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 6) },
-      { label: 'Sabtu - Minggu & Libur', sub: '06:00 - 10:00', price: rulePrice('WEEKEND_HOLIDAY', 6) },
-      { label: 'Sabtu - Minggu & Libur', sub: '10:00 - 16:00', price: rulePrice('WEEKEND_HOLIDAY', 10) },
+      { label: 'Sabtu - Minggu', sub: '06:00 - 10:00', price: rulePrice('WEEKEND_HOLIDAY', 6) },
+      { label: 'Sabtu - Minggu', sub: '10:00 - 16:00', price: rulePrice('WEEKEND_HOLIDAY', 10) },
     ],
   },
   {
@@ -238,7 +237,7 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 16) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 16) },
-      { label: 'Sabtu - Minggu & Libur', price: rulePrice('WEEKEND_HOLIDAY', 16) },
+      { label: 'Sabtu - Minggu', price: rulePrice('WEEKEND_HOLIDAY', 16) },
     ],
   },
   {
@@ -248,7 +247,7 @@ export const RATE_CARD: RateBand[] = [
     rows: [
       { label: 'Senin', price: rulePrice('MONDAY', 22) },
       { label: 'Selasa - Jumat', price: rulePrice('WEEKDAY', 22) },
-      { label: 'Sabtu - Minggu & Libur', price: rulePrice('WEEKEND_HOLIDAY', 22) },
+      { label: 'Sabtu - Minggu', price: rulePrice('WEEKEND_HOLIDAY', 22) },
     ],
   },
 ];
@@ -362,7 +361,7 @@ export const GALLERY = [
 export const FAQS = [
   {
     q: 'Jam berapa KM7 Minisoccer buka?',
-    a: 'Kami buka setiap hari pukul 06:00 sampai 24:00 WIB, termasuk Sabtu, Minggu, dan hari libur nasional.',
+    a: 'Kami buka setiap hari pukul 06:00 sampai 24:00 WIB, termasuk Sabtu dan Minggu.',
   },
   {
     q: 'Bagaimana cara memesan lapangan?',

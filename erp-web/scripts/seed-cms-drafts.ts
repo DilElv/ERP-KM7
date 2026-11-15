@@ -11,13 +11,10 @@
  */
 import { prisma } from '../src/lib/prisma';
 import { cmsDocumentSchema, type CmsDocument, type CmsSection } from '../src/lib/cms/document';
+import { defaultHomeDocument } from '../src/lib/cms/default-home';
 import {
   ABOUT_CARDS,
-  FAQS,
   FIELD_CARDS,
-  GALLERY,
-  HERO,
-  HOME_FACILITY_HIGHLIGHTS,
   PAGE_HEADERS,
   SUPPORT_FACILITIES,
 } from '../src/lib/landing-data';
@@ -26,51 +23,6 @@ import { BRAND, OPERATING_HOURS } from '../src/lib/landing-data';
 const id = () => crypto.randomUUID();
 const section = (type: CmsSection['type'], config: Record<string, unknown>): CmsSection =>
   ({ id: id(), type, isVisible: true, config } as CmsSection);
-
-const home: CmsDocument = {
-  version: 1,
-  meta: {
-    title: 'KM7 Minisoccer — Arena Minisoccer Serpong',
-    description: PAGE_HEADERS['/tentang'].subtitle,
-  },
-  sections: [
-    section('HERO', {
-      badge: HERO.badge,
-      title: 'Arena Minisoccer',
-      highlight: 'Kelas Premium',
-      description: HERO.description,
-      imageUrl: HERO.image,
-      ctaLabel: 'Cek Jadwal & Booking',
-      ctaHref: '/jadwal-tarif',
-    }),
-    section('CARDS', {
-      title: 'Fasilitas yang membuat main lebih nyaman',
-      description: 'Fasilitas inti KM7 Minisoccer, tanpa klaim atau statistik tambahan.',
-      cards: HOME_FACILITY_HIGHLIGHTS.map((card) => ({
-        id: id(), isVisible: true, icon: card.icon, title: card.title, body: card.text, href: '', imageUrl: '', altText: '',
-      })),
-    }),
-    section('GALLERY', {
-      title: 'Galeri lapangan',
-      description: 'Foto lapangan dan suasana malam KM7.',
-      items: GALLERY.map((item) => ({
-        id: id(), isVisible: true, imageUrl: item.image, altText: `${item.title} KM7 Minisoccer`, caption: `${item.title} · ${item.sub}`,
-      })),
-    }),
-    section('FAQ', {
-      title: 'Pertanyaan yang sering diajukan',
-      items: FAQS.map((item) => ({ id: id(), isVisible: true, question: item.q, answer: item.a })),
-    }),
-    section('CTA', {
-      title: 'Siap main di KM7?',
-      body: 'Cek slot real-time dan lanjutkan booking melalui halaman Paket & Jadwal.',
-      buttonLabel: 'Cek Jadwal & Tarif',
-      buttonHref: '/jadwal-tarif',
-      imageUrl: '',
-      altText: '',
-    }),
-  ],
-};
 
 const about: CmsDocument = {
   version: 1,
@@ -155,7 +107,7 @@ const reviews: CmsDocument = {
   ],
 };
 
-const documents = { home, about, facilities, location, reviews };
+const documents = { home: defaultHomeDocument(), about, facilities, location, reviews };
 
 async function main() {
   let created = 0;

@@ -32,7 +32,7 @@ const MAX_DURATION = 6;
 const DAY_TYPE_LABEL: Record<DayType, string> = {
   MONDAY: 'Senin (I Like Monday)',
   WEEKDAY: 'Selasa - Jumat',
-  WEEKEND_HOLIDAY: 'Sabtu - Minggu / Libur Nasional',
+  WEEKEND_HOLIDAY: 'Sabtu - Minggu',
 };
 
 const rupiah = (n: number) =>

@@ -757,7 +757,7 @@ export default function EmployeePortalPage() {
                             ['Divisi', shiftResult.evidence.detectedDivision || '—'],
                             ['Tanggal terlihat', shiftResult.evidence.detectedDate || shiftResult.evidence.dateText || '—'],
                             ['Waktu pesan', shiftResult.evidence.messageTime ? `${shiftResult.evidence.messageTime} WIB` : '—'],
-                            ['Jam kerja baru', shiftResult.evidence.isOff ? 'OFF / libur' : shiftResult.evidence.newStartTime && shiftResult.evidence.newEndTime ? `${shiftResult.evidence.newStartTime}–${shiftResult.evidence.newEndTime} WIB` : 'Tidak terbaca'],
+                            ['Jam kerja baru', shiftResult.evidence.isOff ? 'OFF' : shiftResult.evidence.newStartTime && shiftResult.evidence.newEndTime ? `${shiftResult.evidence.newStartTime}–${shiftResult.evidence.newEndTime} WIB` : 'Tidak terbaca'],
                             ['Kode shift terlihat', shiftResult.evidence.existingShiftCode || '—'],
                           ].map(([label, value]) => (
                             <div key={label} className="rounded-xl bg-white px-3 py-2">

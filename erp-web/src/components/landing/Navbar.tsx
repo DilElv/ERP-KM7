@@ -86,7 +86,7 @@ export function Navbar() {
             className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#0B8A66] px-4 py-2.5 text-sm font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#087354] hover:shadow-[0_12px_24px_rgba(11,138,102,0.22)]"
           >
             <span className="material-symbols-outlined text-[18px]">event_available</span>
-            <span>Booking Lapangan</span>
+            <span>{global?.bookingLabel || 'Booking Lapangan'}</span>
           </Link>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -141,7 +141,7 @@ export function Navbar() {
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#42834B] text-white text-sm font-semibold"
               >
                 <span className="material-symbols-outlined text-[18px]">event_available</span>
-                <span>Booking Lapangan</span>
+                <span>{global?.bookingLabel || 'Booking Lapangan'}</span>
               </Link>
             </div>
           </div>

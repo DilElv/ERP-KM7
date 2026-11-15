@@ -10,7 +10,6 @@ import PayrollPanel from './payroll-panel';
 import FinancePanel from './finance-panel';
 import SecurityPanel from './security-panel';
 import CmsVisualEditor from './cms-visual-editor';
-import CmsNavigationEditor from './cms-navigation-editor';
 import CmsRevisionHistory from './cms-revision-history';
 import CmsMediaLibrary from './cms-media-library';
 import CmsGlobalEditor from './cms-global-editor';
@@ -710,13 +709,7 @@ export default function AdminDashboardPage() {
         {activeTab === 'LANDING_CMS' && (
           <WorkspaceTabs label="Pengelolaan CMS" items={[
             { id: 'editor', title: 'Halaman & Preview', content: <CmsVisualEditor /> },
-            { id: 'global', title: 'Identitas & Navigasi', content: <><CmsGlobalEditor />
-            <details className="rounded-2xl border border-line bg-white p-4">
-              <summary className="cursor-pointer text-sm font-extrabold text-ink">Navigasi lama (fallback — gunakan Global CMS)</summary>
-              <p className="mt-2 text-xs text-muted">Navigasi Global CMS di atas dipakai lebih dulu. Editor ini hanya fallback bila daftar navigasi global kosong.</p>
-              <div className="mt-3"><CmsNavigationEditor /></div>
-            </details>
-            </> },
+            { id: 'global', title: 'Identitas & Navigasi', content: <CmsGlobalEditor /> },
             { id: 'media', title: 'Pustaka Media', content: <CmsMediaLibrary /> },
             { id: 'history', title: 'Riwayat Revisi', content: <CmsRevisionHistory /> },
           ]} />
