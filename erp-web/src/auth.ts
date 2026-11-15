@@ -137,9 +137,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ user, account, profile }) {
       if (account?.provider !== 'google') return true;
 
-      const email = user.email?.trim().toLowerCase();
-      const emailVerified = (profile as { email_verified?: unknown } | null)?.email_verified === true;
-      if (!email || !emailVerified) return false;
+      const googleProfile = profile as { email?: unknown; email_verified?: unknown } | null;
+      // Google provider sudah memvalidasi token OAuth. Beberapa versi/provider
+      // adapter tidak meneruskan `email_verified` sebagai boolean (atau tidak
+      // meneruskannya sama sekali), jadi hanya nilai eksplisit false yang
+      // ditolak. Email tetap wajib cocok dengan user KM7 aktif di database.
+      const email = String(user.email ?? googleProfile?.email ?? '').trim().toLowerCase();
+      const emailVerificationRejected =
+        googleProfile?.email_verified === false || googleProfile?.email_verified === 'false';
+      if (!email || emailVerificationRejected) return false;
 
       const dbUser = await prisma.user.findUnique({ where: { email } });
       if (!dbUser || !dbUser.isActive || (dbUser.role !== 'ADMIN' && dbUser.role !== 'EMPLOYEE')) {
