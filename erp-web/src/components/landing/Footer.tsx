@@ -14,9 +14,11 @@ const SOCIAL = [
 export function Footer() {
   const [footerLinks, setFooterLinks] = useState(NAV_LINKS);
   const [global, setGlobal] = useState<GlobalCms | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/v1/landing').then((response) => response.json()).then((data) => {
       setGlobal(data?.global || null);
+      setLogoUrl(data?.logoUrl || null);
       const links = Array.isArray(data?.navigation) ? data.navigation.filter((item: { location?: string }) => item.location === 'FOOTER') : [];
       if (links.length) setFooterLinks(links.map((item: { label: string; href: string }) => ({ label: item.label, href: item.href })));
     }).catch(() => undefined);
@@ -27,8 +29,13 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-11 border-b border-white/10 pb-11 md:grid-cols-12">
           <div className="space-y-5 md:col-span-5">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-[#12283F] p-1.5">
-                <span className="material-symbols-outlined text-[#12B886]">sports_soccer</span>
+              <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-white p-1">
+                {logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoUrl} alt="Logo KM7" className="h-full w-full object-contain" />
+                ) : (
+                  <span className="material-symbols-outlined text-[#12B886]">sports_soccer</span>
+                )}
               </div>
               <div className="flex flex-col">
                 <span className="text-lg font-bold leading-none tracking-tight text-white">
@@ -75,7 +82,7 @@ export function Footer() {
                 <Link href="/" className="text-sm text-white/70 transition-colors hover:text-[#B4E884]">
                 Beranda
               </Link>
-              {footerLinks.map((l) => (
+              {footerLinks.filter((l) => l.href !== '/').map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
