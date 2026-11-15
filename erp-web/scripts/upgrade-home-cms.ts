@@ -64,13 +64,7 @@ async function main() {
   const latestRevision = await prisma.cmsRevision.aggregate({ where: { pageId: page.id }, _max: { version: true } });
   const draft = upgradeHomeDocument(currentDraft, mediaUrl);
   const published = currentPublished ? upgradeHomeDocument(currentPublished, mediaUrl) : draft;
-  const nextVersion = Math.max(
-    currentDraft.version || 1,
-    currentPublished?.version || 1,
-    latestRevision._max.version || 0,
-  ) + 1;
-  draft.version = nextVersion;
-  published.version = nextVersion;
+  const nextVersion = (latestRevision._max.version || 0) + 1;
 
   await prisma.$transaction(async (tx) => {
     await tx.cmsPage.update({
