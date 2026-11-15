@@ -81,13 +81,14 @@ async function main() {
 
   const currentDraft = cmsDocumentSchema.parse(page.draft);
   const currentPublished = page.published ? cmsDocumentSchema.parse(page.published) : null;
-  const draft = patchDocument(currentDraft);
-  const published = currentPublished ? patchDocument(currentPublished) : draft;
 
-  if (isAlreadyPatched(published) && isAlreadyPatched(draft)) {
+  if (isAlreadyPatched(currentPublished ?? currentDraft) && isAlreadyPatched(currentDraft)) {
     console.log('Media landing sudah memakai patch terbaru. Tidak ada perubahan.');
     return;
   }
+
+  const draft = patchDocument(currentDraft);
+  const published = currentPublished ? patchDocument(currentPublished) : draft;
 
   const latestRevision = await prisma.cmsRevision.aggregate({ where: { pageId: page.id }, _max: { version: true } });
   const nextVersion = (latestRevision._max.version || 0) + 1;
