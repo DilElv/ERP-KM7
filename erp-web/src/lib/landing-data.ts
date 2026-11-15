@@ -50,11 +50,11 @@ export const CONTACT_WA = waLink(
  * supaya konten tidak menumpuk di satu halaman panjang.
  */
 export const NAV_LINKS = [
-  { label: 'Tentang Kami', href: '/tentang', icon: 'info' },
-  { label: 'Fasilitas & Lapangan', href: '/fasilitas', icon: 'stadium' },
-  { label: 'Paket & Jadwal', href: '/jadwal-tarif', icon: 'event_available' },
-  { label: 'Review Komunitas', href: '/ulasan', icon: 'reviews' },
-  { label: 'Lokasi', href: '/lokasi', icon: 'location_on' },
+  { label: 'Beranda', href: '/', icon: 'home' },
+  { label: 'Lapangan', href: '/#lapangan', icon: 'stadium' },
+  { label: 'Fasilitas', href: '/#fasilitas', icon: 'grid_view' },
+  { label: 'Galeri', href: '/#galeri', icon: 'photo_library' },
+  { label: 'Kontak', href: '/#kontak', icon: 'location_on' },
 ];
 
 /** Info header di tiap halaman profil perusahaan (judul, eyebrow, subjudul). */

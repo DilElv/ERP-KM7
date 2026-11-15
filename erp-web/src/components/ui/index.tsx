@@ -61,7 +61,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-3xl border border-white/90 bg-white shadow-[0_14px_36px_rgba(15,38,28,0.07)]', className)}
+      className={cn('km7-ui-card rounded-3xl border border-white/90 bg-white shadow-[0_14px_36px_rgba(15,38,28,0.07)]', className)}
       {...props}
     >
       {children}
@@ -223,7 +223,7 @@ export function KpiCard({
   className?: string;
 }) {
   return (
-    <Card className={cn('p-4 sm:p-5', className)}>
+    <Card className={cn('km7-kpi p-4 sm:p-5', className)}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">{label}</p>
         {icon && (

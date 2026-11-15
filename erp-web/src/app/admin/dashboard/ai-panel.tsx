@@ -293,7 +293,7 @@ export default function AiPanel() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4">
           <p className="text-[10px] font-bold uppercase text-on-surface-variant">Mode AI</p>
           <p className="mt-1 text-lg font-bold text-on-surface">

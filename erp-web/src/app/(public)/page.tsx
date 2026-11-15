@@ -1,7 +1,8 @@
 import { Hero } from '@/components/landing/Hero';
 import { cmsMetadata } from '@/lib/cms/metadata';
 import { CtaBand } from '@/components/landing/home/CtaBand';
-import { FacilitiesShowcase } from '@/components/landing/home/FacilitiesShowcase';
+import { LandingFeatureStrip } from '@/components/landing/home/LandingFeatureStrip';
+import { LandingFacilities } from '@/components/landing/home/LandingFacilities';
 import { GalleryStrip } from '@/components/landing/home/GalleryStrip';
 import { FieldShowcase } from '@/components/landing/home/FieldShowcase';
 import { HowToBook } from '@/components/landing/home/HowToBook';
@@ -27,9 +28,10 @@ export default async function HomePage() {
   return (
     <div className="bg-[#F8F7F2]">
       <Hero cms={cms} />
+      <LandingFeatureStrip />
       <FieldShowcase />
       <HowToBook />
-      <FacilitiesShowcase media={cms.facilities} />
+      <LandingFacilities media={cms.facilities} />
       <GalleryStrip items={cms.gallery} />
       <Location />
       <CtaBand />

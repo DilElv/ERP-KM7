@@ -16,7 +16,7 @@ import { hasValidAdminApiKey } from '@/lib/auth';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { photoUrl, deviceTimestamp, latitude, longitude } = body;
+    const { photoUrl, deviceTimestamp, latitude, longitude, shiftChangeId } = body;
 
     let employeeId: string | undefined;
 
@@ -52,6 +52,7 @@ export async function POST(req: Request) {
       deviceTimestamp,
       latitude,
       longitude,
+      shiftChangeId: typeof shiftChangeId === 'string' && shiftChangeId.trim() ? shiftChangeId.trim() : undefined,
     });
 
     return NextResponse.json(result, { status: result.success ? 200 : 400 });

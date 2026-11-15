@@ -46,25 +46,22 @@ export function QuickSchedulePanel() {
   return (
     <form
       onSubmit={submit}
-      className="rounded-[24px] border border-white/30 bg-[#F9FAF6]/95 p-3 shadow-[0_22px_55px_rgba(0,0,0,0.28)] backdrop-blur-md sm:p-4"
+    className="rounded-2xl border border-[#E7EEE8] bg-[#F8FAF7] p-3 sm:p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-        <div>
-          <p className="text-sm font-bold text-[#252924]">Cek jadwal pertandingan</p>
-          <p className="text-xs text-[#667066]">Pilih detail, lalu cek ketersediaan slot terbaru.</p>
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-[#E8EEE8] p-1">
+          {(['A', 'B'] as const).map((value) => (
+            <button key={value} type="button" onClick={() => setField(value)} className={`rounded-lg py-2 text-xs font-extrabold transition ${field === value ? 'bg-[#0B8A66] text-white shadow-sm' : 'text-[#627063] hover:bg-white'}`}>
+              Lapangan {value}
+            </button>
+          ))}
         </div>
-        <span className="rounded-full bg-[#EAF2E9] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#35713E]">
-          Slot Live
-        </span>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.2fr_0.85fr_0.85fr_1.2fr]">
+      <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-xs font-semibold text-[#4D574D]">
           Lapangan
-          <select className={selectClass} value={field} onChange={(e) => setField(e.target.value as 'A' | 'B')}>
-            <option value="A">Lapangan A · 25×15m</option>
-            <option value="B">Lapangan B · 20×13m</option>
-          </select>
+          <div className="mt-1 rounded-xl border border-[#E7E5DE] bg-white px-3 py-3 text-sm font-semibold text-[#252924]">Lapangan {field} · {field === 'A' ? '25×15m' : '20×13m'}</div>
         </label>
 
         <label className="block text-xs font-semibold text-[#4D574D]">
@@ -97,13 +94,13 @@ export function QuickSchedulePanel() {
           </select>
         </label>
 
-        <div className="flex flex-col justify-end">
+        <div className="flex flex-col justify-end sm:col-span-2">
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#367440] px-4 py-3 text-sm font-extrabold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#285A30] hover:shadow-[0_10px_22px_rgba(54,116,64,0.30)] focus:outline-none focus:ring-4 focus:ring-[#B4E884]/35 disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#102D21] px-4 py-3 text-sm font-extrabold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#087A59] focus:outline-none focus:ring-4 focus:ring-[#B4E884]/35 disabled:cursor-wait disabled:opacity-70"
           >
-            {loading ? 'Membuka form…' : 'Cek Ketersediaan'}
+            {loading ? 'Membuka form…' : 'Cek Jadwal'}
             {!loading && <span className="material-symbols-outlined text-[18px]">arrow_outward</span>}
           </button>
         </div>

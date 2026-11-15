@@ -5,7 +5,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
-import type { AttendanceStatus } from '@prisma/client';
+import type { AttendanceStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { todayISO } from '@/lib/date';
 import { hashPassword } from '@/lib/password';
@@ -401,6 +401,7 @@ export interface AttendanceView {
   photoUrl: string;
   clockOutPhotoUrl?: string;
   status: 'PRESENT' | 'LATE' | 'ABSENT';
+  scheduleDispute: boolean;
 }
 
 type RawAttendance = {
@@ -412,6 +413,7 @@ type RawAttendance = {
   clockInPhotoUrl: string;
   clockOutPhotoUrl: string | null;
   status: AttendanceStatus;
+  scheduleDispute: boolean;
   employee?: { user: { fullName: string } };
 };
 
@@ -425,6 +427,7 @@ const mapAttendance = (a: RawAttendance): AttendanceView => ({
   photoUrl: a.clockInPhotoUrl,
   clockOutPhotoUrl: a.clockOutPhotoUrl ?? undefined,
   status: a.status as AttendanceView['status'],
+  scheduleDispute: a.scheduleDispute,
 });
 
 /** Absensi karyawan pada satu tanggal. */
@@ -468,6 +471,8 @@ export interface CreateAttendanceInput {
   clockInAt: Date;
   latitude?: number;
   longitude?: number;
+  /** Bukti perubahan shift; tidak mengubah jadwal resmi. */
+  scheduleDispute?: boolean;
 }
 
 /** Catat absensi masuk. */
@@ -490,6 +495,7 @@ export async function createAttendance(input: CreateAttendanceInput): Promise<At
       status: input.status,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
+      scheduleDispute: input.scheduleDispute ?? false,
     },
   });
   return mapAttendance(row);
@@ -502,4 +508,232 @@ export async function setClockOut(id: string, at: Date, photoUrl: string): Promi
     data: { clockOutAt: at, clockOutPhotoUrl: photoUrl },
   });
   return mapAttendance(row);
+}
+
+/* ------------------------------------------------------------------ */
+/* Bukti perubahan shift (screenshot WhatsApp + OCR)                   */
+/* ------------------------------------------------------------------ */
+
+export interface ShiftChangeEvidenceView {
+  id: string;
+  employeeId: string;
+  employeeName?: string;
+  attendanceId?: string | null;
+  attendanceDate: string;
+  reason: string;
+  screenshotUrl: string;
+  ocrStatus: 'PENDING' | 'SUCCESS' | 'FAILED';
+  ocrModel?: string | null;
+  ocrError?: string | null;
+  detectedName?: string | null;
+  detectedDivision?: string | null;
+  detectedDate?: string | null;
+  dateText?: string | null;
+  messageTime?: string | null;
+  newStartTime?: string | null;
+  newEndTime?: string | null;
+  existingShiftCode?: string | null;
+  isOff: boolean;
+  initialStartTime?: string | null;
+  initialEndTime?: string | null;
+  initialShiftCode?: string | null;
+  evidenceStatus: string;
+  reviewStatus: string;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+type RawShiftChangeEvidence = {
+  id: string;
+  employeeId: string;
+  attendanceId: string | null;
+  attendanceDate: Date;
+  reason: string;
+  screenshotUrl: string;
+  ocrStatus: string;
+  ocrModel: string | null;
+  ocrError: string | null;
+  detectedName: string | null;
+  detectedDivision: string | null;
+  detectedDate: string | null;
+  dateText: string | null;
+  messageTime: string | null;
+  newStartTime: string | null;
+  newEndTime: string | null;
+  existingShiftCode: string | null;
+  isOff: boolean;
+  initialStartTime: string | null;
+  initialEndTime: string | null;
+  initialShiftCode: string | null;
+  evidenceStatus: string;
+  reviewStatus: string;
+  reviewedByName: string | null;
+  reviewedAt: Date | null;
+  reviewNote: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  employee?: { user: { fullName: string } };
+};
+
+const mapShiftChangeEvidence = (row: RawShiftChangeEvidence): ShiftChangeEvidenceView => ({
+  id: row.id,
+  employeeId: row.employeeId,
+  employeeName: row.employee?.user.fullName,
+  attendanceId: row.attendanceId,
+  attendanceDate: fromDbDate(row.attendanceDate),
+  reason: row.reason,
+  screenshotUrl: row.screenshotUrl,
+  ocrStatus: row.ocrStatus as ShiftChangeEvidenceView['ocrStatus'],
+  ocrModel: row.ocrModel,
+  ocrError: row.ocrError,
+  detectedName: row.detectedName,
+  detectedDivision: row.detectedDivision,
+  detectedDate: row.detectedDate,
+  dateText: row.dateText,
+  messageTime: row.messageTime,
+  newStartTime: row.newStartTime,
+  newEndTime: row.newEndTime,
+  existingShiftCode: row.existingShiftCode,
+  isOff: row.isOff,
+  initialStartTime: row.initialStartTime,
+  initialEndTime: row.initialEndTime,
+  initialShiftCode: row.initialShiftCode,
+  evidenceStatus: row.evidenceStatus,
+  reviewStatus: row.reviewStatus,
+  reviewedByName: row.reviewedByName,
+  reviewedAt: row.reviewedAt?.toISOString() ?? null,
+  reviewNote: row.reviewNote,
+  createdAt: row.createdAt.toISOString(),
+  updatedAt: row.updatedAt.toISOString(),
+});
+
+export interface CreateShiftChangeEvidenceInput {
+  employeeId: string;
+  attendanceDate: string;
+  reason: string;
+  screenshotUrl: string;
+  ocrStatus: 'PENDING' | 'SUCCESS' | 'FAILED';
+  ocrModel?: string | null;
+  ocrError?: string | null;
+  ocrRaw?: unknown;
+  detectedName?: string | null;
+  detectedDivision?: string | null;
+  detectedDate?: string | null;
+  dateText?: string | null;
+  messageTime?: string | null;
+  newStartTime?: string | null;
+  newEndTime?: string | null;
+  existingShiftCode?: string | null;
+  isOff?: boolean;
+  initialStartTime?: string | null;
+  initialEndTime?: string | null;
+  initialShiftCode?: string | null;
+}
+
+export async function createShiftChangeEvidence(
+  input: CreateShiftChangeEvidenceInput
+): Promise<ShiftChangeEvidenceView> {
+  const row = await prisma.shiftChangeEvidence.create({
+    data: {
+      employeeId: input.employeeId,
+      attendanceDate: toDbDate(input.attendanceDate),
+      reason: input.reason,
+      screenshotUrl: input.screenshotUrl,
+      ocrStatus: input.ocrStatus,
+      ocrModel: input.ocrModel ?? null,
+      ocrError: input.ocrError ?? null,
+      ocrRaw:
+        input.ocrRaw === undefined || input.ocrRaw === null
+          ? undefined
+          : (input.ocrRaw as Prisma.InputJsonValue),
+      detectedName: input.detectedName ?? null,
+      detectedDivision: input.detectedDivision ?? null,
+      detectedDate: input.detectedDate ?? null,
+      dateText: input.dateText ?? null,
+      messageTime: input.messageTime ?? null,
+      newStartTime: input.newStartTime ?? null,
+      newEndTime: input.newEndTime ?? null,
+      existingShiftCode: input.existingShiftCode ?? null,
+      isOff: input.isOff ?? false,
+      initialStartTime: input.initialStartTime ?? null,
+      initialEndTime: input.initialEndTime ?? null,
+      initialShiftCode: input.initialShiftCode ?? null,
+    },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+  });
+  return mapShiftChangeEvidence(row);
+}
+
+/** Bukti terbaru milik karyawan pada satu tanggal. */
+export async function findShiftChangeEvidence(
+  employeeId: string,
+  date: string
+): Promise<ShiftChangeEvidenceView | undefined> {
+  const row = await prisma.shiftChangeEvidence.findFirst({
+    where: { employeeId, attendanceDate: toDbDate(date) },
+    orderBy: { createdAt: 'desc' },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+  });
+  return row ? mapShiftChangeEvidence(row) : undefined;
+}
+
+export async function getShiftChangeEvidenceById(
+  id: string,
+  employeeId?: string
+): Promise<ShiftChangeEvidenceView | undefined> {
+  const row = await prisma.shiftChangeEvidence.findFirst({
+    where: { id, ...(employeeId ? { employeeId } : {}) },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+  });
+  return row ? mapShiftChangeEvidence(row) : undefined;
+}
+
+/** Hubungkan bukti ke absensi (satu bukti hanya untuk satu absensi). */
+export async function linkShiftChangeEvidence(
+  id: string,
+  attendanceId: string
+): Promise<void> {
+  await prisma.shiftChangeEvidence.update({
+    where: { id },
+    data: { attendanceId },
+  });
+}
+
+/** Daftar bukti untuk audit admin pada satu tanggal. */
+export async function listShiftChangeEvidence(
+  date: string
+): Promise<ShiftChangeEvidenceView[]> {
+  const rows = await prisma.shiftChangeEvidence.findMany({
+    where: { attendanceDate: toDbDate(date) },
+    orderBy: { createdAt: 'desc' },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+  });
+  return rows.map(mapShiftChangeEvidence);
+}
+
+/** Tinjau bukti secara manual. Tidak mengubah jadwal resmi. */
+export async function reviewShiftChangeEvidence(
+  id: string,
+  input: {
+    reviewStatus: 'VERIFIED' | 'REJECTED';
+    reviewedById?: string | null;
+    reviewedByName?: string | null;
+    reviewNote?: string | null;
+  }
+): Promise<ShiftChangeEvidenceView> {
+  const row = await prisma.shiftChangeEvidence.update({
+    where: { id },
+    data: {
+      reviewStatus: input.reviewStatus,
+      reviewedById: input.reviewedById ?? null,
+      reviewedByName: input.reviewedByName ?? null,
+      reviewedAt: new Date(),
+      reviewNote: input.reviewNote ?? null,
+    },
+    include: { employee: { select: { user: { select: { fullName: true } } } } },
+  });
+  return mapShiftChangeEvidence(row);
 }

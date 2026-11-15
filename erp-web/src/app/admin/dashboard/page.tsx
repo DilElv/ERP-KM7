@@ -5,6 +5,7 @@ import { signOut } from 'next-auth/react';
 import type { TransactionExportRow } from '@/lib/types';
 import AiPanel from './ai-panel';
 import HrisPanel from './hris-panel';
+import { WorkspaceTabs } from '@/components/ui/workspace-tabs';
 import PayrollPanel from './payroll-panel';
 import FinancePanel from './finance-panel';
 import SecurityPanel from './security-panel';
@@ -589,38 +590,38 @@ export default function AdminDashboardPage() {
       />
 
       <div className={sidebarCollapsed ? 'min-h-screen lg:pl-20' : 'min-h-screen lg:pl-64'}>
-        <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 border-b border-white/10 bg-[#102B1A]/95 px-4 py-3 text-white shadow-[0_10px_32px_rgba(10,35,21,0.16)] backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="erp-topbar sticky top-0 z-30 flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 py-3 shadow-[0_1px_6px_rgba(16,45,73,0.04)] sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl p-2 text-white/75 hover:bg-white/10 lg:hidden"
+              className="rounded-xl border border-[#E2E8F0] p-2 text-[#173B5E] hover:bg-[#F1F5F9] lg:hidden"
               aria-label="Buka menu"
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
             <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
                 <span>Admin</span>
                 <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-                <span className="truncate text-brand-lime">{adminTabMeta(activeTab).group.toLowerCase()}</span>
+                <span className="truncate text-[#173B5E]">{adminTabMeta(activeTab).group.toLowerCase()}</span>
               </nav>
-              <h1 className="mt-0.5 truncate text-xl font-extrabold tracking-[-0.03em] text-white">
+              <h1 className="mt-0.5 text-base font-bold tracking-tight text-[#173B5E] sm:text-xl">
                 {adminTabMeta(activeTab).label}
               </h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isLoading && <span className="hidden text-[11px] font-semibold text-brand-lime sm:inline">Memuat data…</span>}
+            {isLoading && <span className="hidden text-[11px] font-semibold text-[#64748B] sm:inline">Memuat data…</span>}
             <label className="sr-only" htmlFor="dashboard-date">Tanggal operasional</label>
             <input
               id="dashboard-date"
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="min-h-10 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white outline-none [color-scheme:dark] focus:border-brand-lime focus:ring-2 focus:ring-brand-lime/20"
+              className="min-h-10 rounded-lg border border-[#CBD5E1] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#173B5E] outline-none [color-scheme:light] focus:border-[#F5A623] focus:ring-2 focus:ring-[#F5A623]/20"
             />
-            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-brand-lime text-brand-deep sm:flex">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-[#F5A623] text-[#102D49] sm:flex">
               <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
             </span>
           </div>
@@ -702,22 +703,23 @@ export default function AdminDashboardPage() {
           />
         )}
         {/* TAB 3: JADWAL SHIFT KARYAWAN */}
-        {activeTab === 'HRIS' && <HrisPanel selectedDate={selectedDate} />}
+        {activeTab === 'HRIS' && <HrisPanel selectedDate={selectedDate} holidays={holidays} />}
 
         {activeTab === 'PAYROLL' && <PayrollPanel />}
 
         {activeTab === 'LANDING_CMS' && (
-          <div className="space-y-5">
-            <CmsVisualEditor />
-            <CmsGlobalEditor />
+          <WorkspaceTabs label="Pengelolaan CMS" items={[
+            { id: 'editor', title: 'Halaman & Preview', content: <CmsVisualEditor /> },
+            { id: 'global', title: 'Identitas & Navigasi', content: <><CmsGlobalEditor />
             <details className="rounded-2xl border border-line bg-white p-4">
               <summary className="cursor-pointer text-sm font-extrabold text-ink">Navigasi lama (fallback — gunakan Global CMS)</summary>
               <p className="mt-2 text-xs text-muted">Navigasi Global CMS di atas dipakai lebih dulu. Editor ini hanya fallback bila daftar navigasi global kosong.</p>
               <div className="mt-3"><CmsNavigationEditor /></div>
             </details>
-            <CmsRevisionHistory />
-            <CmsMediaLibrary />
-          </div>
+            </> },
+            { id: 'media', title: 'Pustaka Media', content: <CmsMediaLibrary /> },
+            { id: 'history', title: 'Riwayat Revisi', content: <CmsRevisionHistory /> },
+          ]} />
         )}
 
         {/* TAB 4: WHATSAPP BOT */}
@@ -886,7 +888,7 @@ export default function AdminDashboardPage() {
 
         {/* TAB 6: VERIFIKASI ULASAN (PRD v2 §4 & §9) */}
         {activeTab === 'REVIEWS' && (
-          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-5">
+          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-bold text-lg text-on-surface">Kelola Ulasan</h2>
@@ -895,7 +897,7 @@ export default function AdminDashboardPage() {
                   <span className="font-mono">/ulasan</span> tanpa perlu verifikasi.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-container">
+              <div className="flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-surface-container p-1">
                 {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((s) => (
                   <button
                     key={s}
@@ -1004,7 +1006,7 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {r.status !== 'APPROVED' && (
                           <button
                             onClick={() => handleSetReviewStatus(r.id, 'APPROVED')}
@@ -1047,7 +1049,7 @@ export default function AdminDashboardPage() {
 
         {/* TAB 6: AUDIT LOG (PRD v2 §2) */}
         {activeTab === 'AUDIT' && (
-          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-6 space-y-4">
+          <div className="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-bold text-lg text-on-surface">Audit Log</h2>

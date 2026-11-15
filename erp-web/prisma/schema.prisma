@@ -465,6 +465,7 @@ model Employee {
   shifts      Shift[]
   attendances Attendance[]
   payrolls    Payroll[]
+  shiftChangeEvidence ShiftChangeEvidence[]
 
   @@map("employees")
 }
@@ -498,14 +499,64 @@ model Attendance {
   latitude         Float?
   longitude        Float?
   status           AttendanceStatus @default(PRESENT)
+  /** True bila karyawan melampirkan bukti perubahan shift; lateness belum difinalkan. */
+  scheduleDispute  Boolean          @default(false)
   createdAt        DateTime         @default(now())
 
   employee Employee @relation(fields: [employeeId], references: [id])
   shift    Shift?   @relation(fields: [shiftId], references: [id])
+  shiftChangeEvidence ShiftChangeEvidence?
 
   @@index([attendanceDate])
   @@index([employeeId, attendanceDate])
   @@map("attendance")
+}
+
+/**
+ * Bukti screenshot WhatsApp untuk perubahan shift mendadak.
+ *
+ * Screenshot TIDAK dianggap sebagai bukti keaslian instruksi. OCR hanya
+ * mengekstrak data; jadwal resmi tidak diubah otomatis dan admin tetap dapat
+ * meninjau bukti ini.
+ */
+model ShiftChangeEvidence {
+  id               String    @id @default(uuid())
+  employeeId       String
+  attendanceId     String?   @unique
+  attendanceDate   DateTime  @db.Date
+  reason           String
+  screenshotUrl    String
+  ocrStatus        String    @default("PENDING") // PENDING | SUCCESS | FAILED
+  ocrModel         String?
+  ocrError         String?
+  ocrRaw           Json?
+  detectedName     String?
+  detectedDivision String?
+  detectedDate     String?
+  dateText         String?
+  messageTime      String?
+  newStartTime     String?
+  newEndTime       String?
+  existingShiftCode String?
+  isOff            Boolean   @default(false)
+  initialStartTime String?
+  initialEndTime   String?
+  initialShiftCode String?
+  evidenceStatus   String    @default("UNAUTHENTICATED_SCREENSHOT")
+  reviewStatus     String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  reviewedById     String?
+  reviewedByName   String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+  attendance Attendance? @relation(fields: [attendanceId], references: [id])
+
+  @@index([employeeId, attendanceDate])
+  @@index([reviewStatus, createdAt])
+  @@map("shift_change_evidence")
 }
 
 /** Koreksi absensi berjenjang: diajukan admin, disetujui admin lain. */

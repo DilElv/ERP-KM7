@@ -55,10 +55,6 @@ function rangedResponse(data: Buffer, mime: string, range: string | null): Respo
  * Menyajikan berkas hasil unggahan (hanya saat provider = `local`).
  */
 export async function GET(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
-  if (currentStorageProvider() !== 'local') {
-    return new Response('Not found', { status: 404 });
-  }
-
   const { path: segments } = await ctx.params;
   if (segments.length !== 2) {
     return new Response('Not found', { status: 404 });
@@ -66,6 +62,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ path: string[] 
 
   const [subdir, filename] = segments;
   const url = `/api/v1/uploads/${subdir}/${filename}`;
+
+  // Bukti perubahan shift selalu disimpan lokal dan privat, bahkan ketika
+  // provider unggahan lain memakai Cloudinary (yang URL-nya publik).
+  const privateShiftEvidence = subdir === 'shift-evidence';
+  if (currentStorageProvider() !== 'local' && !privateShiftEvidence) {
+    return new Response('Not found', { status: 404 });
+  }
+
   // Logo/hero/background yang dipilih CMS perlu bisa dibaca pengunjung tanpa
   // sesi. Asset hanya publik apabila URL-nya memang sedang dipakai setting
   // landing, bukan seluruh folder unggahan.
@@ -86,16 +90,25 @@ export async function GET(req: Request, ctx: { params: Promise<{ path: string[] 
   if (!session?.user?.id) return new Response('Unauthorized', { status: 401 });
   const role = (session.user as { role?: string }).role;
 
-  // Admin boleh melihat bukti operasional. Karyawan hanya foto absensinya sendiri.
+  // Admin boleh melihat bukti operasional. Karyawan hanya foto absensinya sendiri
+  // dan screenshot perubahan shift miliknya sendiri.
   if (role !== 'ADMIN') {
-    const ownPhoto = await prisma.attendance.findFirst({
-      where: {
-        employee: { userId: session.user.id },
-        OR: [{ clockInPhotoUrl: url }, { clockOutPhotoUrl: url }],
-      },
-      select: { id: true },
-    });
-    if (!ownPhoto) return new Response('Forbidden', { status: 403 });
+    if (privateShiftEvidence) {
+      const ownEvidence = await prisma.shiftChangeEvidence.findFirst({
+        where: { employee: { userId: session.user.id }, screenshotUrl: url },
+        select: { id: true },
+      });
+      if (!ownEvidence) return new Response('Forbidden', { status: 403 });
+    } else {
+      const ownPhoto = await prisma.attendance.findFirst({
+        where: {
+          employee: { userId: session.user.id },
+          OR: [{ clockInPhotoUrl: url }, { clockOutPhotoUrl: url }],
+        },
+        select: { id: true },
+      });
+      if (!ownPhoto) return new Response('Forbidden', { status: 403 });
+    }
   }
 
   const data = await readFromLocalDisk(subdir, filename);
@@ -108,7 +121,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ path: string[] 
     status: 200,
     headers: {
       'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream',
-        'Cache-Control': 'private, no-store',
+      'Cache-Control': 'private, no-store',
     },
   });
 }

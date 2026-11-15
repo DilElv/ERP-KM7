@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { signOut } from 'next-auth/react';
 import { cn } from '@/lib/cn';
 import { Km7Logo } from '@/components/ui/km7-logo';
@@ -60,11 +61,11 @@ function NavItems({
                       'flex w-full items-center gap-3 rounded-xl text-left text-sm font-bold transition',
                       collapsed ? 'h-11 w-11 justify-center' : 'min-h-11 px-3',
                       active
-                        ? 'bg-[#2F6F3D] text-white shadow-[0_8px_20px_rgba(0,0,0,0.18)]'
+                        ? 'bg-[#F5A623] text-[#102D49] shadow-[0_8px_20px_rgba(0,0,0,0.16)]'
                         : 'text-white/70 hover:bg-white/10 hover:text-white'
                     )}
                   >
-                    <span className={cn('material-symbols-outlined text-[20px]', active && 'text-brand-lime')}>
+                    <span className={cn('material-symbols-outlined text-[20px]', active && 'text-[#102D49]')}>
                       {item.icon}
                     </span>
                     {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
@@ -87,6 +88,13 @@ export default function AdminSidebar({
   mobileOpen,
   onCloseMobile,
 }: AdminSidebarProps) {
+  const mobileDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = mobileDialog.current;
+    if (!dialog) return;
+    if (mobileOpen && !dialog.open) dialog.showModal();
+    if (!mobileOpen && dialog.open) dialog.close();
+  }, [mobileOpen]);
   const handleSelect = (tab: AdminTab) => {
     onSelect(tab);
     onCloseMobile();
@@ -97,14 +105,14 @@ export default function AdminSidebar({
       {/* Desktop */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#102B1A] transition-[width] duration-200 lg:flex',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#173B5E] transition-[width] duration-200 lg:flex',
           collapsed ? 'w-20 px-2 py-4' : 'w-64 px-3 py-5'
         )}
       >
         <Link
           href="/"
           className={cn(
-            'flex items-center gap-3 rounded-2xl bg-brand-deep text-white shadow-[0_10px_24px_rgba(8,42,30,0.18)]',
+            'flex items-center gap-3 rounded-2xl bg-[#102D49] text-white shadow-[0_10px_24px_rgba(8,42,30,0.18)]',
             collapsed ? 'h-12 w-12 justify-center self-center' : 'px-3 py-3'
           )}
           title="Kembali ke website"
@@ -112,7 +120,7 @@ export default function AdminSidebar({
           <Km7Logo
             className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10"
             imageClassName="h-full w-full object-contain p-1"
-            fallbackClassName="text-[22px] text-brand-lime"
+            fallbackClassName="text-[22px] text-[#F5A623]"
           />
           {!collapsed && (
             <span className="min-w-0">
@@ -131,7 +139,7 @@ export default function AdminSidebar({
         <div className={cn('border-t border-white/10 pt-3', collapsed && 'flex flex-col items-center gap-2')}>
           {!collapsed && (
             <div className="mb-2 flex items-center gap-2 px-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-mint text-brand-strong">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5A623] text-[#102D49]">
                 <span className="material-symbols-outlined text-[17px]">admin_panel_settings</span>
               </span>
               <span className="min-w-0 text-xs">
@@ -171,27 +179,14 @@ export default function AdminSidebar({
       </aside>
 
       {/* Mobile drawer */}
-      {mobileOpen && (
-        <button
-          type="button"
-          aria-label="Tutup menu"
-          onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-slate-900/35 lg:hidden"
-        />
-      )}
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-[#102B1A] px-3 py-5 shadow-xl transition-transform duration-200 lg:hidden',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-        aria-hidden={!mobileOpen}
-      >
+      <dialog ref={mobileDialog} className="erp-admin-drawer" aria-label="Navigasi admin" onCancel={onCloseMobile} onClick={e => { if (e.target === e.currentTarget) onCloseMobile(); }}>
+      <div className="flex h-full flex-col px-3 py-5">
         <div className="flex items-center justify-between px-3">
           <Link href="/" className="flex items-center gap-2 text-white" onClick={onCloseMobile}>
             <Km7Logo
               className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10"
               imageClassName="h-full w-full object-contain p-1"
-              fallbackClassName="text-[20px] text-brand-lime"
+              fallbackClassName="text-[20px] text-[#F5A623]"
             />
             <span>
               <strong className="block text-base leading-tight tracking-tight">KM7</strong>
@@ -222,7 +217,8 @@ export default function AdminSidebar({
           <span className="material-symbols-outlined text-[19px]">logout</span>
           <span>Keluar</span>
         </button>
-      </aside>
+      </div>
+      </dialog>
 
     </>
   );

@@ -13,7 +13,7 @@ const MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${encodeURICom
 /** Section "Lokasi": peta + informasi kontak. */
 export function Location() {
   return (
-    <section id="lokasi" className="w-full bg-white py-16 md:py-24">
+    <section id="kontak" className="w-full bg-white py-16 md:py-24">
       <div className="mx-auto max-w-[1200px] px-4 lg:px-6">
         <Reveal>
           <SectionHeading

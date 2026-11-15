@@ -10,7 +10,9 @@ import { validateAttendanceLocation } from '@/lib/geo';
 import {
   createAttendance,
   findAttendance,
+  getShiftChangeEvidenceById,
   getShiftForEmployeeDate,
+  linkShiftChangeEvidence,
   setClockOut,
   type AttendanceView,
 } from '@/lib/repo/hris.repo';
@@ -21,6 +23,8 @@ export interface ClockInInput {
   deviceTimestamp: string; // ISO string dari perangkat
   latitude?: number;
   longitude?: number;
+  /** Bukti perubahan shift yang sudah diunggah (opsional). */
+  shiftChangeId?: string;
 }
 
 export interface AttendanceRecord {
@@ -31,6 +35,7 @@ export interface AttendanceRecord {
   clockOutAt?: string;
   photoUrl: string;
   status: 'PRESENT' | 'LATE';
+  scheduleDispute: boolean;
   verifiedAntiBackdate: boolean;
 }
 
@@ -48,6 +53,7 @@ function toRecord(view: AttendanceView): AttendanceRecord {
     clockOutAt: view.clockOutAt,
     photoUrl: view.photoUrl,
     status: view.status === 'LATE' ? 'LATE' : 'PRESENT',
+    scheduleDispute: view.scheduleDispute,
     verifiedAntiBackdate: true,
   };
 }
@@ -89,6 +95,21 @@ export class AttendanceService {
 
     const { hour, minute } = nowWibHourMinute(serverTime);
 
+    // Bukti perubahan shift tidak mengubah jadwal resmi. Bila ada, kehadiran
+    // tetap dicatat tetapi status terlambat tidak difinalkan; admin meninjau
+    // bukti secara terpisah.
+    let scheduleDispute = false;
+    if (input.shiftChangeId) {
+      const evidence = await getShiftChangeEvidenceById(input.shiftChangeId, input.employeeId);
+      if (!evidence || evidence.attendanceId) {
+        return { success: false, message: 'Bukti perubahan shift tidak valid atau sudah dipakai.' };
+      }
+      if (evidence.attendanceDate !== dateStr) {
+        return { success: false, message: 'Bukti perubahan shift bukan untuk tanggal hari ini.' };
+      }
+      scheduleDispute = true;
+    }
+
     // Toleransi mengikuti jam mulai shift hari itu (Pagi/Siang/Sore/Malam).
     // Bila belum ada jadwal, gunakan batas lama 08:15.
     const shift = await getShiftForEmployeeDate(input.employeeId, dateStr);
@@ -105,7 +126,7 @@ export class AttendanceService {
         }
       }
     }
-    const isLate = hour > lateHour || (hour === lateHour && minute > lateMinute);
+    const isLate = !scheduleDispute && (hour > lateHour || (hour === lateHour && minute > lateMinute));
 
     const view = await createAttendance({
       employeeId: input.employeeId,
@@ -114,15 +135,22 @@ export class AttendanceService {
       clockInAt: serverTime,
       latitude: input.latitude,
       longitude: input.longitude,
+      scheduleDispute,
     });
+
+    if (scheduleDispute && input.shiftChangeId) {
+      await linkShiftChangeEvidence(input.shiftChangeId, view.id);
+    }
 
     const record = toRecord(view);
     return {
       success: true,
       record,
-      message: `Clock-in berhasil pada ${timeWib(record.clockInAt)} WIB. Status: ${
-        record.status === 'LATE' ? 'Terlambat' : 'Tepat Waktu'
-      }.`,
+      message: scheduleDispute
+        ? `Clock-in berhasil pada ${timeWib(record.clockInAt)} WIB. Kehadiran dicatat; perubahan shift masih menunggu verifikasi admin dan status terlambat belum difinalkan.`
+        : `Clock-in berhasil pada ${timeWib(record.clockInAt)} WIB. Status: ${
+            record.status === 'LATE' ? 'Terlambat' : 'Tepat Waktu'
+          }.`,
     };
   }
 

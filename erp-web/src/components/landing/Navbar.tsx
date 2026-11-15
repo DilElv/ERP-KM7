@@ -45,7 +45,9 @@ export function Navbar() {
   }, [pathname]);
 
   const isHome = pathname === '/';
-  const mobileLinks = [{ label: 'Beranda', href: '/', icon: 'home' }, ...headerLinks];
+  const mobileLinks = headerLinks.some((link) => link.href === '/')
+    ? headerLinks
+    : [{ label: 'Beranda', href: '/', icon: 'home' }, ...headerLinks];
 
   return (
     <header

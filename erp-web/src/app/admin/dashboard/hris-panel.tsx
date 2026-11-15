@@ -1,8 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActionMenu } from '@/components/ui/action-menu';
+import { KpiCard } from '@/components/ui';
+import { renderShiftPng, savedShiftCode } from '@/lib/shift-image';
+import AttendanceOpsPanel from './attendance-ops-panel';
+import type { HolidayRow } from './dashboard-types';
 import {
   dateInMonth,
+  patternForRole,
   shiftColorClass,
   type MonthlyEmployeeSchedule,
   type MonthlyShiftRow,
@@ -28,11 +34,30 @@ interface AttendanceRow {
   clockInAt: string;
   clockOutAt?: string;
   photoUrl: string;
+  clockOutPhotoUrl?: string;
   status: string;
+  scheduleDispute?: boolean;
+}
+
+interface ShiftEvidenceRow {
+  id: string;
+  employeeName?: string;
+  attendanceDate: string;
+  reason: string;
+  screenshotUrl: string;
+  ocrStatus: string;
+  reviewStatus: string;
+  detectedName?: string | null;
+  detectedDivision?: string | null;
+  messageTime?: string | null;
+  newStartTime?: string | null;
+  newEndTime?: string | null;
+  isOff: boolean;
 }
 
 interface HrisPanelProps {
   selectedDate: string;
+  holidays?: HolidayRow[];
 }
 
 const EMPTY_FORM = { nama: '', phone: '', email: '', password: '', posisi: '', dailyRate: '' };
@@ -44,6 +69,14 @@ const fmtWibTime = (iso: string) =>
     minute: '2-digit',
   });
 
+const ATTENDANCE_STATUS: Record<string, string> = {
+  PRESENT: 'Hadir',
+  LATE: 'Terlambat',
+  ABSENT: 'Tidak hadir',
+  LEAVE: 'Cuti',
+  HOLIDAY: 'Libur',
+};
+
 const shortMonth = (month: string) => {
   const [year, value] = month.split('-').map(Number);
   return new Date(Date.UTC(year, value - 1, 1)).toLocaleDateString('id-ID', {
@@ -51,20 +84,6 @@ const shortMonth = (month: string) => {
     year: 'numeric',
     timeZone: 'UTC',
   });
-};
-
-const codeForShift = (shift?: MonthlyShiftRow) => {
-  if (!shift) return 'L';
-  const label = shift.notes?.split('·')[0]?.trim().toLowerCase();
-  if (label === 'pagi') return 'P';
-  if (label === 'siang') return 'S';
-  if (label === 'sore') return 'So';
-  if (label === 'malam') return 'M';
-  // Shift manual tanpa catatan: tebak dari jam mulai.
-  if (shift.startTime < '10:00') return 'P';
-  if (shift.startTime < '14:00') return 'S';
-  if (shift.startTime < '18:00') return 'So';
-  return 'M';
 };
 
 /** Parser CSV sederhana dengan dukungan tanda kutip ganda. */
@@ -108,9 +127,25 @@ const parseCsv = (text: string): string[][] => {
 const csvCell = (value: string) =>
   /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
-export default function HrisPanel({ selectedDate }: HrisPanelProps) {
+export default function HrisPanel({ selectedDate, holidays = [] }: HrisPanelProps) {
+  const [tab, setTab] = useState<'employees' | 'schedule' | 'attendance'>('employees');
+  const [search, setSearch] = useState('');
+  const [division, setDivision] = useState('');
+  const [attendanceStatus, setAttendanceStatus] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageBusy, setImageBusy] = useState(false);
+  const [scheduleDivision, setScheduleDivision] = useState('');
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
+  const [shiftEvidence, setShiftEvidence] = useState<ShiftEvidenceRow[]>([]);
   const [month, setMonth] = useState(selectedDate.slice(0, 7));
   const [schedule, setSchedule] = useState<MonthlyEmployeeSchedule[]>([]);
   const [scheduleDays, setScheduleDays] = useState(30);
@@ -137,17 +172,33 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   }, [selectedDate]);
 
   const loadEmployees = useCallback(async (date: string) => {
-    const [employeeRes, attendanceRes] = await Promise.all([
+    const [employeeRes, attendanceRes, evidenceRes] = await Promise.all([
       fetch(`/api/v1/hris/employees?date=${date}`, { cache: 'no-store' }),
       fetch(`/api/v1/hris/attendance?date=${date}`, { cache: 'no-store' }),
+      fetch(`/api/v1/hris/shift-change?date=${date}`, { cache: 'no-store' }),
     ]);
     const employeeData = await employeeRes.json();
     const attendanceData = await attendanceRes.json();
     if (employeeData?.success) setEmployees(employeeData.employees as EmployeeRow[]);
     if (attendanceData?.success) setAttendance(attendanceData.attendance as AttendanceRow[]);
+    const evidenceData = await evidenceRes.json();
+    if (evidenceData?.success) setShiftEvidence(evidenceData.rows as ShiftEvidenceRow[]);
   }, []);
 
+  const reviewShiftEvidence = async (id: string, reviewStatus: 'VERIFIED' | 'REJECTED') => {
+    const response = await fetch(`/api/v1/hris/shift-change/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewStatus }),
+    });
+    const data = await response.json();
+    if (!data.success) throw new Error(data.message || 'Gagal meninjau bukti.');
+    setShiftEvidence((rows) => rows.map((row) => row.id === id ? { ...row, reviewStatus } : row));
+    setMessage(data.message || 'Bukti diperbarui.');
+  };
+
   const loadMonth = useCallback(async (value: string) => {
+    setImageUrl('');
     if (!value) return;
     const res = await fetch(`/api/v1/hris/shifts/month?month=${value}`, { cache: 'no-store' });
     const data = await res.json();
@@ -165,11 +216,6 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     void loadMonth(month);
   }, [month, loadMonth]);
 
-  const attendanceByEmployee = useMemo(
-    () => new Map(attendance.map((row) => [row.employeeId, row])),
-    [attendance]
-  );
-
   const groupedSchedule = useMemo(
     () => ({
       Security: schedule.filter((row) => row.label === 'Security'),
@@ -177,7 +223,15 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     }),
     [schedule]
   );
-  const hasAnyShift = schedule.some((employee) => employee.shifts.length > 0);
+  const hasAnyShift = schedule.some(
+    (employee) =>
+      employee.shifts.length > 0 &&
+      (!scheduleDivision || employee.label === scheduleDivision)
+  );
+  const holidayByDate = useMemo(
+    () => new Map(holidays.map((holiday) => [holiday.date, holiday.name])),
+    [holidays]
+  );
 
   const handleSubmitEmployee = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -328,6 +382,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
     ) {
       return;
     }
+    setImageUrl('');
     setBusy(true);
     setMessage('');
     try {
@@ -340,6 +395,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
       setMessage(data.message ?? (data.success ? 'Jadwal dibuat.' : 'Gagal membuat jadwal.'));
       if (data.success) {
         await Promise.all([loadEmployees(selectedDate), loadMonth(month)]);
+        setTab('schedule');
+        await previewImage();
       }
     } catch (err: any) {
       setMessage(`Gagal membuat jadwal: ${err.message}`);
@@ -396,6 +453,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   };
 
   const startEditShift = (employee: Pick<EmployeeRow, 'id' | 'nama'>, shift?: MonthlyShiftRow) => {
+    setTab('schedule');
     setShiftForm({
       employeeId: employee.id,
       date: shift?.date ?? selectedDate,
@@ -511,6 +569,59 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
   };
 
   const dayHeaders = Array.from({ length: scheduleDays }, (_, index) => index + 1);
+  const filteredEmployees = employees.filter(
+    (employee) =>
+      (!division || employee.posisi === division) &&
+      `${employee.nama} ${employee.phone ?? ''}`
+        .toLowerCase()
+        .includes(search.toLowerCase())
+  );
+  const filteredAttendance = attendance.filter(
+    (row) =>
+      filteredEmployees.some((employee) => employee.id === row.employeeId) &&
+      (!attendanceStatus || row.status === attendanceStatus)
+  );
+  const previewImage = async () => {
+    setImageBusy(true);
+    setImageUrl('');
+    try {
+      const response = await fetch(`/api/v1/hris/shifts/month?month=${month}`, {
+        cache: 'no-store',
+      });
+      const data: {
+        success?: boolean;
+        message?: string;
+        employees: MonthlyEmployeeSchedule[];
+        days: number;
+      } = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Jadwal gagal dimuat.');
+      }
+      setSchedule(data.employees);
+      setScheduleDays(data.days);
+      const employeesForImage = scheduleDivision
+        ? data.employees.filter(
+            (employee) => employee.label === scheduleDivision
+          )
+        : data.employees;
+      const url = URL.createObjectURL(
+        await renderShiftPng(
+          month,
+          employeesForImage,
+          holidays.map((holiday) => holiday.date)
+        )
+      );
+      if (!mountedRef.current) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      setImageUrl(url);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Ekspor gagal.');
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -522,13 +633,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             Kelola data karyawan, buat jadwal otomatis satu bulan, dan unduh laporan.
           </p>
         </div>
-        <details className="relative self-start">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg bg-tertiary-container px-3 py-1.5 text-xs font-bold text-on-tertiary-container transition hover:bg-tertiary hover:text-on-tertiary">
-            <span className="material-symbols-outlined text-[16px]">database</span>
-            Kelola Data
-            <span className="material-symbols-outlined text-[16px]">expand_more</span>
-          </summary>
-           <div className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-xl border border-outline-variant bg-white p-2 shadow-xl">
+        <ActionMenu label="Kelola Data">
+           <div>
             <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
               Data Karyawan
             </p>
@@ -597,8 +703,30 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             <button type="button" onClick={() => shiftImportInputRef.current?.click()} disabled={importBusy} className="block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-50">Import Shift — CSV</button>
             <input ref={shiftImportInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importOperationalCsv(file, '/api/v1/hris/shifts/import', 'Import shift'); }} />
           </div>
-        </details>
+        </ActionMenu>
       </div>
+
+      <nav aria-label="Modul SDM" className="erp-tabs">
+        {([['employees', 'Data Karyawan'], ['schedule', 'Jadwal Shift'], ['attendance', 'Log Absensi']] as const).map(([id, label]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
+      </nav>
+      {tab !== 'schedule' && <div className="km7-toolbar flex flex-wrap gap-3">
+        <label className="min-w-0 flex-1 text-xs">Cari karyawan<input className="km7-field mt-1" value={search} onChange={e => setSearch(e.target.value)} placeholder="Nama / nomor WhatsApp" /></label>
+        <label className="min-w-0 flex-1 text-xs">Posisi<select className="km7-field mt-1" value={division} onChange={e => setDivision(e.target.value)}><option value="">Semua posisi</option>{[...new Set(employees.map(e => e.posisi))].map(p => <option key={p}>{p}</option>)}</select></label>
+      </div>}
+
+      {tab === 'attendance' && <section className="km7-workspace-panel space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-bold">Log Absensi · {selectedDate}</h3><select aria-label="Status kehadiran" value={attendanceStatus} onChange={e => setAttendanceStatus(e.target.value)} className="km7-field sm:w-auto"><option value="">Semua status</option><option value="PRESENT">Hadir</option><option value="LATE">Terlambat</option><option value="ABSENT">Tidak hadir</option><option value="LEAVE">Cuti</option><option value="HOLIDAY">Libur</option></select></div>
+        <p className="text-xs text-muted">Ubah tanggal melalui filter di header. Jam dan foto ditampilkan dari catatan absensi asli.</p>
+        <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-xs"><thead><tr>{['Nama', 'Tanggal', 'Shift', 'Masuk (WIB)', 'Pulang (WIB)', 'Status', 'Foto masuk', 'Foto pulang'].map(t => <th className="p-3" key={t}>{t}</th>)}</tr></thead><tbody>
+           {filteredAttendance.map(a => <tr key={a.id} className="border-t"><td className="p-3">{a.employeeName || employees.find(e => e.id === a.employeeId)?.nama}</td><td className="p-3">{selectedDate}</td><td className="p-3">{employees.find(e => e.id === a.employeeId)?.shift || '—'}</td><td className="p-3 font-mono">{fmtWibTime(a.clockInAt)}</td><td className="p-3 font-mono">{a.clockOutAt ? fmtWibTime(a.clockOutAt) : '—'}</td><td className="p-3"><div className="flex flex-wrap gap-1"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${a.status === 'LATE' ? 'bg-amber-100 text-amber-800' : a.status === 'ABSENT' || a.status === 'HOLIDAY' ? 'bg-slate-100 text-slate-600' : a.status === 'LEAVE' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}`}>{ATTENDANCE_STATUS[a.status] ?? a.status}</span>{a.scheduleDispute && <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-800">Jadwal disengketakan</span>}</div></td>{[a.photoUrl, a.clockOutPhotoUrl].map((url, i) => <td className="p-3" key={i}>{url ? <a href={url} target="_blank" rel="noreferrer" className="underline">Lihat foto {i ? 'pulang' : 'masuk'}</a> : '—'}</td>)}</tr>)}
+        </tbody></table></div>
+         {!filteredAttendance.length && <p className="p-6 text-center text-sm text-muted">{attendance.length ? 'Tidak ada absensi yang cocok dengan filter.' : 'Belum ada absensi pada tanggal ini.'}</p>}
+         <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+           <div><h4 className="font-bold text-amber-950">Bukti Perubahan Shift · {selectedDate}</h4><p className="mt-1 text-xs text-amber-800">OCR hanya membantu ekstraksi. Verifikasi manual tidak mengubah jadwal resmi otomatis.</p></div>
+           {shiftEvidence.length === 0 ? <p className="text-xs text-amber-800">Belum ada bukti perubahan shift pada tanggal ini.</p> : <div className="space-y-2">{shiftEvidence.map((row) => <div key={row.id} className="flex flex-col gap-3 rounded-xl bg-white p-3 text-xs shadow-sm lg:flex-row lg:items-center lg:justify-between"><div><p className="font-bold text-slate-900">{row.employeeName || 'Karyawan'} <span className="font-normal text-slate-500">· OCR {row.ocrStatus} · review {row.reviewStatus}</span></p><p className="mt-1 text-slate-600">{row.reason}</p><p className="mt-1 text-slate-500">Terbaca: {row.detectedName || '—'} · {row.detectedDivision || '—'} · {row.isOff ? 'OFF' : row.newStartTime && row.newEndTime ? `${row.newStartTime}–${row.newEndTime}` : 'jam tidak terbaca'}{row.messageTime ? ` · pesan ${row.messageTime}` : ''}</p></div><div className="flex shrink-0 flex-wrap gap-2"><a href={row.screenshotUrl} target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 font-bold text-slate-700">Lihat screenshot</a>{row.reviewStatus === 'PENDING' && <><button type="button" onClick={() => void reviewShiftEvidence(row.id, 'VERIFIED')} className="rounded-lg bg-emerald-700 px-3 py-2 font-bold text-white">Verifikasi</button><button type="button" onClick={() => void reviewShiftEvidence(row.id, 'REJECTED')} className="rounded-lg bg-red-700 px-3 py-2 font-bold text-white">Tolak</button></>}</div></div>)}</div>}
+         </div>
+         <details><summary className="cursor-pointer py-3 font-bold">Pengaturan lokasi & koreksi absensi</summary><AttendanceOpsPanel selectedDate={selectedDate} /></details>
+      </section>}
 
       {message && (
         <p className="rounded-xl bg-surface-container px-3 py-2 text-xs text-on-surface-variant">
@@ -606,22 +734,30 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
         </p>
       )}
 
+      {tab === 'employees' && <>
+      <div className="grid gap-3 sm:grid-cols-2"><KpiCard label="Total karyawan" value={employees.length} /><KpiCard label="Karyawan aktif" value={employees.filter(e => e.status === 'ACTIVE').length} /></div>
       <form
         onSubmit={handleSubmitEmployee}
-        className="km7-workspace-panel grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-7"
+        className="km7-workspace-panel grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3"
       >
+        <h3 className="font-bold sm:col-span-2 xl:col-span-3">{editingId ? 'Edit karyawan' : 'Tambah karyawan'}</h3>
+        <label className="grid gap-1 text-xs font-semibold">Nama karyawan
         <input
           value={form.nama}
           onChange={(event) => setForm({ ...form, nama: event.target.value })}
           placeholder="Nama karyawan"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">WhatsApp (opsional)
         <input
           value={form.phone}
           onChange={(event) => setForm({ ...form, phone: event.target.value })}
           placeholder="No. WhatsApp (opsional, bisa diisi nanti)"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">Email login
         <input
           type="email"
           value={form.email}
@@ -629,6 +765,8 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           placeholder="Email login karyawan"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">Password (opsional)
         <input
           type="password"
           value={form.password}
@@ -636,12 +774,16 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           placeholder={editingId ? 'Password baru (opsional)' : 'Password awal (opsional)'}
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">Posisi / divisi
         <input
           value={form.posisi}
           onChange={(event) => setForm({ ...form, posisi: event.target.value })}
           placeholder="Posisi: Petugas Lapangan / Security"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">Upah harian (Rp)
         <input
           value={form.dailyRate}
           onChange={(event) =>
@@ -651,6 +793,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           placeholder="Upah harian (Rp)"
           className="rounded-lg border border-outline-variant/30 bg-surface-container px-3 py-2 text-xs text-on-surface outline-none focus:border-secondary"
         />
+        </label>
         <div className="flex gap-2">
           <button
             type="submit"
@@ -682,7 +825,6 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
               <th className="px-4 py-3">WhatsApp</th>
               <th className="px-4 py-3">Posisi</th>
               <th className="px-4 py-3">Shift Hari Ini</th>
-              <th className="px-4 py-3">Absensi</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Aksi</th>
             </tr>
@@ -690,13 +832,12 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           <tbody className="divide-y divide-outline-variant">
             {employees.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-on-surface-variant">
-                  Belum ada karyawan. Tambahkan lewat form di atas.
+                <td colSpan={6} className="px-4 py-8 text-center text-on-surface-variant">
+                  {employees.length ? 'Tidak ada karyawan yang cocok dengan filter.' : 'Belum ada karyawan. Tambahkan lewat form di atas.'}
                 </td>
               </tr>
             ) : (
-              employees.map((employee) => {
-                const att = attendanceByEmployee.get(employee.id);
+              filteredEmployees.map((employee) => {
                 return (
                   <tr key={employee.id} className="transition hover:bg-surface-container/40">
                     <td className="px-4 py-3">
@@ -716,24 +857,6 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                     <td className="px-4 py-3 text-on-surface-variant">{employee.posisi}</td>
                     <td className="px-4 py-3 font-semibold text-secondary">
                       {employee.shift || 'Libur / belum diatur'}
-                    </td>
-                    <td className="px-4 py-3">
-                      {att ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="font-mono text-on-surface">{fmtWibTime(att.clockInAt)}</span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                              att.status === 'LATE'
-                                ? 'bg-tertiary-container text-on-tertiary-container'
-                                : 'bg-secondary-container text-on-secondary-container'
-                            }`}
-                          >
-                            {att.status === 'LATE' ? 'Terlambat' : 'Tepat Waktu'}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="text-on-surface-variant">Belum absen</span>
-                      )}
                     </td>
                     <td className="px-4 py-3">
                       <button
@@ -801,14 +924,14 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           </tbody>
         </table>
       </div>
-
+      </>}
+      {tab === 'schedule' && <>
       <div className="space-y-3 rounded-xl border border-outline-variant/20 bg-white p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h3 className="text-sm font-bold text-on-surface">Jadwal Bulanan</h3>
             <p className="text-[11px] text-on-surface-variant">
-              Lapangan: Pagi 06–14, Siang 12–20, Sore 15–23 ×3, libur. Security: Pagi 06–14,
-              Siang 14–22, Malam 22–06, libur.
+              Jadwal tersimpan per bulan. Generator mengikuti konfigurasi rotasi existing; perubahan manual tetap tersedia.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -816,10 +939,24 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
               Bulan
               <input
                 type="month"
+                disabled={busy || imageBusy}
                 value={month}
-                onChange={(event) => setMonth(event.target.value)}
+                onChange={(event) => { setMonth(event.target.value); setImageUrl(''); }}
                 className="mt-1 block rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary"
               />
+            </label>
+            <label className="text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Divisi
+              <select
+                aria-label="Filter divisi jadwal"
+                value={scheduleDivision}
+                onChange={(event) => { setScheduleDivision(event.target.value); setImageUrl(''); }}
+                className="mt-1 block rounded-lg border border-outline-variant bg-white px-2.5 py-2 text-xs font-semibold text-on-surface outline-none focus:border-secondary"
+              >
+                <option value="">Semua divisi</option>
+                <option>Petugas Lapangan</option>
+                <option>Security</option>
+              </select>
             </label>
             <button
               type="button"
@@ -830,8 +967,11 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
               <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
               {busy ? 'Memproses...' : 'Generate Jadwal Otomatis'}
             </button>
+            <button type="button" className="erp-primary-button" disabled={busy || imageBusy || !month} onClick={() => void previewImage()}>{imageBusy ? 'Menyiapkan PNG…' : 'Preview & Download Gambar Jadwal'}</button>
           </div>
         </div>
+
+        {imageUrl && <div className="space-y-3 rounded-xl border p-3"><a href={imageUrl} download={`KM7-Work-Schedule-${month}${scheduleDivision ? `-${scheduleDivision === 'Petugas Lapangan' ? 'Lapangan' : 'Security'}` : ''}.png`} className="erp-primary-button">Unduh PNG resolusi tinggi</a><img src={imageUrl} alt={`Preview jadwal tersimpan ${month}${scheduleDivision ? ` divisi ${scheduleDivision}` : ''}`} className="h-auto w-full" /></div>}
 
         <div className="flex flex-wrap items-center gap-3 text-[10px] text-on-surface-variant">
           <span className="font-semibold uppercase tracking-wide">Keterangan:</span>
@@ -840,7 +980,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
             ['S', 'Siang'],
             ['So', 'Sore'],
             ['M', 'Malam'],
-            ['L', 'Libur'],
+            ['—', 'Libur / belum dijadwalkan'],
           ].map(([code, label]) => (
             <span key={code} className="inline-flex items-center gap-1">
               <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-bold ${shiftColorClass(code)}`}>
@@ -849,10 +989,13 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
               {label}
             </span>
           ))}
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-red-200 bg-red-100 px-1 font-bold text-red-800">!</span>
+            Minggu / hari libur nasional
+          </span>
         </div>
         <div className="grid gap-2 rounded-xl border border-outline-variant/20 bg-white p-3 text-[11px] text-on-surface-variant sm:grid-cols-2">
-          <p><strong className="text-on-surface">Petugas Lapangan:</strong> Pagi 06:00–14:00, Siang 12:00–20:00, Sore 15:00–23:00 (3 hari), lalu Libur.</p>
-          <p><strong className="text-on-surface">Security:</strong> Pagi 06:00–14:00, Siang 14:00–22:00, Malam 22:00–06:00, lalu Libur.</p>
+          {(['LAPANGAN', 'SECURITY'] as const).map(role => <p key={role}><strong>{role === 'LAPANGAN' ? 'Petugas Lapangan' : 'Security'}: </strong>{patternForRole(role).map(s => s ? `${s.label} ${s.startTime}–${s.endTime}` : 'Libur').join(' → ')}</p>)}
         </div>
 
         {schedule.length === 0 || !hasAnyShift ? (
@@ -861,9 +1004,10 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           </p>
         ) : (
           <div className="space-y-5">
-            {(['Security', 'Lapangan'] as const).map((group) => {
+            {(['Lapangan', 'Security'] as const).map((group) => {
               const rows = groupedSchedule[group];
-              if (rows.length === 0) return null;
+              const division = group === 'Lapangan' ? 'Petugas Lapangan' : 'Security';
+              if (rows.length === 0 || (scheduleDivision && division !== scheduleDivision)) return null;
               return (
                 <div key={group}>
                   <div className="mb-2 flex items-center gap-2">
@@ -879,14 +1023,20 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                           <th className="sticky left-0 z-10 min-w-[160px] border-r border-outline-variant bg-surface-container px-3 py-2 text-left font-bold text-on-surface">
                             Karyawan
                           </th>
-                          {dayHeaders.map((day) => (
-                            <th
-                              key={day}
-                              className="min-w-[32px] border-r border-outline-variant px-1 py-2 font-bold text-on-surface-variant last:border-r-0"
-                            >
-                              {String(day).padStart(2, '0')}
-                            </th>
-                          ))}
+                          {dayHeaders.map((day) => {
+                            const date = dateInMonth(month, day);
+                            const holiday = holidayByDate.get(date);
+                            const weekend = new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
+                            return (
+                              <th
+                                key={day}
+                                title={holiday || (weekend ? 'Minggu' : undefined)}
+                                className={`min-w-[32px] border-r border-outline-variant px-1 py-2 font-bold last:border-r-0 ${holiday || weekend ? 'bg-red-100 text-red-800' : 'text-on-surface-variant'}`}
+                              >
+                                <span className="block">{new Date(`${date}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'short', timeZone: 'UTC' })}</span>{String(day).padStart(2, '0')}
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody>
@@ -900,15 +1050,16 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
                               {dayHeaders.map((day) => {
                                 const date = dateInMonth(month, day);
                                 const shift = shiftByDate.get(date);
-                                const code = codeForShift(shift);
+                                const code = savedShiftCode(shift);
+                                const holiday = holidayByDate.get(date);
                                 return (
                                   <td
                                     key={date}
-                                    className="border-r border-outline-variant p-1 last:border-r-0"
+                                    className={`border-r border-outline-variant p-1 last:border-r-0 ${holiday ? 'bg-red-50' : ''}`}
                                     title={
                                       shift
-                                        ? `${date} · ${shift.startTime}–${shift.endTime}`
-                                        : `${date} · Libur`
+                                        ? `${date} · ${shift.startTime}–${shift.endTime}${holiday ? ` · ${holiday}` : ''}`
+                                        : `${date} · Libur${holiday ? ` · ${holiday}` : ''}`
                                     }
                                   >
                                     <span className="inline-flex items-center gap-0.5">
@@ -1019,6 +1170,7 @@ export default function HrisPanel({ selectedDate }: HrisPanelProps) {
           </div>
         </form>
       </details>
+      </>}
 
     </div>
   );

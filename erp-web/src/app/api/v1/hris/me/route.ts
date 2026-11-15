@@ -3,10 +3,12 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import {
   findAttendance,
+  findShiftChangeEvidence,
   getEmployeeByUserId,
   listAttendanceHistory,
   listShifts,
 } from '@/lib/repo/hris.repo';
+import { buildShiftLabels } from '@/modules/hr/shift-evidence';
 import { todayISO } from '@/lib/date';
 
 /**
@@ -30,7 +32,7 @@ export async function GET() {
   }
 
   const today = todayISO();
-  const [attendance, shifts, history, activity] = await Promise.all([
+  const [attendance, shifts, history, activity, shiftChange] = await Promise.all([
     findAttendance(employee.id, today),
     listShifts(employee.id, today, 14),
     listAttendanceHistory(employee.id, 30),
@@ -40,6 +42,7 @@ export async function GET() {
       take: 15,
       select: { id: true, action: true, entity: true, createdAt: true },
     }),
+    findShiftChangeEvidence(employee.id, today),
   ]);
 
   // Shift yang dibuat/diubah dalam 7 hari terakhir ditampilkan sebagai
@@ -64,6 +67,13 @@ export async function GET() {
     shifts,
     history,
     notifications,
+    shiftChange: shiftChange ?? null,
+    shiftLabels: buildShiftLabels({
+      initialShift: shifts.find((shift) => shift.date === today) ?? null,
+      proposedStartTime: shiftChange?.newStartTime,
+      proposedEndTime: shiftChange?.newEndTime,
+      proposedOff: shiftChange?.isOff,
+    }),
     activity: activity.map((row) => ({
       id: row.id,
       action: row.action,

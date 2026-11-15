@@ -211,6 +211,13 @@ export default function DashboardOverview({
 
       <RevenueTrendChart points={ledgerTrend} loading={isLoading} />
 
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Booking tanggal terpilih" value={bookingTotal} loading={isLoading} hint={selectedDate} icon="calendar_month" />
+        <KpiCard label="Booking menunggu" value={bookingStatusCounts.PENDING} loading={isLoading} hint="Periksa detail di Jadwal Lapangan" tone="amber" icon="schedule" />
+        <KpiCard label="Pendapatan parkir" value={`Rp ${(parkirLedger?.income ?? 0).toLocaleString('id-ID')}`} loading={isLoading} hint={periodLabel} icon="local_parking" />
+        <KpiCard label="Pengeluaran parkir" value={`Rp ${(parkirLedger?.expense ?? 0).toLocaleString('id-ID')}`} loading={isLoading} hint={periodLabel} tone="amber" icon="payments" />
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rounded-2xl border border-outline-variant bg-white p-5 xl:col-span-2">
           <div className="flex items-center justify-between gap-3">

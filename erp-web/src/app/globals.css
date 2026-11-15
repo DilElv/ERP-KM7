@@ -66,10 +66,7 @@ body {
 
 @layer components {
   .km7-app-shell {
-    background:
-      radial-gradient(circle at 92% -10%, rgba(16, 185, 129, 0.12), transparent 29rem),
-      radial-gradient(circle at 0% 38%, rgba(148, 163, 184, 0.11), transparent 26rem),
-      #F4F7F5;
+    background: #F5F7FA;
   }
 
   .km7-premium-card {
@@ -93,6 +90,58 @@ body {
   .km7-field {
     @apply w-full rounded-xl border border-[#D9E4DE] bg-white px-4 py-3 text-sm text-[#10231B] placeholder:text-[#94A39B] transition focus:border-[#10A776] focus:ring-4 focus:ring-[#10A776]/10;
   }
+}
+
+/* Internal ERP surfaces only; public landing and brand identity stay scoped. */
+.km7-app-shell { --erp-navy: #173B5E; --erp-dark: #102D49; --erp-accent: #F5A623; color: #172033; }
+.km7-app-shell main { min-width: 0; }
+.km7-app-shell main > *, .km7-app-shell form > *, .km7-app-shell .grid > * { min-width: 0; }
+.km7-app-shell aside { background-color: var(--erp-navy); }
+.km7-app-shell aside a { background-color: var(--erp-dark); }
+.km7-app-shell aside button[aria-current="page"] { background: #F5A623; color: #102D49; box-shadow: none; }
+.km7-app-shell aside button[aria-current="page"] span { color: inherit; }
+.km7-app-shell .km7-premium-card, .km7-app-shell .km7-workspace-panel,
+.km7-app-shell .km7-toolbar { border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 3px 12px #102D4908; }
+.km7-app-shell .km7-eyebrow { color: #64748B; letter-spacing: .12em; }
+.km7-app-shell .km7-ui-card { border-radius: 12px; border: 1px solid #E2E8F0; box-shadow: 0 3px 12px #102D490A; }
+.km7-app-shell .km7-kpi { border-top: 3px solid #173B5E; }
+.km7-app-shell .km7-kpi:nth-child(even) { border-top-color: #F5A623; }
+.km7-app-shell .km7-kpi p { overflow-wrap: anywhere; }
+.km7-app-shell button.bg-brand-emerald { background: #F5A623; color: #102D49; }
+.km7-app-shell .text-ink, .km7-app-shell .text-on-surface { color: #172033; }
+.km7-app-shell .text-muted, .km7-app-shell .text-on-surface-variant { color: #64748B; }
+.km7-app-shell main input:not([type="checkbox"]):not([type="radio"]):not([class*="min-h-"]),
+.km7-app-shell main select:not([class*="min-h-"]) {
+  max-width: 100%; min-width: 0; min-height: 44px; border-radius: 8px;
+}
+.km7-app-shell main textarea {
+  max-width: 100%; min-width: 0; border-radius: 8px;
+}
+.km7-app-shell thead { background: #F1F5F9; color: #64748B; }
+.km7-app-shell th { white-space: nowrap; }
+.km7-app-shell tbody tr:hover { background-color: #F8FAFC; }
+.km7-app-shell .erp-topbar { border-color: #E2E8F0; box-shadow: 0 1px 6px #102D4906; }
+.km7-app-shell .erp-topbar :is(h1, nav, button, input, span) { color: #173B5E; }
+.km7-app-shell .erp-topbar input { background: #F5F7FA; border: 1px solid #CBD5E1; color-scheme: light; }
+.erp-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 8px; background: #F5A623; color: #102D49; padding: 10px 16px; font-size: 12px; font-weight: 700; }
+.erp-primary-button:disabled { opacity: .5; cursor: not-allowed; }
+.erp-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: #E9EEF4; border-radius: 12px; }
+.erp-tabs button { flex: 1 1 130px; min-height: 44px; padding: 10px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #64748B; }
+.erp-tabs button[aria-current="page"] { background: #173B5E; color: white; box-shadow: 0 2px 6px #102D491A; }
+.erp-action-menu { position: fixed; inset: var(--menu-top) var(--menu-right) auto auto; margin: 0; width: min(360px, calc(100% - 32px)); max-height: min(70dvh, calc(100dvh - var(--menu-top) - 16px)); overflow-y: auto; border: 1px solid #E2E8F0; border-radius: 14px; background: white; color: #172033; box-shadow: 0 16px 48px #102D4930; }
+.erp-action-menu::backdrop { background: #102D4940; }
+.erp-employee-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(288px, 90%); height: 100dvh; max-height: 100dvh; background: #173B5E; border: 0; padding: 0; }
+.erp-employee-drawer::backdrop { background: #102D4980; }
+.erp-admin-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(288px, 90%); height: 100dvh; max-height: 100dvh; background: #173B5E; color: white; border: 0; padding: 0; }
+.erp-admin-drawer::backdrop { background: #102D4980; }
+.erp-admin-drawer button[aria-current="page"] { background: #F5A623; color: #102D49; }
+@media (max-width: 639px) {
+  .erp-action-menu { inset: auto 0 0; width: 100%; max-width: 100%; max-height: 85dvh; padding-bottom: env(safe-area-inset-bottom); border-radius: 18px 18px 0 0; }
+  .km7-app-shell main { padding: 16px; }
+  .km7-app-shell main input, .km7-app-shell main select,
+  .km7-app-shell main textarea { font-size: 16px; }
+  .km7-app-shell .erp-topbar { gap: 8px; }
+  .km7-app-shell .erp-topbar input[type="date"] { width: 100%; max-width: 160px; }
 }
 
 /* Material Design 3 custom scrollbars */

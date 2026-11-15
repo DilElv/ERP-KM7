@@ -21,23 +21,43 @@ const dayLabel = (date: string) =>
     timeZone: 'UTC',
   });
 
+const SERIES = [
+  { key: 'lapanganIncome', label: 'Lapangan masuk', color: '#173B5E' },
+  { key: 'parkirIncome', label: 'Parkir masuk', color: '#F5A623' },
+  { key: 'lapanganExpense', label: 'Lapangan keluar', color: '#94A3B8' },
+  { key: 'parkirExpense', label: 'Parkir keluar', color: '#DC3545' },
+] as const;
+
 /**
  * Tren arus kas 7 hari dari endpoint ledger yang sudah ada.
  *
- * Nilai diambil dari dua buku kas terpisah (parkir dan lapangan), lalu
- * dijumlahkan hanya untuk tampilan tren. Buku kas tetap tidak digabung di
- * halaman finance maupun di database.
+ * Empat seri ditampilkan terpisah agar Kas Parkir dan Kas Lapangan tidak
+ * pernah terlihat sebagai satu saldo gabungan, sesuai aturan bisnis.
  */
 export default function RevenueTrendChart({ points, loading = false }: RevenueTrendChartProps) {
-  const rows = points.map((point) => {
-    const income = point.KAS_PARKIR.income + point.KAS_LAPANGAN.income;
-    const expense = point.KAS_PARKIR.expense + point.KAS_LAPANGAN.expense;
-    return { date: point.date, income, expense, net: income - expense };
-  });
-  const max = Math.max(1, ...rows.flatMap((row) => [row.income, row.expense]));
-  const totalIncome = rows.reduce((sum, row) => sum + row.income, 0);
-  const totalExpense = rows.reduce((sum, row) => sum + row.expense, 0);
-  const hasData = rows.some((row) => row.income > 0 || row.expense > 0);
+  const rows = points.map((point) => ({
+    date: point.date,
+    lapanganIncome: point.KAS_LAPANGAN.income,
+    lapanganExpense: point.KAS_LAPANGAN.expense,
+    parkirIncome: point.KAS_PARKIR.income,
+    parkirExpense: point.KAS_PARKIR.expense,
+  }));
+  const max = Math.max(1, ...rows.flatMap((row) => SERIES.map((series) => row[series.key])));
+  const hasData = rows.some((row) => SERIES.some((series) => row[series.key] > 0));
+  const ledgers = [
+    {
+      label: 'Kas Lapangan',
+      tone: 'text-[#173B5E]',
+      income: rows.reduce((sum, row) => sum + row.lapanganIncome, 0),
+      expense: rows.reduce((sum, row) => sum + row.lapanganExpense, 0),
+    },
+    {
+      label: 'Kas Parkir',
+      tone: 'text-[#B7791F]',
+      income: rows.reduce((sum, row) => sum + row.parkirIncome, 0),
+      expense: rows.reduce((sum, row) => sum + row.parkirExpense, 0),
+    },
+  ];
 
   return (
     <section className="rounded-2xl border border-outline-variant bg-white p-5" aria-labelledby="revenue-trend-title">
@@ -47,18 +67,20 @@ export default function RevenueTrendChart({ points, loading = false }: RevenueTr
             Tren Arus Kas 7 Hari
           </h3>
           <p className="mt-0.5 text-[11px] text-on-surface-variant">
-            Pemasukan dan pengeluaran harian dari Kas Lapangan + Kas Parkir, tanpa menggabungkan saldo buku kas.
+            Pemasukan dan pengeluaran ditampilkan per buku kas; saldo Lapangan dan Parkir tidak digabung.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[10px] font-bold text-on-surface-variant">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-secondary" aria-hidden="true" />
-            Masuk
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-tertiary" aria-hidden="true" />
-            Keluar
-          </span>
+        <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-on-surface-variant">
+          {SERIES.map((series) => (
+            <span key={series.key} className="flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 rounded-sm"
+                style={{ backgroundColor: series.color }}
+                aria-hidden="true"
+              />
+              {series.label}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -73,19 +95,22 @@ export default function RevenueTrendChart({ points, loading = false }: RevenueTr
           <div className="mt-5 flex h-48 items-end gap-2 sm:gap-3">
             {rows.map((row) => (
               <div key={row.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-                <div className="flex h-36 w-full items-end justify-center gap-1">
-                  <div
-                    className="w-1/2 max-w-7 rounded-t-md bg-secondary transition-all"
-                    style={{ height: `${Math.max(row.income > 0 ? 4 : 0, (row.income / max) * 100)}%` }}
-                    title={`${dayLabel(row.date)} masuk ${money(row.income)}`}
-                    aria-label={`${dayLabel(row.date)} masuk ${money(row.income)}`}
-                  />
-                  <div
-                    className="w-1/2 max-w-7 rounded-t-md bg-tertiary transition-all"
-                    style={{ height: `${Math.max(row.expense > 0 ? 4 : 0, (row.expense / max) * 100)}%` }}
-                    title={`${dayLabel(row.date)} keluar ${money(row.expense)}`}
-                    aria-label={`${dayLabel(row.date)} keluar ${money(row.expense)}`}
-                  />
+                <div className="flex h-36 w-full items-end justify-center gap-[2px]">
+                  {SERIES.map((series) => (
+                    <div
+                      key={series.key}
+                      className="w-1/4 max-w-4 rounded-t-sm transition-all"
+                      style={{
+                        height: `${Math.max(
+                          row[series.key] > 0 ? 4 : 0,
+                          (row[series.key] / max) * 100
+                        )}%`,
+                        backgroundColor: series.color,
+                      }}
+                      title={`${dayLabel(row.date)} ${series.label} ${money(row[series.key])}`}
+                      aria-label={`${dayLabel(row.date)} ${series.label} ${money(row[series.key])}`}
+                    />
+                  ))}
                 </div>
                 <span className="w-full truncate text-center text-[10px] font-semibold text-on-surface-variant">
                   {dayLabel(row.date)}
@@ -94,35 +119,49 @@ export default function RevenueTrendChart({ points, loading = false }: RevenueTr
             ))}
           </div>
 
-          <div className="mt-4 grid gap-2 border-t border-outline-variant pt-3 text-[11px] sm:grid-cols-3">
-            <p className="text-on-surface-variant">
-              Masuk <strong className="block font-mono text-xs text-on-surface">{money(totalIncome)}</strong>
-            </p>
-            <p className="text-on-surface-variant">
-              Keluar <strong className="block font-mono text-xs text-on-surface">{money(totalExpense)}</strong>
-            </p>
-            <p className="text-on-surface-variant">
-              Selisih <strong className="block font-mono text-xs text-on-surface">{money(totalIncome - totalExpense)}</strong>
-            </p>
+          <div className="mt-4 grid gap-3 border-t border-outline-variant pt-3 text-[11px] sm:grid-cols-2">
+            {ledgers.map((ledger) => (
+              <div key={ledger.label} className="rounded-xl bg-surface-container/60 p-3">
+                <p className={`font-bold ${ledger.tone}`}>{ledger.label}</p>
+                <p className="mt-1 text-on-surface-variant">
+                  Masuk{' '}
+                  <strong className="block font-mono text-xs text-on-surface">
+                    {money(ledger.income)}
+                  </strong>
+                </p>
+                <p className="mt-1 text-on-surface-variant">
+                  Keluar{' '}
+                  <strong className="block font-mono text-xs text-on-surface">
+                    {money(ledger.expense)}
+                  </strong>
+                </p>
+                <p className="mt-1 text-on-surface-variant">
+                  Selisih{' '}
+                  <strong className="block font-mono text-xs text-on-surface">
+                    {money(ledger.income - ledger.expense)}
+                  </strong>
+                </p>
+              </div>
+            ))}
           </div>
 
           <table className="sr-only">
-            <caption>Tren arus kas tujuh hari terakhir</caption>
+            <caption>Tren arus kas tujuh hari terakhir per buku kas</caption>
             <thead>
               <tr>
                 <th>Tanggal</th>
-                <th>Masuk</th>
-                <th>Keluar</th>
-                <th>Selisih</th>
+                {SERIES.map((series) => (
+                  <th key={series.key}>{series.label}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.date}>
                   <td>{row.date}</td>
-                  <td>{row.income}</td>
-                  <td>{row.expense}</td>
-                  <td>{row.net}</td>
+                  {SERIES.map((series) => (
+                    <td key={series.key}>{row[series.key]}</td>
+                  ))}
                 </tr>
               ))}
             </tbody>
