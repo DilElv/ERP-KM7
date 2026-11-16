@@ -64,6 +64,7 @@ export interface CreateExpenseInput {
   aktorId?: string;
   aktorName?: string;
   bukti?: string;
+  reportKey?: string;
 }
 
 export async function createExpense(input: CreateExpenseInput): Promise<ExpenseRecord> {
@@ -78,6 +79,7 @@ export async function createExpense(input: CreateExpenseInput): Promise<ExpenseR
       actorId: input.aktorId ?? null,
       actorName: input.aktorName ?? null,
       proofUrl: input.bukti ?? null,
+      reportKey: input.reportKey,
       expenseDate: toDbDate(input.tanggal ?? todayISO()),
     },
   });
@@ -143,4 +145,3 @@ export async function updateExpense(
   });
   return mapExpense(updated);
 }
-

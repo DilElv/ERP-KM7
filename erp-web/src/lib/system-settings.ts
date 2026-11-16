@@ -14,6 +14,30 @@ export const SETTING_AI_ENABLED = 'ai_enabled';
 export const SETTING_AI_DAILY_LIMIT_PER_PHONE = 'ai_daily_limit_per_phone';
 export const SETTING_AI_PRIMARY_MODEL = 'ai_primary_model';
 export const SETTING_AI_FALLBACK_MODEL = 'ai_fallback_model';
+export const SETTING_CASH_CLOSE_DAY = 'cash_close_day';
+export const SETTING_CASH_CLOSE_HOUR = 'cash_close_hour';
+export const SETTING_CASH_CLOSE_MINUTE = 'cash_close_minute';
+
+export interface CashCloseSettings {
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+export async function getCashCloseSettings(): Promise<CashCloseSettings> {
+  const [day, hour, minute] = await Promise.all([
+    readCashCloseNumber(SETTING_CASH_CLOSE_DAY, 28, 1, 28),
+    readCashCloseNumber(SETTING_CASH_CLOSE_HOUR, 23, 0, 23),
+    readCashCloseNumber(SETTING_CASH_CLOSE_MINUTE, 59, 0, 59),
+  ]);
+  return { day, hour, minute };
+}
+
+async function readCashCloseNumber(key: string, fallback: number, min: number, max: number): Promise<number> {
+  const raw = await readString(key, String(fallback));
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
+}
 
 export const DEFAULT_AI_PRIMARY_MODEL =
   process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
@@ -121,4 +145,3 @@ export async function setAiSetting(
 ): Promise<void> {
   await setSettingValue(key, String(value));
 }
-

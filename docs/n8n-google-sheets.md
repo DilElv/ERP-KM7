@@ -14,6 +14,33 @@ otomatis tercatat di spreadsheet.
 
 KM7 mengirim `POST` (JSON) ke webhook n8n Anda:
 
+Untuk webhook `SHEETS_SYNC`, payload juga membawa `summaries[]` per tanggal dan buku kas. Workflow produksi menulis ringkasan di tab buku kas masing-masing (`Kas Lapangan` atau `Kas Parkir`) dengan `JENIS=RINGKASAN` dan ID `SUMMARY:<ledgerId>:<date>`. Gunakan upsert berdasarkan `ID` agar laporan sementara diperbarui dan diganti snapshot final saat tutup buku. Baris transaksi juga memakai upsert berdasarkan ID transaksi untuk mencegah duplikasi saat retry.
+
+Kolom tambahan setelah sembilan kolom transaksi: `PENDAPATAN`, `PENGELUARAN`, `PENDAPATAN_BERSIH`, `TRANSFER_MASUK`, `TRANSFER_KELUAR`, `SALDO_AKHIR`, `DITUTUP_PADA`. Pendapatan bersih selalu pendapatan dikurangi pengeluaran; transfer dicatat terpisah. Filter `JENIS` ketika menjumlahkan transaksi agar baris ringkasan tidak ikut terhitung.
+
+Skrip `erp-web/scripts/update-n8n-cash-workflow.mjs` memperbarui export workflow produksi yang sudah ada tanpa mengganti referensi kredensial. Backup workflow dan pastikan header kolom tersedia sebelum import dan aktivasi.
+
+```json
+{
+  "event": "SHEETS_SYNC",
+  "summaries": [{
+    "date": "2026-11-16",
+    "ledgerId": "KAS_LAPANGAN",
+    "sheetTab": "Kas Lapangan",
+    "status": "SEMENTARA",
+    "income": 1760000,
+    "expense": 250000,
+    "netIncome": 1510000,
+    "transferIn": 0,
+    "transferOut": 0,
+    "closingBalance": null,
+    "closedAt": null
+  }]
+}
+```
+
+Saat admin menutup buku, event `CASH_LEDGER_SUMMARY` dikirim ke webhook buku kas yang sama dengan `status: "FINAL"`, nilai pendapatan/pengeluaran snapshot, `netIncome`, saldo akhir, dan waktu tutup. Node n8n harus meng-upsert ringkasan berdasarkan tanggal+buku kas. Jika webhook produksi belum melakukan upsert ini, deploy ERP saja belum membuat tab ringkasan otomatis; workflow tersebut perlu memakai mapping ini.
+
 **A. Booking lunas**
 
 ```json

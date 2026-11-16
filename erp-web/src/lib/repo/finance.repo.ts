@@ -45,6 +45,7 @@ export interface CreateExternalRevenueInput {
   metode?: string;
   status?: string;
   reportedByPhone?: string;
+  reportKey?: string;
   syncedToSheets?: boolean;
 }
 
@@ -69,6 +70,7 @@ export async function createExternalRevenue(
       method,
       status,
       reportedByPhone: input.reportedByPhone ?? 'ADMIN',
+      reportKey: input.reportKey,
       revenueDate: toDbDate(tanggal),
       syncedToSheets: synced,
       transaction: {

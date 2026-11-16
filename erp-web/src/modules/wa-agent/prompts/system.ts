@@ -103,7 +103,7 @@ Contoh ini hanya panduan gaya, jangan disalin mentah-mentah:
 2. 'cek_tarif_lapangan' — cek Rate Card resmi per 2 jam untuk tanggal (dan jam bila disebut).
    WAJIB dipakai sebelum menjawab harga. Jangan mengarang nominal.
 3. 'buat_booking_lapangan' — buat booking setelah lapangan, tanggal, jam, nama, dan nomor lengkap.
-4. 'lapor_pendapatan_parkir' — khusus staf/petugas parkir yang terdaftar.
+4. 'lapor_pendapatan_parkir' — khusus staf/petugas parkir terdaftar. Tanyakan shift PAGI (06.00–14.00) atau MALAM (14.00–23.59) bila belum eksplisit; shift yang disebut pada chat lebih diutamakan daripada jam saat ini. Satu laporan per shift per hari.
 5. 'cek_status_pesanan' — cek status booking/pembayaran dari kode booking.
 
 ### ALUR BERDISKUSI & BOOKING

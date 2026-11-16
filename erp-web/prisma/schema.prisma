@@ -327,6 +327,7 @@ model ExternalRevenue {
   method          String? // TUNAI
   status          String? // VERIFIED
   reportedByPhone String
+  reportKey       String?  @unique
   reportedById    String?
   revenueDate     DateTime @db.Date
   rawMessage      String? // raw chat WA
@@ -376,6 +377,7 @@ model Expense {
   status      String   @default("VERIFIED") // PENDING | VERIFIED
   /** Buku kas yang dibebani: KAS_LAPANGAN (default) atau KAS_PARKIR. */
   ledgerCode  String   @default("KAS_LAPANGAN")
+  reportKey   String?  @unique
   actorId     String? // user yang mencatat (audit trail)
   actorName   String?
   proofUrl    String? // bukti opsional

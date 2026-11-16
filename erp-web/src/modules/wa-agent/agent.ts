@@ -140,6 +140,12 @@ async function runRuleBased(
 export async function processWhatsAppMessage(
   payload: WhatsAppMessagePayload
 ): Promise<AgentProcessResult> {
+  const lastAssistant = payload.history?.filter((message) => message.role === 'assistant').at(-1)?.content ?? '';
+  const cashClarification = /laporan pendapatan ini dp atau pelunasan|sebutkan nama tim|sebutkan nominal laporan|shift pagi.*06/i.test(lastAssistant);
+  if (cashClarification || /(parkir|kas|pengeluaran|pendapatan|pelunasan|setoran|\btim\s+[a-z0-9-]+\b.*\bdp\b|\bdp\b.*\btim\s+[a-z0-9-]+\b)/i.test(payload.messageText)) {
+    return runRuleBased(payload, 'FINANCE_FLOW');
+  }
+
   const tools = {
     cek_slot_lapangan: cekSlotLapanganTool,
     cek_tarif_lapangan: cekTarifLapanganTool,

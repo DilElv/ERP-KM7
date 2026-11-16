@@ -15,7 +15,9 @@ import { bookingService } from '../booking/booking.service';
 import { getBookingByCode } from '@/lib/repo/booking.repo';
 import { pricingService } from '../pricing/pricing';
 import { createExternalRevenue } from '@/lib/repo/finance.repo';
-import { n8nAutomationService } from '../automation/n8n.service';
+import { createExpense } from '@/lib/repo/expense.repo';
+import { syncCashLedgerSummary, syncPendingSheets } from '@/modules/automation/sheets-sync.service';
+import { Prisma } from '@prisma/client';
 import { isFinanceReporter, normalizePhone } from './finance-auth';
 import { todayISO } from '@/lib/date';
 import { formatDateID, resolveNaturalDate } from './date-parse';
@@ -76,13 +78,79 @@ function parseHours(text: string): { startHour?: number; endHour?: number } {
 }
 
 function parseParkingAmount(text: string): number {
-  const match = text.match(/(\d+[\d.,]*)\s*(rb|ribu|k|jt|juta)?/i);
+  return parseCashAmount(text);
+}
+
+function parseCashAmount(text: string): number {
+  const normalized = text.replace(/\bKM7-[A-Z0-9-]+\b/gi, '').replace(/\b(?:tim|team)\s+[a-z0-9-]+\b/gi, '');
+  const explicit = normalized.match(/\b(?:rp|idr)\s*(\d[\d.,]*)\s*(rb|ribu|k|jt|juta)?/i);
+  const match = explicit ?? normalized.match(/(\d[\d.,]*)\s*(rb|ribu|k|jt|juta)\b/i) ?? normalized.match(/\b(\d[\d.,]*)\b/);
   if (!match) return 0;
-  let raw = match[1].replace(/[.,]/g, '');
   const unit = (match[2] || '').toLowerCase();
-  if (unit === 'jt' || unit === 'juta') raw += '000000';
-  else if (unit === 'rb' || unit === 'ribu' || unit === 'k') raw += '000';
-  return parseInt(raw, 10) || 0;
+  let amount = Number(unit ? match[1].replace(',', '.') : match[1].replace(/[.,]/g, ''));
+  if (['rb', 'ribu', 'k'].includes(unit)) amount *= 1_000;
+  if (['jt', 'juta'].includes(unit)) amount *= 1_000_000;
+  return Number.isSafeInteger(amount) ? amount : 0;
+}
+
+function parseFieldTeam(text: string): string | null {
+  const match = text.match(/\b(?:tim|team)\s*([a-z0-9-]{1,20})\b/i);
+  return match?.[1]?.toUpperCase() ?? null;
+}
+
+async function handleFieldCashReport(text: string, fromPhone: string) {
+  const lower = text.toLowerCase();
+  const amount = parseCashAmount(text);
+  if (amount <= 0) return 'Sebutkan nominal laporan, misalnya: pendapatan tim A DP Rp300.000.';
+  const phone = normalizePhone(fromPhone);
+  if (!(await isFinanceReporter(phone))) return `Maaf, nomor ${phone} belum terdaftar sebagai petugas pelapor kas KM7.`;
+  const isParking = /parkir/.test(lower);
+  const parkingShift = isParking ? resolveParkingShift(text) : null;
+  if (isParking && !parkingShift) return 'Pengeluaran parkir ini untuk shift pagi (06.00–14.00) atau malam (14.00–23.59)?';
+  const team = parseFieldTeam(text) ?? (isParking ? parkingShift : null);
+  if (!team) return 'Sebutkan nama tim agar laporan tidak tercampur, misalnya Tim A.';
+  const date = todayISO();
+  if (/pengeluaran|belanja|biaya keluar/.test(lower)) {
+    try {
+      const record = await createExpense({
+        kategori: 'OPERASIONAL', deskripsi: `Kas ${/parkir/.test(lower) ? 'parkir' : 'lapangan'} Tim ${team} · ${text.slice(0, 160)}`,
+        nominal: amount, ledgerCode: /parkir/.test(lower) ? 'KAS_PARKIR' : 'KAS_LAPANGAN', aktorName: phone,
+        reportKey: `${/parkir/.test(lower) ? 'PARKING' : 'FIELD'}:${date}:${team}:EXPENSE`,
+      });
+      void syncPendingSheets(100).catch(() => undefined);
+      const ledgerId = /parkir/.test(lower) ? 'KAS_PARKIR' : 'KAS_LAPANGAN';
+      void syncCashLedgerSummary(date, ledgerId).catch(() => undefined);
+      return `Pengeluaran kas ${/parkir/.test(lower) ? 'parkir' : 'lapangan'} Tim ${team} ${rupiah(record.nominal)} sudah dicatat sebagai laporan sementara.`;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return `Laporan pengeluaran Tim ${team} hari ini sudah dimasukkan.`;
+      throw error;
+    }
+  }
+
+  const stage = /pelunasan|lunas/.test(lower) ? 'PELUNASAN' : /\bdp\b|down.?payment/.test(lower) ? 'DP' : null;
+  if (!stage) return 'Laporan pendapatan ini DP atau pelunasan? Contoh: pendapatan Tim A DP Rp300.000.';
+  const bookingCode = text.match(/\bKM7-[A-Z0-9-]+/i)?.[0]?.toUpperCase();
+  if (bookingCode) {
+    const booking = await getBookingByCode(bookingCode);
+    if (!booking) return `Kode booking ${bookingCode} tidak ditemukan. Periksa kode booking terlebih dahulu.`;
+    return `Pembayaran booking ${bookingCode} dicatat melalui verifikasi DP/pelunasan di ERP. Laporan kas terpisah ditolak agar pembayaran tidak terhitung dua kali.`;
+  }
+  if (/\bbooking\b|reservasi/i.test(text)) {
+    return 'Pembayaran booking dicatat otomatis setelah verifikasi DP/pelunasan di ERP. Gunakan kode booking pada menu pembayaran agar tidak tercatat dua kali.';
+  }
+  try {
+    const record = await createExternalRevenue({
+      kategori: `FIELD_${stage}`, deskripsi: `Pendapatan lapangan Tim ${team} ${stage}`,
+      nominal: amount, tanggal: date, sumber: 'WHATSAPP_AI', metode: 'TUNAI',
+      status: 'VERIFIED', reportedByPhone: phone, reportKey: `FIELD:${date}:${team}:${stage}`,
+    });
+    void syncPendingSheets(100).catch(() => undefined);
+    void syncCashLedgerSummary(date, 'KAS_LAPANGAN').catch(() => undefined);
+    return `${stage === 'DP' ? 'DP' : 'Pelunasan'} pendapatan Tim ${team} ${rupiah(record.nominal)} sudah dicatat sebagai laporan sementara.`;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return `${stage === 'DP' ? 'DP' : 'Pelunasan'} pendapatan Tim ${team} sudah dimasukkan; laporan kedua ditolak.`;
+    throw error;
+  }
 }
 
 /** Format daftar slot supaya mudah dibaca di chat. */
@@ -101,34 +169,48 @@ function dayTypeLabel(dayType: 'MONDAY' | 'WEEKDAY' | 'WEEKEND_HOLIDAY'): string
   return 'weekday';
 }
 
+function resolveParkingShift(text: string): 'PAGI' | 'MALAM' | null {
+  const lower = text.toLowerCase();
+  if (/\b(pagi|siang)\b/.test(lower)) return 'PAGI';
+  if (/\b(malam|malem|sore)\b/.test(lower)) return 'MALAM';
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  if (hour >= 6 && hour < 14) return 'PAGI';
+  if (hour >= 14 && hour < 24) return 'MALAM';
+  return null;
+}
+
 async function handleParking(text: string, fromPhone: string) {
   const nominal = parseParkingAmount(text);
   if (nominal <= 0) return null;
+  const shift = resolveParkingShift(text);
+  if (!shift) return 'Laporan ini untuk parkir shift pagi (06.00–14.00) atau malam (14.00–23.59), Kak?';
   const phone = normalizePhone(fromPhone);
   if (!(await isFinanceReporter(phone))) {
     return `Maaf Kak, nomor ${phone} belum terdaftar sebagai staf keuangan KM7. Silakan hubungi admin untuk mendapatkan akses pencatatan parkir.`;
   }
-  const record = await createExternalRevenue({
+  const tanggal = todayISO();
+  let record;
+  try {
+    record = await createExternalRevenue({
     kategori: 'PARKING',
-    deskripsi: 'Laporan parkir via WhatsApp',
+    deskripsi: `Parkir ${shift} · Laporan via WhatsApp`,
     nominal,
+    tanggal,
+    reportKey: `PARKING:${tanggal}:${shift}`,
     sumber: 'WHATSAPP_AI',
     metode: 'TUNAI',
     status: 'VERIFIED',
     reportedByPhone: phone,
   });
-  await n8nAutomationService.notifyExternalRevenue({
-    transactionId: record.id,
-    type: 'PARKING',
-    amount: record.nominal,
-    description: record.deskripsi,
-    reportedByPhone: phone,
-    reportedAt: new Date().toISOString(),
-    ledgerId: 'KAS_PARKIR',
-    cashLedger: 'KAS_PARKIR',
-    sheetTab: 'Kas Parkir',
-  });
-  return `Siap Kak, setoran parkir ${rupiah(record.nominal)} sudah saya catat di ERP KM7. Terima kasih ya! 🚗`;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return `Laporan pendapatan tim parkir shift ${shift.toLowerCase()} sudah dimasukkan. Tidak perlu dilaporkan ulang, Kak.`;
+    }
+    throw error;
+  }
+  void syncPendingSheets(100).catch(() => undefined);
+  void syncCashLedgerSummary(tanggal, 'KAS_PARKIR').catch(() => undefined);
+  return `Siap Kak, setoran parkir shift ${shift.toLowerCase()} ${rupiah(record.nominal)} sudah dicatat di ERP KM7. Terima kasih ya! 🚗`;
 }
 
 async function handleStatus(text: string) {
@@ -373,9 +455,28 @@ export async function runFallbackAgent(
   const currentHours = parseHours(text);
   let contextHour = currentHours.startHour ?? ctx.startHour;
 
-  if (/parkir/.test(lower)) {
-    const reply = await handleParking(text, fromPhone);
+  const lastAssistantReply = history.filter((message) => message.role === 'assistant').at(-1)?.content ?? '';
+  const pendingParkingReport = /shift pagi|sebutkan nominal/i.test(lastAssistantReply)
+    ? history.slice().reverse().find((message) => message.role === 'user' && /parkir/i.test(message.content))
+    : undefined;
+  const parkingContinuation = pendingParkingReport && /^(pagi|siang|malam|malem|sore|rp\s*\d|\d)/i.test(lower);
+  const parkingText = parkingContinuation ? `${pendingParkingReport.content} ${text}` : text;
+  if (/parkir/i.test(parkingText) && /pengeluaran|belanja|biaya keluar/i.test(parkingText)) {
+    const reply = await handleFieldCashReport(parkingText, fromPhone);
+    return { replyText: reply, toolCalls: ['lapor_pengeluaran_parkir'] };
+  }
+  if (/parkir/.test(lower) || parkingContinuation) {
+    const reply = await handleParking(parkingText, fromPhone);
     if (reply) return { replyText: reply, toolCalls: ['lapor_pendapatan_parkir'] };
+  }
+
+  const pendingFieldReport = history.slice().reverse().find((message) => message.role === 'user' && /(?:kas\s+lapangan|pendapatan\s+tim|pengeluaran\s+tim|lapor\s+(?:kas|pendapatan|pengeluaran))/i.test(message.content));
+  const fieldCashIntent = /(?:kas\s+lapangan|pendapatan\s+tim|pengeluaran\s+tim|tim\s+[a-z0-9-]+.*(?:\bdp\b|pelunasan|lunas|pengeluaran))/i.test(text);
+  const pendingCashClarification = /laporan pendapatan ini dp atau pelunasan|sebutkan nama tim|sebutkan nominal laporan|laporan kas lapangan/i.test(lastAssistantReply);
+  if (fieldCashIntent || (pendingFieldReport && pendingCashClarification && (/^(dp|pelunasan|lunas|pengeluaran|belanja)\b/i.test(lower) || parseCashAmount(text) > 0 || parseFieldTeam(text)))) {
+    const reportText = fieldCashIntent ? text : `${pendingFieldReport?.content ?? ''} ${text}`;
+    const reply = await handleFieldCashReport(reportText, fromPhone);
+    return { replyText: reply, toolCalls: ['lapor_kas_lapangan'] };
   }
 
   const status = await handleStatus(text);

@@ -88,6 +88,8 @@ export default function FinanceOpsPanel({ selectedDate }: { selectedDate: string
   });
   const [closingDate, setClosingDate] = useState(selectedDate || today());
   const [closingNote, setClosingNote] = useState('');
+  const [closeSchedule, setCloseSchedule] = useState({ day: 28, hour: 23, minute: 59 });
+  const [scheduleNotice, setScheduleNotice] = useState('');
   const expenseInput = useRef<HTMLInputElement | null>(null);
   const transactionInput = useRef<HTMLInputElement | null>(null);
 
@@ -124,6 +126,23 @@ export default function FinanceOpsPanel({ selectedDate }: { selectedDate: string
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    fetch('/api/v1/admin/finance/closing-settings', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => { if (data.success) setCloseSchedule(data.settings); })
+      .catch(() => undefined);
+  }, []);
+
+  const saveCloseSchedule = async () => {
+    const res = await fetch('/api/v1/admin/finance/closing-settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(closeSchedule),
+    });
+    const data = await res.json();
+    setScheduleNotice(data.message ?? '');
+  };
 
   useEffect(() => {
     setTransferForm((prev) => ({ ...prev, transferDate: selectedDate || today() }));
@@ -356,6 +375,16 @@ export default function FinanceOpsPanel({ selectedDate }: { selectedDate: string
 
         <div className="rounded-2xl border border-outline-variant/20 bg-white p-4 sm:p-5">
           <h3 className="text-sm font-bold text-on-surface">Tutup Buku Harian</h3>
+          <p className="mt-1 text-[11px] text-on-surface-variant">Laporan berjalan berstatus sementara; tutup buku mengunci snapshot masing-masing kas.</p>
+          <div className="mt-3 rounded-lg bg-surface-container-low p-3">
+            <p className="text-xs font-bold text-on-surface">Jadwal tutup otomatis bulanan (WIB)</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <label className="text-[11px]">Tanggal <input aria-label="Tanggal tutup buku bulanan" type="number" min={1} max={28} value={closeSchedule.day} onChange={e => setCloseSchedule(s => ({ ...s, day: Number(e.target.value) }))} className="ml-1 w-16 rounded border px-2 py-1" /></label>
+              <label className="text-[11px]">Jam <input aria-label="Jam tutup buku bulanan" type="time" value={`${String(closeSchedule.hour).padStart(2, '0')}:${String(closeSchedule.minute).padStart(2, '0')}`} onChange={e => { const [hour, minute] = e.target.value.split(':').map(Number); setCloseSchedule(s => ({ ...s, hour, minute })); }} className="ml-1 rounded border px-2 py-1" /></label>
+              <button onClick={() => void saveCloseSchedule()} className="rounded-lg bg-secondary-container px-3 py-2 text-xs font-bold text-on-secondary-container">Simpan jadwal</button>
+              {scheduleNotice && <span role="status" className="text-[11px] text-on-surface-variant">{scheduleNotice}</span>}
+            </div>
+          </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input type="date" value={closingDate} onChange={(e) => setClosingDate(e.target.value)} className="rounded-lg border border-outline-variant/40 bg-white px-3 py-2 text-xs" />
             <input placeholder="Catatan (opsional)" value={closingNote} onChange={(e) => setClosingNote(e.target.value)} className="rounded-lg border border-outline-variant/40 bg-white px-3 py-2 text-xs" />

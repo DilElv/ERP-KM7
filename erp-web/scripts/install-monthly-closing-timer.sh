@@ -25,10 +25,10 @@ EOF
 
 cat >/etc/systemd/system/km7-erp-monthly-closing.timer <<'EOF'
 [Unit]
-Description=Close KM7 Kas Lapangan and Kas Parkir on the 28th at 23:59 WIB
+Description=Check KM7 cash closing schedule from admin settings
 
 [Timer]
-OnCalendar=*-*-28 23:59:00 Asia/Jakarta
+OnCalendar=*-*-* *:*:00 Asia/Jakarta
 Persistent=true
 AccuracySec=1s
 

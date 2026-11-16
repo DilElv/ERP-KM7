@@ -2,8 +2,10 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { bookingService } from '../../booking/booking.service';
 import { createExternalRevenue } from '@/lib/repo/finance.repo';
+import { Prisma } from '@prisma/client';
+import { todayISO } from '@/lib/date';
 import { getBookingByCode } from '@/lib/repo/booking.repo';
-import { n8nAutomationService } from '../../automation/n8n.service';
+import { syncPendingSheets } from '../../automation/sheets-sync.service';
 import { isFinanceReporter, normalizePhone } from '../finance-auth';
 import { pricingService } from '../../pricing/pricing';
 import { formatDateID } from '../date-parse';
@@ -136,12 +138,13 @@ export const buatBookingLapanganTool = tool({
 export function createLaporPendapatanParkirTool(fromPhone: string) {
   return tool({
     description:
-      'Mencatat setoran pendapatan tiket parkir offline dari petugas parkir ke dalam sistem ERP.',
+      'Mencatat pendapatan parkir offline. Wajib pastikan shift PAGI (06:00-14:00) atau MALAM (14:00-23:59); bila belum jelas, tanyakan dulu. Per shift dan tanggal hanya satu laporan.',
     parameters: z.object({
       nominal: z.number().positive().describe('Jumlah uang tunai pendapatan parkir, contoh: 150000'),
       deskripsi: z.string().describe('Keterangan shift atau waktu, contoh: "Parkir Shift Pagi"'),
+      shift: z.enum(['PAGI', 'MALAM']).describe('Shift parkir: PAGI 06:00-14:00 atau MALAM 14:00-23:59 WIB'),
     }),
-    execute: async ({ nominal, deskripsi }) => {
+    execute: async ({ nominal, deskripsi, shift }) => {
       const cleanPhone = normalizePhone(fromPhone);
 
       if (!(await isFinanceReporter(cleanPhone))) {
@@ -151,28 +154,30 @@ export function createLaporPendapatanParkirTool(fromPhone: string) {
         };
       }
 
-      const record = await createExternalRevenue({
+      const tanggal = todayISO();
+      const reportKey = `PARKING:${tanggal}:${shift}`;
+      let record;
+      try {
+        record = await createExternalRevenue({
         kategori: 'PARKING',
-        deskripsi,
+        deskripsi: `Parkir ${shift} · ${deskripsi}`,
         nominal: Math.round(nominal),
+        tanggal,
+        reportKey,
         sumber: 'WHATSAPP_AI',
         metode: 'TUNAI',
         status: 'VERIFIED',
         reportedByPhone: cleanPhone,
       });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          return { sukses: false, duplikat: true, pesan: `Laporan pendapatan parkir shift ${shift.toLowerCase()} tanggal ${tanggal} sudah dimasukkan. Laporan hanya dapat dikirim satu kali.` };
+        }
+        throw error;
+      }
 
       // Sinkronisasi n8n (tidak menggagalkan pencatatan bila webhook mati).
-      const sync = await n8nAutomationService.notifyExternalRevenue({
-        transactionId: record.id,
-        type: 'PARKING',
-        amount: record.nominal,
-        description: record.deskripsi,
-        reportedByPhone: cleanPhone,
-        reportedAt: new Date().toISOString(),
-        ledgerId: 'KAS_PARKIR',
-        cashLedger: 'KAS_PARKIR',
-        sheetTab: 'Kas Parkir',
-      });
+      const sync = await syncPendingSheets(100);
 
       return {
         sukses: true,
@@ -181,7 +186,7 @@ export function createLaporPendapatanParkirTool(fromPhone: string) {
         nominal: record.nominal,
         deskripsi: record.deskripsi,
         waktu_catat: new Date().toISOString(),
-        sinkronisasi: sync.status,
+        sinkronisasi: sync.mode,
         pesan: `Berhasil mencatat pendapatan parkir sebesar Rp ${record.nominal.toLocaleString(
           'id-ID'
         )} (${record.deskripsi}) ke dashboard ERP.`,

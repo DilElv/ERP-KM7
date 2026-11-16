@@ -14,12 +14,48 @@ import { prisma } from '@/lib/prisma';
 import { isSheetsSyncEnabled } from '@/lib/system-settings';
 import {
   getPendingSheetSync,
+  getCashLedgerSummary,
   markSheetSynced,
   type CashLedgerCode,
   type SheetSyncRow,
 } from '@/lib/repo/finance.repo';
 
 const TIMEOUT_MS = 15_000;
+
+export async function syncCashLedgerSummary(date: string, ledgerId: CashLedgerCode) {
+  if (!(await isSheetsSyncEnabled())) return { success: false, message: 'Sinkronisasi Sheets nonaktif.' };
+  const url = webhookFor(ledgerId);
+  if (!url) return { success: false, message: `Webhook ${ledgerId} belum dikonfigurasi.` };
+  const summary = (await getCashLedgerSummary(date, date)).find((row) => row.ledgerId === ledgerId);
+  if (!summary) return { success: false, message: 'Ringkasan kas tidak ditemukan.' };
+  const closing = await prisma.cashLedgerClosing.findUnique({
+    where: { ledgerId_closingDate: { ledgerId, closingDate: new Date(`${date}T00:00:00.000Z`) } },
+  });
+  const report = {
+    date,
+    ledgerId,
+    sheetTab: summary.sheetTab,
+    status: closing ? 'FINAL' : 'SEMENTARA',
+    income: closing?.totalIncome ?? summary.income,
+    expense: closing?.totalExpense ?? summary.expense,
+    netIncome: (closing?.totalIncome ?? summary.income) - (closing?.totalExpense ?? summary.expense),
+    transferIn: closing?.totalTransferIn ?? summary.transferIn,
+    transferOut: closing?.totalTransferOut ?? summary.transferOut,
+    closingBalance: closing?.closingBalance ?? null,
+    closedAt: closing?.createdAt.toISOString() ?? null,
+  };
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'CASH_LEDGER_SUMMARY', summary: report, timestamp: new Date().toISOString() }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    return { success: response.ok, message: response.ok ? 'Ringkasan Sheets diperbarui.' : `Webhook menolak (HTTP ${response.status}).` };
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : 'Gagal menghubungi webhook.' };
+  }
+}
 
 export interface SheetsSyncResult {
   success: boolean;
@@ -135,6 +171,20 @@ export async function syncPendingSheets(limit = 200): Promise<SheetsSyncResult> 
         body: JSON.stringify({
           event: 'SHEETS_SYNC',
           rows: sheetRows,
+          summaries: await Promise.all([...new Set(group.map((row) => row.tanggal))].map(async (date) => {
+            const summary = (await getCashLedgerSummary(date, date)).find((row) => row.ledgerId === ledgerId);
+            const closing = await prisma.cashLedgerClosing.findUnique({ where: { ledgerId_closingDate: { ledgerId, closingDate: new Date(`${date}T00:00:00.000Z`) } } });
+            return summary ? {
+              date, ledgerId, sheetTab, status: closing ? 'FINAL' : 'SEMENTARA',
+              income: closing?.totalIncome ?? summary.income,
+              expense: closing?.totalExpense ?? summary.expense,
+              netIncome: (closing?.totalIncome ?? summary.income) - (closing?.totalExpense ?? summary.expense),
+              transferIn: closing?.totalTransferIn ?? summary.transferIn,
+              transferOut: closing?.totalTransferOut ?? summary.transferOut,
+              closingBalance: closing?.closingBalance ?? null,
+              closedAt: closing?.createdAt.toISOString() ?? null,
+            } : null;
+          })).then((items) => items.filter(Boolean)),
           ledgers: ledgers.filter((entry) => entry.ledger_id === ledgerId),
           timestamp: new Date().toISOString(),
         }),

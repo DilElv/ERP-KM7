@@ -8,6 +8,7 @@ import {
   reopenLedgerDay,
   type CashLedgerCode,
 } from '@/lib/repo/finance.repo';
+import { syncCashLedgerSummary } from '@/modules/automation/sheets-sync.service';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const asLedger = (value: unknown): CashLedgerCode =>
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
       actorId: actor.id ?? undefined,
       actorName: actor.name,
     });
+    const sheetSync = await syncCashLedgerSummary(date, ledgerId);
     await recordAudit({
       action: 'LEDGER_CLOSE',
       entity: 'cash_ledger_closing',
@@ -64,7 +66,7 @@ export async function POST(req: Request) {
       ip: clientIp(req),
       metadata: { ledgerId, date, closingBalance: row.closingBalance },
     });
-    return NextResponse.json({ success: true, row, message: 'Tutup buku berhasil. Saldo akhir tercatat.' }, { status: 201 });
+    return NextResponse.json({ success: true, row, sheetSync, message: 'Tutup buku berhasil. Saldo akhir tercatat.' }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 400 });
   }
@@ -84,6 +86,7 @@ export async function DELETE(req: Request) {
   try {
     const ok = await reopenLedgerDay(ledgerId, date);
     if (!ok) return NextResponse.json({ success: false, message: 'Tutup buku tidak ditemukan.' }, { status: 404 });
+    const sheetSync = await syncCashLedgerSummary(date, ledgerId);
     const actor = await getActor(req);
     await recordAudit({
       action: 'LEDGER_REOPEN',
@@ -94,7 +97,7 @@ export async function DELETE(req: Request) {
       ip: clientIp(req),
       metadata: { ledgerId, date },
     });
-    return NextResponse.json({ success: true, message: 'Tutup buku dibuka kembali.' });
+    return NextResponse.json({ success: true, sheetSync, message: 'Tutup buku dibuka kembali.' });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

@@ -379,7 +379,8 @@ export default function CmsVisualEditor() {
       </details>
     </Card>
 
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(420px,0.9fr)_minmax(560px,1.1fr)] xl:items-start">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-1 2xl:grid-cols-[200px_minmax(0,1fr)]">
       <Card className="min-w-0 p-3 md:sticky md:top-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-ink">Struktur Halaman</h3>
@@ -422,8 +423,9 @@ export default function CmsVisualEditor() {
         </div>
         {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
       </Card>
+      </div>
 
-      <Card className={`min-w-0 overflow-hidden bg-white lg:col-span-2 ${previewExpanded ? 'fixed inset-3 z-[120] flex flex-col shadow-2xl ring-1 ring-black/10' : ''}`}>
+      <Card className={`min-w-0 overflow-hidden bg-white xl:sticky xl:top-3 ${previewExpanded ? 'fixed inset-3 z-[120] flex flex-col shadow-2xl ring-1 ring-black/10' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
           <div>
             <p className="text-sm font-extrabold text-ink">Live Preview</p>
