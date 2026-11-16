@@ -58,13 +58,15 @@ function Fields({
   value,
   onChange,
   onPickAsset,
+  onUploadingChange,
 }: {
   value: Record<string, unknown>;
   onChange: (key: string, value: string | number) => void;
   onPickAsset?: (key: string, asset: CmsMediaAsset) => void;
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
-  return <div className="grid min-w-0 gap-3">{Object.entries(value).filter(([key, val]) => typeof val === 'string' && key !== 'id').map(([key, val]) => <Field key={key} label={labels[key] || key}>
-    {['imageUrl', 'posterUrl', 'videoUrl'].includes(key) ? <CmsAssetInput value={String(val)} label={labels[key]} kind={key === 'videoUrl' ? 'video' : 'image'} onChange={url => onChange(key, url)} onPick={asset => { if (onPickAsset) onPickAsset(key, asset); else onChange(key, asset.url); }} /> : key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer', 'text'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
+  return <div className="grid min-w-0 gap-3">{Object.entries(value).filter(([key, val]) => (typeof val === 'string' || key === 'limit') && key !== 'id').map(([key, val]) => <Field key={key} label={labels[key] || key}>
+    {['imageUrl', 'posterUrl', 'videoUrl'].includes(key) ? <CmsAssetInput value={String(val)} label={labels[key]} kind={key === 'videoUrl' ? 'video' : 'image'} onUploadingChange={onUploadingChange} onChange={url => onChange(key, url)} onPick={asset => { if (onPickAsset) onPickAsset(key, asset); else onChange(key, asset.url); }} /> : key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer', 'text'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
   </Field>)}</div>;
 }
 
@@ -201,6 +203,7 @@ export default function CmsVisualEditor() {
   const [saved, setSaved] = useState<CmsDocument>(emptyCmsDocument);
   const [savedJson, setSavedJson] = useState(JSON.stringify(emptyCmsDocument));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingSection, setEditingSection] = useState<CmsSection | null>(null);
   const [pageKey, setPageKey] = useState<CmsPageKey>('home');
   const [mode, setMode] = useState<PreviewMode>('desktop');
   const [previewExpanded, setPreviewExpanded] = useState(false);
@@ -350,16 +353,28 @@ export default function CmsVisualEditor() {
     return () => window.clearTimeout(timer);
   }, [autoLive, dirty, document, loading, loadedPage, pageKey, persist, saveState, savedJson]);
 
-  const update = (next: CmsSection) => setDocument(current => ({ ...current, sections: current.sections.map(s => s.id === next.id ? next : s) }));
   const reorder = (from: number, to: number) => setDocument(current => ({ ...current, sections: moveItem(current.sections, from, to) }));
-  const selectSection = useCallback((id: string) => {
+  const selectSection = (id: string) => {
+    const section = document.sections.find(entry => entry.id === id);
+    if (!section || loading) return;
     setSelectedId(id);
-    // Di layar sempit editor berada di atas pratinjau. Gulirkan seperlunya agar
-    // panel edit langsung terlihat setelah section dipilih dari pratinjau.
-    window.requestAnimationFrame(() => {
-      window.document.getElementById('cms-section-editor')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-  }, []);
+    setEditingSection(structuredClone(section));
+  };
+  const saveSection = async (section: CmsSection) => {
+    if (savingRef.current) { setNotice('Penyimpanan sebelumnya masih berjalan. Coba Simpan lagi setelah selesai.'); return false; }
+    const previous = documentRef.current;
+    const next = { ...documentRef.current, sections: documentRef.current.sections.map(entry => entry.id === section.id ? section : entry) };
+    const parsed = cmsDocumentSchema.safeParse(next);
+    if (!parsed.success) {
+      setNotice(parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('\n'));
+      return false;
+    }
+    documentRef.current = parsed.data;
+    lastFailedJsonRef.current = null;
+    const success = await persist(autoLive);
+    if (!success) documentRef.current = previous;
+    return success;
+  };
   const reset = () => {
     documentRef.current = saved;
     lastFailedJsonRef.current = null;
@@ -379,7 +394,7 @@ export default function CmsVisualEditor() {
             <div className="min-w-0">
               <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">Editor Halaman — {pages[pageKey].label}</h2>
               <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-                Pratinjau besar di bawah mengikuti setiap perubahan. Dengan Auto live aktif, perubahan disimpan dan dipublikasikan otomatis sekitar 1 detik setelah berhenti mengetik.
+                Klik section di daftar atau pratinjau untuk membuka form judul, teks, gambar, dan isinya. Klik Simpan untuk menerapkan perubahan. Dengan Auto live aktif, hasilnya langsung dipublikasikan.
               </p>
             </div>
           </div>
@@ -440,8 +455,7 @@ export default function CmsVisualEditor() {
                 type="button"
                 draggable
                 onDragStart={e => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-cms-section', String(index)); }}
-                onClick={() => selectSection(section.id)}
-                aria-label={`Seret atau pilih section ${index + 1}: ${sectionTitle(section)}`}
+                aria-label={`Seret section ${index + 1}: ${sectionTitle(section)}`}
                 title="Seret untuk mengurutkan"
                 className="flex w-9 shrink-0 cursor-grab items-center justify-center rounded-l-xl text-muted hover:bg-black/5 active:cursor-grabbing"
               >
@@ -464,7 +478,7 @@ export default function CmsVisualEditor() {
           <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-muted">Tambah section</p>
           <div className="grid grid-cols-2 gap-2">
             {(['HERO', 'FEATURES', 'FIELDS', 'STEPS', 'CARDS', 'GALLERY', 'FAQ', 'CTA', 'REVIEWS', 'VIDEO', 'MAP', 'TEXT'] as const).map(type => (
-              <Button key={type} size="sm" variant="secondary" disabled={document.sections.length >= 40} onClick={() => { const section = sectionTemplate(type); setDocument(d => ({ ...d, sections: [...d.sections, section] })); setSelectedId(section.id); }}>+ {sectionLabels[type] || type}</Button>
+              <Button key={type} size="sm" variant="secondary" disabled={document.sections.length >= 40} onClick={() => { const section = sectionTemplate(type); setDocument(d => ({ ...d, sections: [...d.sections, section] })); setSelectedId(section.id); setEditingSection(section); }}>+ {sectionLabels[type] || type}</Button>
             ))}
           </div>
         </div>
@@ -475,7 +489,16 @@ export default function CmsVisualEditor() {
           <h3 className="text-sm font-extrabold text-ink">{selected ? sectionTitle(selected) : 'Editor Bagian Halaman'}</h3>
           {selected && <Badge tone="info">{sectionLabels[selected.type] || selected.type}</Badge>}
         </div>
-        {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
+        {selected ? <div className="space-y-3">
+          <p className="text-xs text-muted">Klik section atau tombol di bawah untuk membuka form edit.</p>
+          <Button onClick={() => selectSection(selected.id)}>Edit {sectionLabels[selected.type]}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" disabled={document.sections.indexOf(selected) === 0} onClick={() => { const index = document.sections.indexOf(selected); reorder(index, index - 1); }}>↑ Naik</Button>
+            <Button size="sm" variant="secondary" disabled={document.sections.indexOf(selected) === document.sections.length - 1} onClick={() => { const index = document.sections.indexOf(selected); reorder(index, index + 1); }}>↓ Turun</Button>
+            <Button size="sm" variant="secondary" disabled={document.sections.length >= 40} onClick={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); setEditingSection(next); }}>Duplikasi</Button>
+            <Button size="sm" variant="danger" onClick={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }}>Hapus</Button>
+          </div>
+        </div> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Klik section untuk membuka form edit.</div>}
       </Card>
       </div>
 
@@ -503,10 +526,66 @@ export default function CmsVisualEditor() {
         </div>
       </Card>
     </div>
+    {editingSection && <SectionEditDialog key={editingSection.id} section={editingSection} onSave={saveSection} onClose={() => setEditingSection(null)} notice={notice} publishing={autoLive} />}
   </fieldset>;
 }
 
-function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { section: CmsSection; onChange: (section: CmsSection) => void; onMove: (direction: -1 | 1) => void; onDuplicate: () => void; onDelete: () => void }) {
+function SectionEditDialog({ section, onSave, onClose, notice, publishing }: { section: CmsSection; onSave: (section: CmsSection) => Promise<boolean>; onClose: () => void; notice: string; publishing: boolean }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState(section);
+  const [saving, setSaving] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const onUploadingChange = useCallback((uploading: boolean) => setUploads(count => Math.max(0, count + (uploading ? 1 : -1))), []);
+  const blocked = saving || uploads > 0;
+  const [failed, setFailed] = useState(false);
+  const changed = JSON.stringify(draft) !== JSON.stringify(section);
+  const close = () => {
+    if (blocked) return;
+    if (changed && !window.confirm('Tutup tanpa menyimpan perubahan section ini?')) return;
+    onClose();
+  };
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousOverflow = window.document.body.style.overflow;
+    window.document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>('input:not([type="checkbox"]):not([type="file"])')?.focus();
+    return () => { dialog.close(); window.document.body.style.overflow = previousOverflow; };
+  }, []);
+
+  return createPortal(<dialog ref={dialogRef} aria-labelledby="cms-edit-title" aria-describedby="cms-edit-description" onCancel={event => { event.preventDefault(); close(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-black/50">
+    <form className="flex max-h-[90dvh] flex-col" onSubmit={async event => {
+      event.preventDefault();
+      if (blocked) return;
+      setSaving(true);
+      setFailed(false);
+      try { if (await onSave(draft)) onClose(); else setFailed(true); }
+      finally { setSaving(false); }
+    }}>
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line p-4 sm:p-5">
+        <div>
+          <h2 id="cms-edit-title" className="text-lg font-extrabold">Edit {sectionLabels[section.type]}</h2>
+          <p id="cms-edit-description" className="mt-1 text-xs text-muted">Ubah judul, teks, gambar, dan isi bagian ini, lalu klik Simpan.</p>
+        </div>
+        <Button variant="secondary" size="sm" aria-label="Tutup form edit" disabled={blocked} onClick={close}>Tutup</Button>
+      </div>
+      <fieldset disabled={blocked} className="min-h-0 overflow-y-auto p-4 sm:p-5">
+        <SectionEditor section={draft} onChange={setDraft} onUploadingChange={onUploadingChange} />
+      </fieldset>
+      <div className="shrink-0 space-y-3 border-t border-line bg-white p-4 sm:p-5">
+        {failed && <p role="alert" className="whitespace-pre-wrap text-xs text-red-700">{notice || 'Belum berhasil menyimpan. Silakan coba lagi.'}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted">{publishing ? 'Simpan akan memperbarui website publik.' : 'Disimpan sebagai draft; gunakan Publish untuk menayangkan.'}</p>
+          <Button type="submit" disabled={blocked}>{saving ? 'Menyimpan…' : uploads > 0 ? 'Menunggu unggahan…' : 'Simpan'}</Button>
+        </div>
+      </div>
+    </form>
+  </dialog>, window.document.body);
+}
+
+function SectionEditor({ section, onChange, onUploadingChange }: { section: CmsSection; onChange: (section: CmsSection) => void; onUploadingChange: (uploading: boolean) => void }) {
   const config = section.config;
   const set = (key: string, value: unknown) => onChange({ ...section, config: { ...config, [key]: value } } as CmsSection);
   const itemKey = 'cards' in config ? 'cards' : 'items';
@@ -546,12 +625,11 @@ function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { s
   };
 
   return <div className="space-y-4">
-    <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" aria-label="Naikkan section" onClick={() => onMove(-1)}>↑ Naik</Button><Button size="sm" variant="secondary" onClick={() => onMove(1)}>↓ Turun</Button><Button size="sm" variant="secondary" onClick={onDuplicate}>Duplikasi</Button><Button size="sm" variant="danger" onClick={onDelete}>Hapus</Button></div>
     <label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container/40 px-3 text-sm font-bold"><input type="checkbox" checked={section.isVisible} onChange={e => onChange({ ...section, isVisible: e.target.checked })} />Tampilkan section ini</label>
-    <Fields value={fields} onChange={set} onPickAsset={pickConfigAsset} />
-    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border border-line p-3" draggable onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/x-cms-item', String(index)); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-item'); if (source !== '') set(itemKey, moveItem(items, Number(source), index)); }}>
+    <Fields value={fields} onChange={set} onPickAsset={pickConfigAsset} onUploadingChange={onUploadingChange} />
+    {items.map((item, index) => <div key={item.id} className="space-y-3 rounded-xl border border-line p-3">
       <div className="flex items-center justify-between gap-2"><p className="text-xs font-extrabold uppercase tracking-wide text-muted">Item {index + 1}</p><label className="flex items-center gap-1.5 text-[11px] font-bold text-muted"><input type="checkbox" checked={item.isVisible !== false} onChange={e => set(itemKey, items.map((entry, i) => i === index ? { ...entry, isVisible: e.target.checked } : entry))} />Tampilkan</label></div>
-      <Fields value={itemFields(item)} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} onPickAsset={(key, asset) => pickItemAsset(index, key, asset)} />
+      <Fields value={itemFields(item)} onChange={(key, value) => set(itemKey, items.map((entry, i) => i === index ? { ...entry, [key]: value } : entry))} onPickAsset={(key, asset) => pickItemAsset(index, key, asset)} onUploadingChange={onUploadingChange} />
       {['CARDS', 'FIELDS', 'GALLERY'].includes(section.type) && !item.imageUrl && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">Gambar belum dipilih. Landing akan memakai placeholder sampai gambar diisi.</p>}
       <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={index === 0} onClick={() => set(itemKey, moveItem(items, index, index - 1))}>↑ Naik</Button><Button size="sm" variant="secondary" disabled={index === items.length - 1} onClick={() => set(itemKey, moveItem(items, index, index + 1))}>↓ Turun</Button><Button size="sm" variant="secondary" disabled={items.length >= limit} onClick={() => set(itemKey, [...items, { ...item, id: crypto.randomUUID() }])}>Duplikasi</Button><Button size="sm" variant="danger" disabled={items.length <= 1} onClick={() => { if (confirm('Hapus item ini?')) set(itemKey, items.filter(entry => entry.id !== item.id)); }}>Hapus</Button></div>
     </div>)}

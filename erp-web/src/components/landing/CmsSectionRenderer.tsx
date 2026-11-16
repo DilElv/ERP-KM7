@@ -71,7 +71,11 @@ export function CmsSectionRenderer({ document, preview = false, selectedSectionI
         data-cms-section-id={section.id}
         data-cms-selected={section.id === selectedSectionId ? 'true' : 'false'}
         data-cms-label={sectionLabel?.(section) ?? section.type}
-        onClick={() => onSelectSection(section.id)}
+        role="button"
+        tabIndex={0}
+        aria-label={`Edit ${sectionLabel?.(section) ?? section.type}`}
+        onClickCapture={event => { event.preventDefault(); event.stopPropagation(); onSelectSection(section.id); }}
+        onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectSection(section.id); } }}
       >
         {node}
       </div>

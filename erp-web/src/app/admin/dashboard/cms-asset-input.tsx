@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import type { CmsMediaAsset } from './cms-media-library';
 
-export default function CmsAssetInput({ value, onChange, onPick, kind = 'image', label = 'Gambar' }: {
+export default function CmsAssetInput({ value, onChange, onPick, onUploadingChange, kind = 'image', label = 'Gambar' }: {
   value: string;
   onChange: (url: string) => void;
   onPick?: (asset: CmsMediaAsset) => void;
+  onUploadingChange?: (uploading: boolean) => void;
   kind?: 'image' | 'video';
   label?: string;
 }) {
@@ -15,8 +16,8 @@ export default function CmsAssetInput({ value, onChange, onPick, kind = 'image',
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isVideo = kind === 'video';
-  const callbacks = useRef({ onChange, onPick });
-  callbacks.current = { onChange, onPick };
+  const callbacks = useRef({ onChange, onPick, onUploadingChange });
+  callbacks.current = { onChange, onPick, onUploadingChange };
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
@@ -28,6 +29,7 @@ export default function CmsAssetInput({ value, onChange, onPick, kind = 'image',
       return;
     }
     setBusy(true);
+    callbacks.current.onUploadingChange?.(true);
     try {
       const form = new FormData();
       form.append('file', file);
@@ -46,7 +48,7 @@ export default function CmsAssetInput({ value, onChange, onPick, kind = 'image',
       else callbacks.current.onChange(registered.asset.url);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal mengunggah file. Silakan coba lagi.');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); callbacks.current.onUploadingChange?.(false); }
   };
 
   return <div className="space-y-2">
