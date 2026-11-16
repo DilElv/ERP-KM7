@@ -1,6 +1,7 @@
 'use client';
 
-import type { CmsDocument } from '@/lib/cms/document';
+import { Fragment, type ReactNode } from 'react';
+import type { CmsDocument, CmsSection } from '@/lib/cms/document';
 import { isSafeCmsUrl } from '@/lib/cms/url';
 import type { LandingMediaItem } from '@/lib/landing-cms';
 import { HeroView } from './HeroView';
@@ -50,21 +51,45 @@ function VideoSection({ eyebrow, title, description, videoUrl, posterUrl, captio
 }
 
 /** Renderer CMS bersama untuk landing publik dan live preview admin. */
-export function CmsSectionRenderer({ document, preview = false }: { document: CmsDocument; preview?: boolean }) {
+export function CmsSectionRenderer({ document, preview = false, selectedSectionId, onSelectSection, sectionLabel }: {
+  document: CmsDocument;
+  preview?: boolean;
+  selectedSectionId?: string | null;
+  onSelectSection?: (id: string) => void;
+  sectionLabel?: (section: CmsSection) => string;
+}) {
   const visibleSections = document.sections.filter((section) => section.isVisible);
   const needsNavOffset = !preview && visibleSections[0]?.type !== 'HERO';
+
+  // Di pratinjau admin, setiap section dibungkus area klik agar pengguna bisa
+  // memilih bagian tanpa harus kembali ke daftar struktur di samping.
+  const selectable = (section: CmsSection, node: ReactNode) => {
+    if (!onSelectSection) return <Fragment key={section.id}>{node}</Fragment>;
+    return (
+      <div
+        key={section.id}
+        data-cms-section-id={section.id}
+        data-cms-selected={section.id === selectedSectionId ? 'true' : 'false'}
+        data-cms-label={sectionLabel?.(section) ?? section.type}
+        onClick={() => onSelectSection(section.id)}
+      >
+        {node}
+      </div>
+    );
+  };
+
   return (
     <div className={`min-w-0 break-words bg-[#F8F7F2] ${needsNavOffset ? 'pt-20' : ''}`}>
       {visibleSections.map((section) => {
         if (section.type === 'HERO') {
           const c = section.config;
-          return <HeroView key={section.id} preview={preview} content={{ badge: c.badge, title: c.title, highlight: c.highlight, description: c.description, imageUrl: c.imageUrl, ctaLabel: c.ctaLabel, ctaHref: c.ctaHref }} />;
+          return selectable(section, <HeroView preview={preview} content={{ badge: c.badge, title: c.title, highlight: c.highlight, description: c.description, imageUrl: c.imageUrl, ctaLabel: c.ctaLabel, ctaHref: c.ctaHref }} />);
         }
 
         if (section.type === 'FEATURES') {
           const c = section.config;
           const items = c.items.filter((entry) => entry.isVisible !== false && !isUnsupportedCafeContent(`${entry.value} ${entry.text}`));
-          return <LandingFeatureStrip key={section.id} items={items} title={c.title} description={c.description} />;
+          return selectable(section, <LandingFeatureStrip items={items} title={c.title} description={c.description} />);
         }
 
         if (section.type === 'FIELDS') {
@@ -72,13 +97,13 @@ export function CmsSectionRenderer({ document, preview = false }: { document: Cm
           const items = c.items
             .filter((entry) => entry.isVisible !== false && !isUnsupportedCafeContent(`${entry.label} ${entry.name} ${entry.text}`))
             .map((entry) => ({ label: entry.label, name: entry.name, tag: entry.tag, text: entry.text, image: entry.imageUrl, href: entry.href, altText: entry.altText }));
-          return <FieldShowcase key={section.id} items={items} eyebrow={c.eyebrow} title={c.title} description={c.description} />;
+          return selectable(section, <FieldShowcase items={items} eyebrow={c.eyebrow} title={c.title} description={c.description} />);
         }
 
         if (section.type === 'STEPS') {
           const c = section.config;
           const items = c.items.filter((entry) => entry.isVisible !== false);
-          return <HowToBook key={section.id} items={items} eyebrow={c.eyebrow} title={c.title} description={c.description} ctaLabel={c.ctaLabel} ctaHref={c.ctaHref} />;
+          return selectable(section, <HowToBook items={items} eyebrow={c.eyebrow} title={c.title} description={c.description} ctaLabel={c.ctaLabel} ctaHref={c.ctaHref} />);
         }
 
         if (section.type === 'CARDS') {
@@ -86,7 +111,7 @@ export function CmsSectionRenderer({ document, preview = false }: { document: Cm
           const items = c.cards
             .filter((entry) => entry.isVisible !== false && !isUnsupportedCafeContent(`${entry.title} ${entry.body} ${entry.altText || ''}`))
             .map((entry) => ({ title: entry.title, text: entry.body, image: entry.imageUrl, icon: entry.icon, href: entry.href, altText: entry.altText }));
-          return <LandingFacilities key={section.id} items={items} title={c.title} description={c.description} preview={preview} />;
+          return selectable(section, <LandingFacilities items={items} title={c.title} description={c.description} preview={preview} />);
         }
 
         if (section.type === 'GALLERY') {
@@ -94,37 +119,37 @@ export function CmsSectionRenderer({ document, preview = false }: { document: Cm
           const items: LandingMediaItem[] = c.items
             .filter((entry) => entry.isVisible !== false && !isUnsupportedCafeContent(`${entry.altText} ${entry.caption}`))
             .map((entry, index) => ({ id: entry.id, section: 'GALLERY', title: entry.caption || entry.altText || 'Foto KM7', subtitle: entry.altText || '', imageUrl: entry.imageUrl, altText: entry.altText, sortOrder: index, isActive: true }));
-          return <GalleryStrip key={section.id} items={items} eyebrow="Galeri" title={c.title} description={c.description} preview={preview} />;
+          return selectable(section, <GalleryStrip items={items} eyebrow="Galeri" title={c.title} description={c.description} preview={preview} />);
         }
 
         if (section.type === 'FAQ') {
           const c = section.config;
-          return <FaqSection key={section.id} title={c.title} items={c.items.filter((entry) => entry.isVisible !== false)} preview={preview} />;
+          return selectable(section, <FaqSection title={c.title} items={c.items.filter((entry) => entry.isVisible !== false)} preview={preview} />);
         }
 
         if (section.type === 'CTA') {
           const c = section.config;
-          return <CtaBand key={section.id} title={c.title} description={c.body} ctaLabel={c.buttonLabel} ctaHref={c.buttonHref} imageUrl={c.imageUrl} altText={c.altText} />;
+          return selectable(section, <CtaBand title={c.title} description={c.body} ctaLabel={c.buttonLabel} ctaHref={c.buttonHref} imageUrl={c.imageUrl} altText={c.altText} />);
         }
 
         if (section.type === 'MAP') {
           const c = section.config;
-          return <Location key={section.id} title={c.title} description={c.description} address={c.address} mapsUrl={safe(c.mapsUrl)} embedUrl={c.embedUrl} />;
+          return selectable(section, <Location title={c.title} description={c.description} address={c.address} mapsUrl={safe(c.mapsUrl)} embedUrl={c.embedUrl} />);
         }
 
         if (section.type === 'TEXT') {
           const c = section.config;
-          return <TextSection key={section.id} eyebrow={c.eyebrow} title={c.title} body={c.body} align={c.align} />;
+          return selectable(section, <TextSection eyebrow={c.eyebrow} title={c.title} body={c.body} align={c.align} />);
         }
 
         if (section.type === 'VIDEO') {
           const c = section.config;
-          return <VideoSection key={section.id} eyebrow={c.eyebrow} title={c.title} description={c.description} videoUrl={c.videoUrl} posterUrl={c.posterUrl} caption={c.caption} aspect={c.aspect} />;
+          return selectable(section, <VideoSection eyebrow={c.eyebrow} title={c.title} description={c.description} videoUrl={c.videoUrl} posterUrl={c.posterUrl} caption={c.caption} aspect={c.aspect} />);
         }
 
         if (section.type === 'REVIEWS') {
           const c = section.config;
-          return <ReviewsSection key={section.id} eyebrow={c.eyebrow} title={c.title} description={c.description} ctaLabel={c.ctaLabel} ctaHref={safe(c.ctaHref)} limit={c.limit} />;
+          return selectable(section, <ReviewsSection eyebrow={c.eyebrow} title={c.title} description={c.description} ctaLabel={c.ctaLabel} ctaHref={safe(c.ctaHref)} limit={c.limit} />);
         }
 
         return null;

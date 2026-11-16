@@ -219,9 +219,8 @@ model BookingInstallment {
 model Payment {
   id              String        @id @default(uuid())
   bookingId       String        @unique
-  xenditInvoiceId String?       @unique
-  paymentUrl      String?
-  paymentMethod   String? // "QRIS", "BCA_VA", dll
+  paymentUrl      String? // tautan pembayaran lama; alur aktif memakai bukti transfer
+  paymentMethod   String? // "QRIS", "TRANSFER", "TUNAI", dll
   proofUrl        String? // bukti transfer yang diunggah admin/pelanggan
   manualNote      String? // catatan verifikasi pembayaran manual
   confirmedBy     String? // nama admin yang mengonfirmasi pembayaran manual
@@ -350,7 +349,7 @@ model Transaction {
   description       String
   category          String // "BOOKING_LAPANGAN", "EXTERNAL_PARKIR", ...
   source            String? // WEB | WHATSAPP_AI | ADMIN_MANUAL
-  method            String? // QRIS (Xendit) | TUNAI | ...
+  method            String? // QRIS | TRANSFER | TUNAI | ...
   status            String? // PAID | VERIFIED
   transactionDate   DateTime @db.Date
   syncedToSheets    Boolean  @default(false)

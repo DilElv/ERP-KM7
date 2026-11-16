@@ -45,13 +45,11 @@ flowchart LR
   A[Admin] -->|dashboard| WEB
   E[Karyawan] -->|portal| WEB
   W[WhatsApp] -->|webhook| WEB
-  X[Xendit] -->|callback| WEB
 
   WEB --> SVC[Service layer<br/>booking / analitik / HR / WA agent]
   SVC --> REPO[Repo Prisma]
   REPO --> DB[(PostgreSQL)]
 
-  SVC -->|invoice| XENDIT[Xendit / mock]
   SVC -->|notifikasi| WA[wa-sender<br/>console / Baileys / Cloud API]
   SVC -->|push| SHEETS[n8n / Google Sheets]
 ```
@@ -78,52 +76,37 @@ Prinsip:
    - cek slot masih `AVAILABLE`,
    - buat `Booking` (`PENDING`, `expiresAt = now + 30 menit`),
    - tandai `field_schedules` menjadi `BOOKED`,
-   - buat `Payment` (`PENDING`) + invoice Xendit (mock bila key kosong),
+   - buat `Payment` (`PENDING`) + tagihan DP & pelunasan (`booking_installments`),
    - simpan `idempotency_key` (SHA-256) agar klik ganda tidak membuat 2 booking.
-5. Pelanggan menerima `paymentUrl` + notifikasi WhatsApp berisi batas waktu.
+5. Pelanggan menerima notifikasi WhatsApp berisi tautan halaman rincian booking
+   untuk mengunggah bukti DP/transfer.
 
 ```mermaid
 sequenceDiagram
   participant P as Pelanggan
   participant API as POST /api/v1/bookings
   participant DB as PostgreSQL
-  participant X as Xendit
   participant W as WhatsApp
 
   P->>API: data booking
   API->>DB: transaksi Serializable (slot + booking + payment)
-  API->>X: createInvoice
-  X-->>API: invoiceUrl / mock
-  API->>W: "Selesaikan dalam 30 menit"
-  API-->>P: 201 { bookingCode, paymentUrl }
+  API->>W: tautan rincian booking + batas 30 menit
+  API-->>P: 201 { bookingCode }
 ```
 
-### 3.2 Pembayaran lunas
+### 3.2 Konfirmasi pembayaran manual
 
-- Xendit memanggil `POST /api/webhooks/xendit`.
-- Bila `XENDIT_CALLBACK_TOKEN` diset, header callback wajib cocok.
-- Status `PAID`/`SETTLED` memicu, dalam satu alur:
-  1. `payments.status = PAID`,
-  2. `bookings.status = PAID`,
-  3. **satu** baris `transactions` (`BOOKING_LAPANGAN`, nominal positif),
-  4. `audit_logs` (`BOOKING_PAID`),
-  5. notifikasi WhatsApp "pembayaran diterima",
-  6. push n8n/Sheets (bila dikonfigurasi).
-- Webhook bersifat idempoten: callback berulang tidak menggandakan ledger.
-
-### 3.2a Konfirmasi pembayaran manual (tanpa payment gateway)
-
-Selama Xendit belum aktif, admin dapat menandai booking `PENDING` menjadi lunas
-dari tab **Kalender** di dashboard:
+Tidak ada payment gateway otomatis. Pelanggan mengunggah bukti DP/transfer di
+halaman `/booking/:code`, lalu admin memverifikasi dari dashboard:
 
 - Tombol **Tandai Lunas** → pilih metode (`TRANSFER`, `TUNAI`, `QRIS_MANUAL`,
   `LAINNYA`), unggah bukti (opsional), dan isi catatan verifikasi.
 - Endpoint: `POST /api/v1/bookings/:code/confirm-payment`.
 - Hanya booking `PENDING` yang masih aktif yang boleh dikonfirmasi; booking
   `CANCELLED`/kedaluwarsa ditolak.
-- Efeknya sama dengan callback gateway: `payments.status = PAID`, booking
-  `PAID`, satu baris ledger `BOOKING_REVENUE`, audit
-  `BOOKING_PAYMENT_CONFIRMED`, notifikasi WhatsApp, dan sinkron n8n/Sheets.
+- Efeknya: `payments.status = PAID`, booking `PAID`, satu baris ledger
+  `BOOKING_REVENUE`, audit `BOOKING_PAYMENT_CONFIRMED`, notifikasi WhatsApp, dan
+  sinkron n8n/Sheets.
 - Bukti tersimpan di `payments.proofUrl` dan ditampilkan sebagai tautan
   **Lihat bukti** pada baris booking yang sudah lunas.
 
@@ -326,7 +309,7 @@ Lihat di tab **Audit** (`GET /api/v1/audit?limit=50`).
 | Audit | `GET /api/v1/audit` |
 | Integrasi | `GET /api/v1/automation/logs`, `POST /api/v1/automation/test`, `GET /api/v1/wa/status` |
 | Upload | `POST /api/v1/uploads`, `GET /api/v1/uploads/[...path]` |
-| Webhook | `POST /api/webhooks/xendit`, `GET/POST /api/webhooks/whatsapp` |
+| Webhook | `GET/POST /api/webhooks/whatsapp` |
 
 ---
 
@@ -334,14 +317,10 @@ Lihat di tab **Audit** (`GET /api/v1/audit?limit=50`).
 
 1. **Publik** — buka `/`, `/tentang`, `/fasilitas`, `/jadwal-tarif`, `/ulasan`,
    `/lokasi`. Semua tautan navbar/footer harus jalan.
-2. **Booking** — pesan slot di `/jadwal-tarif` → dapat kode + link bayar.
-   Cek `/admin/dashboard` tab Kalender: slot jadi terisi.
-3. **Pembayaran mock** — kirim callback:
-   ```powershell
-   Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/webhooks/xendit `
-     -ContentType "application/json" `
-     -Body '{"externalId":"<bookingCode>","status":"PAID","paid_amount":200000}'
-   ```
+2. **Booking** — pesan slot di `/jadwal-tarif` → dapat kode + tautan unggah
+   bukti. Cek `/admin/dashboard` tab Kalender: slot jadi terisi.
+3. **Pembayaran manual** — unggah bukti DP/transfer dari halaman booking, lalu
+   konfirmasi lewat tombol **Tandai Lunas** di dashboard.
    Harapan: booking `PAID`, muncul 1 baris di Keuangan, WA log "lunas".
 4. **Reschedule** — pindah ke slot dengan harga sama → sukses; harga berbeda → 409.
 5. **Pembatalan** — batalkan booking PAID → slot bebas, ledger punya baris
@@ -364,8 +343,7 @@ Lihat di tab **Audit** (`GET /api/v1/audit?limit=50`).
 | Hal | Status | Dampak |
 | --- | --- | --- |
 | `ADMIN_API_KEY` kosong | mode dev terbuka | **Isi sebelum produksi.** |
-| `XENDIT_SECRET_KEY` kosong | invoice mock | Pembayaran nyata belum aktif. |
-| `XENDIT_CALLBACK_TOKEN` kosong | callback tidak diverifikasi | **Isi sebelum produksi.** |
+| Pembayaran manual | diverifikasi admin dari bukti transfer | Tidak ada konfirmasi otomatis. |
 | `N8N_WEBHOOK_SHEETS` kosong | sync mode mock | Sheets belum benar-benar terisi. |
 | `WA_APP_SECRET` kosong | signature webhook tidak dicek | Isi bila memakai Cloud API. |
 | `WA_FINANCE_PHONES` kosong | laporan keuangan via WA ditolak | Isi nomor admin/staf keuangan. |

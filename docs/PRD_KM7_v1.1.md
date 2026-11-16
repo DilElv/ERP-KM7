@@ -25,7 +25,7 @@
 | K-8 | §2.2/§6 | Export disebut "PDF, CSV, Excel"; implementasi hanya CSV. | **Gap** dicatat (lihat §8) — target: PDF, CSV, Excel. |
 | K-9 | §5/§6 | `external_revenues.source ENUM('PARKING','OTHER')` sedangkan operasional mengenal **Kantin**. | Diperluas menjadi **`PARKING` / `OTHERS`**; **Kantin TIDAK masuk pendapatan** (keputusan final §9). |
 | K-10 | §6 | ERD `bookings.start_time/end_time` bertipe `TIME`; implementasi memakai indeks jam (integer). | Disepakati slot = **1 jam**, disimpan sebagai **integer jam** (0–23) agar konsisten dengan aturan warna ganjil/genap. Representasi `TIME` di ERD dianggap ekuivalen. |
-| K-11 | §6 | PRD tidak mendefinisikan tabel `payments`, `employees`, `transactions`. | Ditambahkan sebagai perluasan (kebutuhan integrasi Payment Gateway, HRIS, & ledger). |
+| K-11 | §6 | PRD tidak mendefinisikan tabel `payments`, `employees`, `transactions`. | Ditambahkan sebagai perluasan (kebutuhan integrasi pembayaran manual, HRIS, & ledger). |
 | K-12 | §5 | Redis Mutex "wajib"; implementasi memakai in-memory lock. | Untuk **development** boleh in-memory; **produksi wajib Redis**. Dicatat sebagai gap (§8). |
 
 ---
@@ -116,7 +116,7 @@ Semua kalkulasi sewa (Web/ERP/WhatsApp AI) **WAJIB** merujuk tabel berikut. **`[
 | Backend API | Next.js API Routes (Node.js) |
 | Database | PostgreSQL + Prisma ORM |
 | Concurrency & Locking | Redis Mutex Lock **`[KOREKSI K-12]`** (dev: in-memory, prod: Redis) |
-| Payment Gateway | Xendit (QRIS, VA) |
+| Pembayaran | Transfer bank / QRIS statis, verifikasi manual admin |
 | Automation / Webhook | n8n / Make.com |
 | WhatsApp Provider | WhatsApp Business Cloud API |
 
@@ -201,7 +201,6 @@ TABLE bookings (
 TABLE payments (
   id UUID PRIMARY KEY,
   booking_id UUID UNIQUE REFERENCES bookings(id),
-  xendit_invoice_id VARCHAR(120) UNIQUE NULL,
   payment_url TEXT NULL,
   payment_method VARCHAR(40) NULL,
   amount INT,
@@ -275,7 +274,7 @@ TABLE transactions (
 
 1. **Rule #1:** Jangan mengubah struktur *Pricelist* tanpa instruksi eksplisit dari PRD ini.
 2. **Rule #2:** Logika jadwal mendukung **2 lapangan independen** dalam **1 view layout** kalender.
-3. **Rule #3:** Selalu gunakan *type safety* (TypeScript) dan *error handling* pada webhook & payment gateway.
+3. **Rule #3:** Selalu gunakan *type safety* (TypeScript) dan *error handling* pada webhook & alur pembayaran.
 4. **Rule #4:** Terapkan pemicu locking saat membuat transaksi booking agar tidak terjadi tabrakan slot waktu.
 
 ---
@@ -289,7 +288,7 @@ TABLE transactions (
 | G-3 | Auth **OTP/WhatsApp login + RBAC** berbasis sesi belum ada (admin masih pakai API key). | Tinggi |
 | G-4 | **Employee CRUD + penjadwalan shift** baru read-only. | Sedang |
 | G-5 | Attendance masih mock (belum pakai kamera/geo & anti-backdate nyata). | Sedang |
-| G-6 | Integrasi nyata Xendit, WhatsApp Cloud API, n8n, Google Sheets masih *adapter mock*. | Sedang |
+| G-6 | Integrasi nyata WhatsApp Cloud API, n8n, Google Sheets masih *adapter mock*. | Sedang |
 | G-7 | Data operasional masih **mock in-memory**; migrasi baca/tulis ke PostgreSQL/Prisma belum dilakukan. | Tinggi |
 
 ---
@@ -318,7 +317,7 @@ TABLE transactions (
 | Logika warna slot | `src/modules/calendar/color-logic.ts` | ✅ |
 | Skema & seed DB | `prisma/schema.prisma`, `prisma/seed.ts` | ✅ |
 | Landing page publik | `src/components/landing/*`, `src/app/page.tsx` | ✅ |
-| Pembayaran (mock) | `src/modules/payment/xendit.service.ts` | 🟡 Mock |
+| Pembayaran manual | `POST /api/v1/bookings/:code/confirm-payment` | ✅ Aktif |
 | WhatsApp AI (mock) | `src/modules/wa-agent/*` | 🟡 Mock |
 | Analytics & export CSV | `src/modules/analytics/*` | 🟡 CSV only |
 | HRIS | `src/modules/hr/*` | 🟡 Read-only |

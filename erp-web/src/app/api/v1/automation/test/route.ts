@@ -28,7 +28,7 @@ export async function POST(req: Request) {
             endHour: 21,
             customerName: 'Uji Koneksi n8n',
             customerPhone: '6280000000000',
-            paymentMethod: 'QRIS (Xendit)',
+            paymentMethod: 'QRIS',
             totalAmount: 640_000,
             paidAt: now,
           })

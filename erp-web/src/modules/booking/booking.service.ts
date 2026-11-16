@@ -7,13 +7,11 @@ import { getHolidayDateSet } from '@/lib/repo/holiday.repo';
 import {
   HOLD_MINUTES,
   SlotUnavailableError,
-  attachInvoice,
   cancelPendingBooking,
   createBookingAtomic,
   findActiveBookingByIdempotencyKey,
   releaseExpiredHolds,
 } from '@/lib/repo/booking.repo';
-import { xenditService } from '../payment/xendit.service';
 import { pricingService } from '../pricing/pricing';
 import { sendWhatsAppMessage } from '../wa/wa-sender';
 import type { FieldName } from '@/lib/types';
@@ -35,11 +33,17 @@ export interface BookingResponse {
   success: boolean;
   bookingCode?: string;
   totalAmount?: number;
-  paymentUrl?: string;
   message: string;
 }
 
 const pad = (h: number) => String(h).padStart(2, '0');
+
+/** Tautan halaman rincian booking untuk unggah bukti DP/pelunasan. */
+export const bookingDetailUrl = (bookingCode: string, phone?: string) => {
+  const base = (process.env.NEXTAUTH_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const query = phone ? `?phone=${encodeURIComponent(phone)}` : '';
+  return `${base}/booking/${encodeURIComponent(bookingCode)}${query}`;
+};
 
 const prismaErrorCode = (err: unknown): string | undefined =>
   typeof err === 'object' && err !== null && 'code' in err
@@ -83,7 +87,7 @@ export class BookingService {
   }
 
   /**
-   * Booking manual dari admin: slot langsung dikunci tanpa membuat invoice.
+   * Booking manual dari admin: slot langsung dikunci tanpa tagihan online.
    * Pembayaran dikonfirmasi terpisah dari dashboard agar nominal ledger tidak
    * pernah tercatat sebelum admin benar-benar menerima pembayaran.
    */
@@ -137,7 +141,7 @@ export class BookingService {
       input.endHour
     )}-${suffix}`;
     // Booking manual tetap PENDING sampai admin menandai pembayaran. Masa hold
-    // panjang membuatnya tidak ikut kedaluwarsa dalam 30 menit seperti checkout web.
+    // panjang membuatnya tidak ikut kedaluwarsa dalam 30 menit seperti booking web.
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     let createdId: string | null = null;
@@ -187,7 +191,7 @@ export class BookingService {
     }
   }
 
-  /** Reservasi slot: hold atomik + invoice gateway + idempotensi. */
+  /** Reservasi slot: hold atomik + tautan bukti pembayaran + idempotensi. */
   async createBooking(input: CreateBookingInput): Promise<BookingResponse> {
     const hoursToBook: number[] = [];
     for (let h = input.startHour; h < input.endHour; h++) {
@@ -223,11 +227,10 @@ export class BookingService {
         success: true,
         bookingCode: existingBooking.bookingCode,
         totalAmount: existingBooking.totalAmount,
-        paymentUrl: existingBooking.payment?.paymentUrl ?? undefined,
         message:
           existingBooking.status === 'PAID'
             ? 'Booking ini sudah dibayar. Tunjukkan kode booking saat datang.'
-            : 'Booking ini masih menunggu pembayaran. Silakan lanjutkan pembayaran.',
+            : 'Booking ini masih menunggu pembayaran. Silakan unggah bukti transfer di halaman rincian booking.',
       };
     }
 
@@ -268,21 +271,8 @@ export class BookingService {
       });
       createdId = created.id;
 
-      // 2) Invoice gateway (mock bila XENDIT_SECRET_KEY kosong).
-      const invoice = await xenditService.createInvoice({
-        externalId: bookingCode,
-        amount: totalAmount,
-        description: `${FIELDS[input.fieldName].label} · ${input.bookingDate} · ${pad(
-          input.startHour
-        )}:00-${pad(input.endHour)}:00`,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-        customerEmail: input.customerEmail,
-      });
-
-      await attachInvoice(created.id, invoice.invoiceId, invoice.paymentUrl);
-
-      // Notifikasi WhatsApp ke pelanggan (console di mode dev).
+      // 2) Notifikasi WhatsApp berisi tautan unggah bukti DP/transfer.
+      const detailUrl = bookingDetailUrl(created.bookingCode, input.customerPhone);
       await sendWhatsAppMessage(
         input.customerPhone,
         `Halo ${input.customerName}, booking ${created.bookingCode} berhasil dibuat.\n` +
@@ -290,19 +280,18 @@ export class BookingService {
             input.endHour
           )}:00\n` +
           `Total: Rp ${totalAmount.toLocaleString('id-ID')}\n` +
-          `Selesaikan pembayaran dalam ${HOLD_MINUTES} menit:\n${invoice.paymentUrl}`
+          `Unggah bukti DP/transfer dalam ${HOLD_MINUTES} menit melalui halaman berikut:\n${detailUrl}`
       );
 
       return {
         success: true,
         bookingCode: created.bookingCode,
         totalAmount,
-        paymentUrl: invoice.paymentUrl,
         message:
-          `Booking dibuat. Selesaikan pembayaran dalam ${HOLD_MINUTES} menit sebelum slot dilepas.`,
+          `Booking dibuat. Unggah bukti DP/transfer dalam ${HOLD_MINUTES} menit sebelum slot dilepas.`,
       };
     } catch (error: unknown) {
-      // Jangan tinggalkan slot ter-hold kalau invoice/DB gagal.
+      // Jangan tinggalkan slot ter-hold kalau pembuatan booking/DB gagal.
       if (createdId) await cancelPendingBooking(createdId).catch(() => undefined);
 
       if (error instanceof SlotUnavailableError) {
@@ -317,8 +306,7 @@ export class BookingService {
             success: true,
             bookingCode: again.bookingCode,
             totalAmount: again.totalAmount,
-            paymentUrl: again.payment?.paymentUrl ?? undefined,
-            message: 'Booking ini masih menunggu pembayaran.',
+            message: 'Booking ini masih menunggu pembayaran. Silakan unggah bukti transfer di halaman rincian booking.',
           };
         }
       }

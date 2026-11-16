@@ -11,7 +11,6 @@ interface BookingResult {
   message?: string;
   bookingCode?: string;
   totalAmount?: number;
-  paymentUrl?: string;
 }
 
 interface AvailabilitySlot {
@@ -174,7 +173,7 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
     >
       <h3 className="text-xl font-extrabold tracking-tight text-[#0A1A2F]">Booking Slot</h3>
       <p className="mt-1 text-[13px] text-[#5C6B7F]">
-        Isi data di bawah, lalu kami arahkan ke pembayaran.
+        Isi data di bawah, lalu unggah bukti DP/transfer di halaman rincian booking.
       </p>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -294,7 +293,7 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
         disabled={submitting || availabilityLoading || rangeUnavailable}
         className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0B8A66] py-4 font-semibold text-white transition-all hover:bg-[#096F53] hover:shadow-[0_12px_30px_rgba(11,138,102,0.28)] disabled:opacity-60"
       >
-        {submitting ? 'Memproses…' : 'Lanjutkan Pembayaran'}
+        {submitting ? 'Memproses…' : 'Buat Booking'}
         {!submitting && <span className="material-symbols-outlined text-[20px]">arrow_outward</span>}
       </button>
 
@@ -332,17 +331,6 @@ export function BookingForm({ initialSelection }: { initialSelection?: BookingSe
                     </>
                   )}
                 </p>
-              )}
-              {result.success && result.paymentUrl && (
-                <a
-                  href={result.paymentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#0B8A66] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#096F53]"
-                >
-                  Bayar Sekarang
-                  <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-                </a>
               )}
               {result.success && result.bookingCode && (
                 <div className="mt-3 space-y-3">

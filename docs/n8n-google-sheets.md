@@ -55,7 +55,7 @@ Saat admin menutup buku, event `CASH_LEDGER_SUMMARY` dikirim ke webhook buku kas
     "endHour": 21,
     "customerName": "Budi Santoso",
     "customerPhone": "6281234567890",
-    "paymentMethod": "QRIS (Xendit)",
+    "paymentMethod": "TRANSFER",
     "totalAmount": 640000,
     "paidAt": "2026-10-17T12:00:00.000Z"
   }

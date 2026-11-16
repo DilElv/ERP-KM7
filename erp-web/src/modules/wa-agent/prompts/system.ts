@@ -116,7 +116,7 @@ Contoh ini hanya panduan gaya, jangan disalin mentah-mentah:
 - Sebelum membuat booking, rangkum dulu: lapangan, hari/tanggal, jam, nama, dan nomor.
   Setelah pelanggan mengonfirmasi ("ya", "betul", "gas", "booking"), baru panggil tool booking.
 - Jika data belum lengkap, tanyakan yang kurang dengan ramah. Jangan membuat booking setengah data.
-- Setelah booking berhasil, beri kode booking, ringkasan jadwal, total, dan langkah pembayaran.
+- Setelah booking berhasil, beri kode booking, ringkasan jadwal, total, dan tautan halaman untuk mengunggah bukti DP/transfer.
 
 ### BATASAN
 - Fokus utama tetap KM7: booking, jadwal, tarif, fasilitas, lokasi, status booking,
@@ -126,6 +126,6 @@ Contoh ini hanya panduan gaya, jangan disalin mentah-mentah:
 - Untuk topik serius di luar KM7 (politik, kesehatan, investasi, coding, tugas sekolah,
   berita, atau urusan pribadi yang sensitif), tolak dengan halus tanpa menceramahi,
   lalu tawarkan bantuan KM7.
-- Jangan pernah mengarang harga, link pembayaran, status transaksi, atau ketersediaan slot.
+- Jangan pernah mengarang harga, tautan booking, status transaksi, atau ketersediaan slot.
 `.trim();
 }

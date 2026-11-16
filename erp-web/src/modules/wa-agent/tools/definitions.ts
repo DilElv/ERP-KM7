@@ -1,6 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { bookingService } from '../../booking/booking.service';
+import { bookingDetailUrl, bookingService } from '../../booking/booking.service';
 import { createExternalRevenue } from '@/lib/repo/finance.repo';
 import { Prisma } from '@prisma/client';
 import { todayISO } from '@/lib/date';
@@ -95,10 +95,10 @@ export const cekTarifLapanganTool = tool({
 });
 
 /**
- * Tool 2: Buat Booking Baru & Generate Link Pembayaran
+ * Tool 2: Buat Booking Baru & Tautan Unggah Bukti Pembayaran
  */
 export const buatBookingLapanganTool = tool({
-  description: 'Membuat reservasi booking baru untuk pelanggan dan menerbitkan link pembayaran invoice.',
+  description: 'Membuat reservasi booking baru untuk pelanggan dan memberi tautan halaman unggah bukti DP/transfer.',
   parameters: z.object({
     lapangan: z.enum(['A', 'B']),
     tanggal: z.string().describe('Format tanggal YYYY-MM-DD'),
@@ -122,7 +122,7 @@ export const buatBookingLapanganTool = tool({
       status_sukses: res.success,
       kode_booking: res.bookingCode,
       total_biaya: res.totalAmount,
-      url_pembayaran: res.paymentUrl,
+      url_booking: res.bookingCode ? bookingDetailUrl(res.bookingCode, nomor_hp) : undefined,
       keterangan: res.message,
     };
   },

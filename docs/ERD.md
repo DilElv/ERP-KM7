@@ -104,7 +104,6 @@ erDiagram
   PAYMENT {
     uuid id PK
     uuid booking_id FK,UK
-    string xendit_invoice_id UK "nullable"
     string payment_url "nullable"
     string payment_method "nullable"
     int amount
@@ -262,7 +261,7 @@ erDiagram
 | `holidays` | Hari libur nasional → memakai tarif `WEEKEND_HOLIDAY`. | `date` unik |
 | `field_schedules` | Slot per lapangan per jam per tanggal. Sumber kalender. | unik `(field_id, date, hour)`, indeks `(field_id, date, status)` |
 | `bookings` | Header booking + TTL pembayaran + idempotensi. | `booking_code` unik, `idempotency_key` unik, indeks `(booking_date, status)` |
-| `payments` | Invoice Xendit/mock dan status bayar. | `booking_id` unik, `xendit_invoice_id` unik |
+| `payments` | Tagihan booking, bukti bayar, dan status verifikasi. | `booking_id` unik |
 | `external_revenues` | Setoran parkir/lain-lain (manual atau agen WA). | indeks `(revenue_date, type)` |
 | `transactions` | Ledger uang masuk; refund dicatat negatif. | `booking_id`/`external_revenue_id` unik, indeks `(transaction_date, category)` |
 | `expenses` | Pengeluaran operasional + bukti. | indeks `(expense_date, category)` |

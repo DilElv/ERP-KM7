@@ -7,7 +7,7 @@ dan PostgreSQL via Prisma.
 > ✅ **Status: data runtime sudah di PostgreSQL.** Jadwal lapangan, pendapatan
 > eksternal, rekap transaksi, dan HRIS (karyawan/shift/absensi) dibaca/ditulis
 > lewat Prisma (`src/lib/repo/*`), lengkap dengan **export CSV / Excel / PDF**.
-> Yang masih disimulasikan: invoice Xendit dan pengiriman WhatsApp. Lihat
+> Yang masih disimulasikan: pengiriman WhatsApp. Lihat
 > [Mock vs Produksi](#mock-vs-produksi).
 
 ---
@@ -15,7 +15,7 @@ dan PostgreSQL via Prisma.
 ## Fitur
 
 - **Booking Engine** — reservasi 2 lapangan **per jam**, proteksi anti double-booking
-  (mutex lock), link checkout Xendit (mock).
+  (mutex lock), hold slot 30 menit + tautan unggah bukti DP/transfer.
 - **KM7 Rate Card** — mesin harga tunggal di `src/modules/pricing/pricing.ts`
   (Regular Day / Prime Time / Late Night × Senin / Selasa–Jumat / Weekend & Libur).
   Harga resmi **per 2 jam**; booking per jam dihitung **pro-rata (÷2)**.
@@ -53,7 +53,7 @@ src/
     api/
       auth/...             → Endpoint NextAuth + minta OTP
       v1/...               → REST API
-      webhooks/...         → Webhook WhatsApp & Xendit
+      webhooks/...         → Webhook WhatsApp
   auth.ts                  → Konfigurasi NextAuth (OTP WhatsApp)
   auth.config.ts           → Bagian NextAuth yang aman untuk Edge/middleware
   middleware.ts            → Guard RBAC untuk /admin & /employee
@@ -76,7 +76,6 @@ src/
     hr/                    → Service absensi
     analytics/             → Agregasi keuangan
     automation/            → Webhook n8n / Google Sheets
-    payment/               → Adapter Xendit
     pricing/               → Mesin harga KM7 Rate Card (sumber tunggal tarif)
     wa/                    → Adapter pengirim WhatsApp (console/Baileys/Cloud API)
     wa-agent/              → AI agent WhatsApp (prompt + tools)
@@ -154,9 +153,10 @@ Semua route ada di `src/app/api/`.
 | GET    | `/api/v1/bookings?scope=admin&date=`  | Daftar booking + data pelanggan            | Sesi admin / `ADMIN_API_KEY` |
 | POST   | `/api/auth/otp`                       | Minta kode OTP WhatsApp                    | Publik    |
 | *      | `/api/auth/[...nextauth]`             | Sesi NextAuth (signin/callback/session)    | —         |
-| POST   | `/api/v1/bookings`                    | Buat booking + hold slot + invoice        | Publik (idempoten) |
+| POST   | `/api/v1/bookings`                    | Buat booking + hold slot + tagihan DP     | Publik (idempoten) |
 | POST   | `/api/v1/bookings/:code/cancel`       | Batalkan booking + refund ke ledger        | Sesi admin / `ADMIN_API_KEY` |
 | POST   | `/api/v1/bookings/:code/reschedule`   | Pindahkan jadwal (total harus sama)        | Sesi admin / `ADMIN_API_KEY` |
+| POST   | `/api/v1/bookings/:code/confirm-payment` | Verifikasi pembayaran manual + ledger   | Sesi admin / `ADMIN_API_KEY` |
 | GET    | `/api/v1/calendar?date=`              | Kalender slot 2 lapangan (warna)          | Sesi admin / `ADMIN_API_KEY` |
 | POST   | `/api/v1/calendar`                    | Blokir / buka slot (maintenance)          | `ADMIN_API_KEY` |
 | GET    | `/api/v1/analytics/summary?date=`     | Rekap harian (atau `start`/`end` + `period`) | Sesi admin / `ADMIN_API_KEY` |
@@ -190,7 +190,6 @@ Semua route ada di `src/app/api/`.
 | POST   | `/api/v1/hris/clock-out`              | Absensi keluar                            | Sesi karyawan (atau `ADMIN_API_KEY` + `employeeId`) |
 | GET    | `/api/webhooks/whatsapp`              | Verifikasi webhook Meta WhatsApp          | —         |
 | POST   | `/api/webhooks/whatsapp`              | Terima pesan WhatsApp → AI agent          | —         |
-| POST   | `/api/webhooks/xendit`                | Callback pembayaran → status PAID + ledger | Callback token |
 | GET    | `/api/v1/reviews`                     | Ulasan APPROVED + statistik nyata         | Publik    |
 | POST   | `/api/v1/reviews`                     | Kirim ulasan (masuk antrean PENDING)      | Publik    |
 | GET    | `/api/v1/reviews?scope=admin&status=` | Antrean verifikasi ulasan                 | Sesi admin / `ADMIN_API_KEY` |
@@ -298,13 +297,13 @@ menulis peringatan ke konsol server.
 | ---------------- | --------------------------------------------- | ----------------------------------- |
 | Data             | **Prisma + PostgreSQL** (jadwal, keuangan, HRIS) | Lanjut: Redis untuk cache/mutex  |
 | Anti double-booking | Mutex in-memory (`slot-lock.ts`)           | Redis `SETNX` dengan TTL            |
-| Pembayaran       | Invoice tiruan (`xendit.service.ts`)          | Invoice asli via API Xendit         |
+| Pembayaran       | **Bukti DP/transfer diverifikasi manual admin** | Tanpa payment gateway otomatis     |
 | Auth             | **NextAuth v5 + OTP WhatsApp + RBAC**         | Kirim OTP via WA asli (Baileys/Cloud API) |
 | Foto absensi     | **Unggah nyata ke disk lokal** (`var/uploads`) | `STORAGE_PROVIDER=cloudinary`       |
 | Sinkronisasi     | **Webhook n8n + retry + log** (`integration_logs`); antrean `syncedToSheets` + tombol Sinkron Sheets | Isi `N8N_WEBHOOK_*` → Google Sheets realtime |
-| Refund           | **Otomatis dicatat di ledger** saat admin membatalkan booking PAID | Settle refund via API Xendit |
+| Refund           | **Otomatis dicatat di ledger** saat admin membatalkan booking PAID | Proses refund manual oleh admin |
 
 Migrasi data sudah berjalan: modul **jadwal, booking, kalender, keuangan, dan HRIS**
 kini membaca/menulis lewat `src/lib/repo/*` (Prisma). Autentikasi pengguna juga
-sudah di database (OTP WhatsApp). Sisa tahap produksi: Redis, Xendit asli, dan
-pengiriman WhatsApp nyata.
+sudah di database (OTP WhatsApp). Sisa tahap produksi: Redis dan pengiriman
+WhatsApp nyata.

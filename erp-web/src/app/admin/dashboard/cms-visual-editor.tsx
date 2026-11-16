@@ -76,7 +76,14 @@ const previewSizes = {
 
 type PreviewMode = keyof typeof previewSizes;
 
-function LivePreviewFrame({ cmsDocument, mode, expanded = false }: { cmsDocument: CmsDocument; mode: PreviewMode; expanded?: boolean }) {
+function LivePreviewFrame({ cmsDocument, mode, expanded = false, selectedSectionId, onSelectSection, sectionLabel }: {
+  cmsDocument: CmsDocument;
+  mode: PreviewMode;
+  expanded?: boolean;
+  selectedSectionId?: string | null;
+  onSelectSection?: (id: string) => void;
+  sectionLabel?: (section: CmsSection) => string;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
@@ -118,6 +125,27 @@ function LivePreviewFrame({ cmsDocument, mode, expanded = false }: { cmsDocument
       doc.head.appendChild(clone);
     }
 
+    // Penanda section hanya ada di pratinjau admin. Garis putus-putus muncul
+    // saat hover dan garis penuh menandai section yang sedang diedit.
+    const markerStyle = doc.createElement('style');
+    markerStyle.textContent = `
+      [data-cms-section-id] { position: relative; cursor: pointer; }
+      [data-cms-section-id]:hover { outline: 2px dashed rgba(16, 167, 118, .75); outline-offset: -2px; }
+      [data-cms-section-id][data-cms-selected="true"] { outline: 3px solid #10A776; outline-offset: -3px; }
+      [data-cms-section-id]::after {
+        content: attr(data-cms-label);
+        position: absolute; top: 8px; left: 8px; z-index: 9999;
+        max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        padding: 4px 9px; border-radius: 9999px; background: #10231B; color: #fff;
+        font: 700 11px/1.4 'Plus Jakarta Sans', system-ui, sans-serif;
+        pointer-events: none; opacity: 0; transition: opacity .15s ease;
+      }
+      [data-cms-section-id]:hover::after,
+      [data-cms-section-id][data-cms-selected="true"]::after { opacity: 1; }
+      [data-cms-section-id][data-cms-selected="true"]::after { background: #087A59; color: #B4E884; }
+    `;
+    doc.head.appendChild(markerStyle);
+
     const bodyStyle = getComputedStyle(parentDocument.body);
     doc.documentElement.style.background = '#F8F7F2';
     doc.body.style.margin = '0';
@@ -153,7 +181,16 @@ function LivePreviewFrame({ cmsDocument, mode, expanded = false }: { cmsDocument
           transformOrigin: 'top left',
         }}
       />
-      {body && createPortal(<CmsSectionRenderer document={cmsDocument} preview />, body)}
+      {body && createPortal(
+        <CmsSectionRenderer
+          document={cmsDocument}
+          preview
+          selectedSectionId={selectedSectionId}
+          onSelectSection={onSelectSection}
+          sectionLabel={sectionLabel}
+        />,
+        body
+      )}
     </div>
   );
 }
@@ -315,6 +352,14 @@ export default function CmsVisualEditor() {
 
   const update = (next: CmsSection) => setDocument(current => ({ ...current, sections: current.sections.map(s => s.id === next.id ? next : s) }));
   const reorder = (from: number, to: number) => setDocument(current => ({ ...current, sections: moveItem(current.sections, from, to) }));
+  const selectSection = useCallback((id: string) => {
+    setSelectedId(id);
+    // Di layar sempit editor berada di atas pratinjau. Gulirkan seperlunya agar
+    // panel edit langsung terlihat setelah section dipilih dari pratinjau.
+    window.requestAnimationFrame(() => {
+      window.document.getElementById('cms-section-editor')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }, []);
   const reset = () => {
     documentRef.current = saved;
     lastFailedJsonRef.current = null;
@@ -385,20 +430,33 @@ export default function CmsVisualEditor() {
         <p className="mb-2 text-[11px] leading-relaxed text-muted">Seret untuk mengurutkan. Klik section untuk mengedit.</p>
         <div className="max-h-[42vh] space-y-1 overflow-y-auto pr-1 md:max-h-[56vh]">
           {document.sections.map((section, index) => (
-            <button
+            <div
               key={section.id}
-              type="button"
-              draggable
-              onDragStart={e => e.dataTransfer.setData('text/x-cms-section', String(index))}
-              onDragOver={e => e.preventDefault()}
+              onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
               onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-section'); if (source !== '') reorder(Number(source), index); }}
-              onClick={() => setSelectedId(section.id)}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:ring-brand-emerald/40 ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
+              className={`flex min-h-11 w-full items-stretch rounded-xl border text-xs transition ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
             >
-              <span className="material-symbols-outlined text-[16px] text-muted">drag_indicator</span>
-              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{index + 1}. {sectionTitle(section)}</span><span className="block text-[10px] text-muted">{sectionLabels[section.type] || section.type}</span></span>
-              {!section.isVisible && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">OFF</span>}
-            </button>
+              <button
+                type="button"
+                draggable
+                onDragStart={e => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-cms-section', String(index)); }}
+                onClick={() => selectSection(section.id)}
+                aria-label={`Seret atau pilih section ${index + 1}: ${sectionTitle(section)}`}
+                title="Seret untuk mengurutkan"
+                className="flex w-9 shrink-0 cursor-grab items-center justify-center rounded-l-xl text-muted hover:bg-black/5 active:cursor-grabbing"
+              >
+                <span className="material-symbols-outlined text-[16px]">drag_indicator</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectSection(section.id)}
+                aria-pressed={section.id === selectedId}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-r-xl py-2 pr-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-emerald/40"
+              >
+                <span className="min-w-0 flex-1"><span className="block truncate font-bold">{index + 1}. {sectionTitle(section)}</span><span className="block text-[10px] text-muted">{sectionLabels[section.type] || section.type}</span></span>
+                {!section.isVisible && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">OFF</span>}
+              </button>
+            </div>
           ))}
           {document.sections.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-center text-xs text-muted">Belum ada section.</p>}
         </div>
@@ -412,7 +470,7 @@ export default function CmsVisualEditor() {
         </div>
       </Card>
 
-      <Card className="min-w-0 p-4">
+      <Card id="cms-section-editor" className="min-w-0 scroll-mt-4 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-ink">{selected ? sectionTitle(selected) : 'Editor Bagian Halaman'}</h3>
           {selected && <Badge tone="info">{sectionLabels[selected.type] || selected.type}</Badge>}
@@ -425,7 +483,7 @@ export default function CmsVisualEditor() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
           <div>
             <p className="text-sm font-extrabold text-ink">Pratinjau — {pages[pageKey].label}</p>
-            <p className="text-[10px] text-muted">Simulasi lebar layar asli: {previewSizes[mode].label} {previewSizes[mode].width}px.</p>
+            <p className="text-[10px] text-muted">Klik bagian di pratinjau untuk mengedit. Simulasi lebar layar asli: {previewSizes[mode].label} {previewSizes[mode].width}px.</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(Object.keys(previewSizes) as PreviewMode[]).map(value => (
@@ -440,7 +498,7 @@ export default function CmsVisualEditor() {
         </div>
         <div className={`bg-slate-100 p-2 sm:p-4 ${previewExpanded ? 'flex-1 overflow-auto' : ''}`}>
           <div className="mx-auto overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-            <LivePreviewFrame cmsDocument={document} mode={mode} expanded={previewExpanded} />
+            <LivePreviewFrame cmsDocument={document} mode={mode} expanded={previewExpanded} selectedSectionId={selectedId} onSelectSection={selectSection} sectionLabel={sectionTitle} />
           </div>
         </div>
       </Card>

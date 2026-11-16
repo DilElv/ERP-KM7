@@ -31,7 +31,7 @@ export async function acquireSlotMutex(
       // Periksa apakah key sedang aktif terkunci
       const existingExpiration = inMemoryLocks.get(key);
       if (existingExpiration && existingExpiration > now) {
-        // Terjadi konflik konkurensi (slot sedang dalam proses pembayaran/checkout user lain)
+        // Terjadi konflik konkurensi (slot sedang diproses pengguna lain).
         // Rollback semua key yang sudah sempat dikunci pada batch ini
         for (const acquiredKey of successfullyLocked) {
           inMemoryLocks.delete(acquiredKey);

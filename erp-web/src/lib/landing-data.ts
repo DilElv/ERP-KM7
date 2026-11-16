@@ -315,8 +315,8 @@ export const SERVICES = [
   },
   {
     icon: 'payments',
-    title: 'Pembayaran Online',
-    text: 'Selesaikan pembayaran lewat halaman invoice setelah booking dibuat.',
+    title: 'DP & Pelunasan',
+    text: 'Unggah bukti DP/transfer di halaman booking, lalu admin memverifikasi pembayaran.',
   },
   {
     icon: 'emoji_events',
@@ -334,7 +334,7 @@ export const SERVICES = [
 export const BOOKING_STEPS = [
   { title: 'Pilih Slot', text: 'Tentukan lapangan, tanggal, jam, dan durasi.' },
   { title: 'Isi Data', text: 'Cukup nama/tim dan nomor WhatsApp aktif.' },
-  { title: 'Pembayaran', text: 'Selesaikan pembayaran lewat halaman invoice.' },
+  { title: 'Pembayaran', text: 'Unggah bukti DP/transfer; admin memverifikasi pembayaran Anda.' },
   { title: 'Datang & Main', text: 'Tunjukkan kode booking ke petugas saat tiba.' },
 ];
 

@@ -194,15 +194,7 @@ export async function createBookingAtomic(p: CreateBookingParams) {
   );
 }
 
-/** Simpan ID & URL invoice dari gateway ke baris Payment. */
-export async function attachInvoice(bookingId: string, invoiceId: string, paymentUrl: string) {
-  await prisma.payment.updateMany({
-    where: { bookingId },
-    data: { xenditInvoiceId: invoiceId, paymentUrl },
-  });
-}
-
-/** Batalkan booking PENDING dan lepaskan slot (dipakai bila invoice gagal dibuat). */
+/** Batalkan booking PENDING dan lepaskan slot (dipakai bila booking gagal dibuat). */
 export async function cancelPendingBooking(bookingId: string) {
   await prisma.$transaction([
     prisma.fieldSchedule.updateMany({

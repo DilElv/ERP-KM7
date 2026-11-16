@@ -9,7 +9,7 @@ terekspos publik; akses QA memakai SSH tunnel.
 - Aplikasi: `/var/www/km7-erp-staging`, service `km7-erp-staging`, port `3189`.
 - Database/role: `km7_erp_staging` / `km7_staging`; password di file root mode 0600.
 - Secret: `AUTH_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET` terpisah; provider
-  Xendit/WhatsApp/n8n/AI dikosongkan agar jatuh ke mode mock.
+  WhatsApp/n8n/AI dikosongkan agar jatuh ke mode mock.
 - Build memakai salinan `.next` produksi saat provisioning. Setelah perubahan
   kode, jalankan ulang build staging di direktori staging, jangan mengarahkan
   perintah produksi ke database staging.
