@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Field, Input, Textarea } from '@/components/ui';
 import { globalCmsSchema, type GlobalCms } from '@/lib/cms/global';
 import { moveItem } from '@/lib/cms/editor';
-import CmsMediaLibrary from './cms-media-library';
+import CmsAssetInput from './cms-asset-input';
 
 type Revision = { version: number; savedAt: string; actor: string };
 
 const fieldLabels: Record<string, string> = {
   brandName: 'Nama brand',
-  logoUrl: 'URL logo',
+  logoUrl: 'Logo',
   faviconUrl: 'URL favicon',
   footerDescription: 'Deskripsi footer',
   address: 'Alamat',
@@ -29,7 +29,6 @@ export default function CmsGlobalEditor() {
   const [published, setPublished] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(true);
-  const [picker, setPicker] = useState<'logo' | null>(null);
   const [loaded, setLoaded] = useState(false);
   const favicon = useRef<HTMLInputElement>(null);
 
@@ -95,15 +94,13 @@ export default function CmsGlobalEditor() {
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">Identitas & Navigasi Landing</h2><p className="mt-1 text-xs text-muted">Logo, kontak, jam operasional, tombol booking, dan menu header/footer.</p></div><span className="text-xs">{published ? 'Pengaturan published aktif' : 'Belum pernah dipublish — fallback digunakan'}</span></div>
     <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Perubahan di tab ini baru tampil di landing setelah klik <strong>Publish ke landing</strong>. Tombol “Simpan draft” hanya menyimpan tanpa menayangkan.</p>
     <div className="grid gap-3 md:grid-cols-2">
-      {Object.entries(document).filter(([, value]) => typeof value === 'string').map(([key, value]) => <Field key={key} label={fieldLabels[key] || key}>{key === 'footerDescription' || key === 'operatingHours' ? <Textarea value={String(value)} onChange={(e) => setDocument((d) => ({ ...d, [key]: e.target.value }))} /> : <Input value={String(value)} onChange={(e) => setDocument((d) => ({ ...d, [key]: e.target.value }))} />}</Field>)}
+      {Object.entries(document).filter(([, value]) => typeof value === 'string').map(([key, value]) => <Field key={key} label={fieldLabels[key] || key}>{key === 'logoUrl' ? <CmsAssetInput value={String(value)} label="Logo" onChange={url => setDocument(d => ({ ...d, logoUrl: url }))} /> : key === 'footerDescription' || key === 'operatingHours' ? <Textarea value={String(value)} onChange={(e) => setDocument((d) => ({ ...d, [key]: e.target.value }))} /> : <Input value={String(value)} onChange={(e) => setDocument((d) => ({ ...d, [key]: e.target.value }))} />}</Field>)}
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <Button onClick={() => setPicker(picker === 'logo' ? null : 'logo')}>Pilih logo</Button>
       <input ref={favicon} type="file" accept=".ico,.png,.svg,image/x-icon,image/png,image/svg+xml" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadFavicon(file); }} />
       <Button onClick={() => favicon.current?.click()}>Upload favicon (ICO/PNG/SVG)</Button>
       {document.faviconUrl && <span className="text-xs">Favicon: {document.faviconUrl.split('/').pop()}</span>}
     </div>
-    {picker === 'logo' && <CmsMediaLibrary onPick={(asset) => { setDocument((d) => ({ ...d, logoUrl: asset.url })); setPicker(null); }} />}
     {(['header', 'footer'] as const).map((location) => <div key={location} className="space-y-2">
       <h3 className="font-bold">Navigasi {location}</h3>
       {document[location].map((link, index) => <div key={index} className="flex flex-wrap items-center gap-2">

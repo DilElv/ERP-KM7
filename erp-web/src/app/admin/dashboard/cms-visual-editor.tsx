@@ -7,7 +7,10 @@ import { Badge, Button, Card, Field, Input, Textarea } from '@/components/ui';
 import { CMS_PAGE_KEYS, cmsDocumentSchema, emptyCmsDocument, type CmsDocument, type CmsPageKey, type CmsSection } from '@/lib/cms/document';
 import { defaultHomeDocument } from '@/lib/cms/default-home';
 import { duplicateSection, moveItem, sectionTemplate } from '@/lib/cms/editor';
-import CmsMediaLibrary, { type CmsMediaAsset } from './cms-media-library';
+import type { CmsMediaAsset } from './cms-media-library';
+import CmsAssetInput from './cms-asset-input';
+import { CMS_PAGES } from '@/lib/cms/pages';
+import { useCmsPages } from './use-cms-pages';
 
 type Item = { id: string; isVisible: boolean; [key: string]: string | boolean };
 type SaveState = 'idle' | 'pending' | 'saving' | 'live' | 'error';
@@ -17,27 +20,21 @@ const AUTOSAVE_DELAY_MS = 1000;
 const labels: Record<string, string> = { title: 'Judul', description: 'Deskripsi', badge: 'Badge', highlight: 'Sorotan', imageUrl: 'Gambar', altText: 'Teks alternatif', ctaLabel: 'Label CTA', ctaHref: 'Tautan CTA', eyebrow: 'Eyebrow', body: 'Isi', icon: 'Ikon', href: 'Tautan', caption: 'Caption', question: 'Pertanyaan', answer: 'Jawaban', buttonLabel: 'Label tombol', buttonHref: 'Tautan tombol', canonical: 'Canonical URL', videoUrl: 'Video', posterUrl: 'Poster video', aspect: 'Rasio video', address: 'Alamat', mapsUrl: 'Tautan Google Maps', embedUrl: 'URL embed Google Maps (opsional)', value: 'Nilai utama', text: 'Teks pendukung', label: 'Label', name: 'Nama lapangan', tag: 'Keterangan ukuran' };
 
 const sectionLabels: Record<string, string> = {
-  HERO: 'Hero',
+  HERO: 'Banner Utama',
   TEXT: 'Teks',
   FEATURES: 'Keunggulan',
   FIELDS: 'Lapangan',
   STEPS: 'Cara Booking',
   CARDS: 'Fasilitas',
   GALLERY: 'Galeri',
-  FAQ: 'FAQ',
-  CTA: 'CTA',
+  FAQ: 'Pertanyaan Umum',
+  CTA: 'Ajakan Booking',
   REVIEWS: 'Ulasan',
   VIDEO: 'Video',
-  MAP: 'Peta',
+  MAP: 'Lokasi & Kontak',
 };
 
-const publicPaths: Record<CmsPageKey, string> = {
-  home: '/',
-  about: '/tentang',
-  facilities: '/fasilitas',
-  location: '/lokasi',
-  reviews: '/ulasan',
-};
+const sectionTitle = (section: CmsSection) => section.config.title || sectionLabels[section.type] || section.type;
 
 const statusInfo: Record<SaveState, { label: string; tone: 'neutral' | 'info' | 'success' | 'danger' }> = {
   idle: { label: 'Tersimpan', tone: 'neutral' },
@@ -66,13 +63,9 @@ function Fields({
   onChange: (key: string, value: string | number) => void;
   onPickAsset?: (key: string, asset: CmsMediaAsset) => void;
 }) {
-  const [picker, setPicker] = useState<{ kind: 'image' | 'video'; key: string } | null>(null);
   return <div className="grid min-w-0 gap-3">{Object.entries(value).filter(([key, val]) => typeof val === 'string' && key !== 'id').map(([key, val]) => <Field key={key} label={labels[key] || key}>
-    {key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer', 'text'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
-    {(key === 'imageUrl' || key === 'posterUrl') && <div className="mt-1 flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={() => setPicker({ kind: 'image', key })}>Pilih / ganti gambar</Button>{String(val) && <span className="text-[11px] font-medium text-muted">Gambar terpasang</span>}</div>}
-    {(key === 'imageUrl' || key === 'posterUrl') && String(val) && <div className="mt-2 overflow-hidden rounded-lg border border-line bg-surface-container/40"><img src={String(val)} alt="Pratinjau media" className="h-28 w-full object-cover" /></div>}
-    {key === 'videoUrl' && <Button variant="secondary" onClick={() => setPicker({ kind: 'video', key })}>Pilih / ganti video</Button>}
-  </Field>)}{picker && <CmsMediaLibrary kind={picker.kind} onPick={asset => { if (onPickAsset) onPickAsset(picker.key, asset); else onChange(picker.key, asset.url); setPicker(null); }} />}</div>;
+    {['imageUrl', 'posterUrl', 'videoUrl'].includes(key) ? <CmsAssetInput value={String(val)} label={labels[key]} kind={key === 'videoUrl' ? 'video' : 'image'} onChange={url => onChange(key, url)} onPick={asset => { if (onPickAsset) onPickAsset(key, asset); else onChange(key, asset.url); }} /> : key === 'align' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="LEFT">Kiri</option><option value="CENTER">Tengah</option></select> : key === 'aspect' ? <select className="min-h-11 w-full rounded-xl border p-2" value={String(val)} onChange={e => onChange(key, e.target.value)}><option value="16:9">16:9 (landscape)</option><option value="9:16">9:16 (vertikal)</option><option value="1:1">1:1 (persegi)</option></select> : key === 'limit' ? <Input type="number" min={1} max={48} value={String(val)} onChange={e => onChange(key, Number(e.target.value) || 1)} /> : ['body', 'description', 'answer', 'text'].includes(key) ? <Textarea value={String(val)} onChange={e => onChange(key, e.target.value)} /> : <Input value={String(val)} onChange={e => onChange(key, e.target.value)} />}
+  </Field>)}</div>;
 }
 
 const previewSizes = {
@@ -166,6 +159,7 @@ function LivePreviewFrame({ cmsDocument, mode, expanded = false }: { cmsDocument
 }
 
 export default function CmsVisualEditor() {
+  const pages = useCmsPages();
   const [document, setDocument] = useState<CmsDocument>(emptyCmsDocument);
   const [saved, setSaved] = useState<CmsDocument>(emptyCmsDocument);
   const [savedJson, setSavedJson] = useState(JSON.stringify(emptyCmsDocument));
@@ -212,7 +206,7 @@ export default function CmsVisualEditor() {
         const options = { signal: controller.signal };
         let res = await fetch(`/api/v1/admin/cms/pages/${pageKey}/draft`, options);
         if (res.status === 404) {
-          const created = await fetch('/api/v1/admin/cms/pages', { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: pageKey, title: pageKey }) });
+          const created = await fetch('/api/v1/admin/cms/pages', { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: pageKey, title: CMS_PAGES[pageKey].label }) });
           if (!created.ok) throw Error('Gagal membuat halaman CMS.');
           res = await fetch(`/api/v1/admin/cms/pages/${pageKey}/draft`, options);
         }
@@ -338,7 +332,7 @@ export default function CmsVisualEditor() {
               <span className="material-symbols-outlined">palette</span>
             </span>
             <div className="min-w-0">
-              <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">Visual Content Editor</h2>
+              <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">Editor Halaman — {pages[pageKey].label}</h2>
               <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
                 Pratinjau besar di bawah mengikuti setiap perubahan. Dengan Auto live aktif, perubahan disimpan dan dipublikasikan otomatis sekitar 1 detik setelah berhenti mengetik.
               </p>
@@ -348,7 +342,7 @@ export default function CmsVisualEditor() {
             <label className="flex min-h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-xs font-bold text-ink">
               Halaman
               <select aria-label="Halaman CMS" value={pageKey} className="bg-transparent text-xs font-bold outline-none" onChange={e => { const next = e.target.value as CmsPageKey; if (next === pageKey) return; if (dirty && !confirm('Buang perubahan yang belum tersimpan?')) return; setPageKey(next); }}>
-                {CMS_PAGE_KEYS.map(key => <option key={key} value={key}>{key}</option>)}
+                {CMS_PAGE_KEYS.map(key => <option key={key} value={key}>{pages[key].label} ({pages[key].path})</option>)}
               </select>
             </label>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -360,8 +354,8 @@ export default function CmsVisualEditor() {
             <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={reset}>Reset</Button>
             <Button variant="secondary" size="sm" disabled={!dirty || busy || saveState === 'saving'} onClick={() => void persist(false)}>Draft</Button>
             <Button size="sm" disabled={busy || saveState === 'saving'} onClick={() => void persist(true, { confirmPublish: true })}>Publish</Button>
-            <a href={publicPaths[pageKey]} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-bold text-brand-strong hover:bg-brand-mint/60">
-              Buka website
+            <a href={CMS_PAGES[pageKey].path} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-bold text-brand-strong hover:bg-brand-mint/60">
+              Buka {pages[pageKey].label}
             </a>
           </div>
         </div>
@@ -372,10 +366,12 @@ export default function CmsVisualEditor() {
       </div>
     </Card>
 
+    <p className="rounded-xl border border-line bg-white px-4 py-3 text-xs text-muted">Sedang mengedit <strong className="text-ink">{pages[pageKey].label}</strong> ({pages[pageKey].path}). {pageKey === 'home' ? 'Menu Lapangan, Fasilitas, Galeri, dan Kontak yang mengarah ke bagian Beranda diedit melalui daftar bagian di bawah.' : 'Halaman ini memiliki konten sendiri, terpisah dari bagian yang tampil di Beranda.'}</p>
+
     <Card className="p-4">
       <details>
         <summary className="cursor-pointer text-sm font-bold text-ink">Metadata SEO <span className="ml-1 text-[11px] font-normal text-muted">(opsional)</span></summary>
-        <div className="mt-4"><Fields value={{ ...document.meta, imageUrl: document.meta.imageUrl || '', canonical: document.meta.canonical || '' }} onChange={(key, value) => setDocument(d => ({ ...d, meta: { ...d.meta, [key]: value } }))} /></div>
+        <div className="mt-4"><Fields key={pageKey} value={{ ...document.meta, imageUrl: document.meta.imageUrl || '', canonical: document.meta.canonical || '' }} onChange={(key, value) => setDocument(d => ({ ...d, meta: { ...d.meta, [key]: value } }))} /></div>
       </details>
     </Card>
 
@@ -400,7 +396,7 @@ export default function CmsVisualEditor() {
               className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:ring-brand-emerald/40 ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
             >
               <span className="material-symbols-outlined text-[16px] text-muted">drag_indicator</span>
-              <span className="min-w-0 flex-1 truncate font-bold">{index + 1}. {sectionLabels[section.type] || section.type}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{index + 1}. {sectionTitle(section)}</span><span className="block text-[10px] text-muted">{sectionLabels[section.type] || section.type}</span></span>
               {!section.isVisible && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">OFF</span>}
             </button>
           ))}
@@ -418,7 +414,7 @@ export default function CmsVisualEditor() {
 
       <Card className="min-w-0 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-extrabold text-ink">Editor Section</h3>
+          <h3 className="text-sm font-extrabold text-ink">{selected ? sectionTitle(selected) : 'Editor Bagian Halaman'}</h3>
           {selected && <Badge tone="info">{sectionLabels[selected.type] || selected.type}</Badge>}
         </div>
         {selected ? <SectionEditor key={selected.id} section={selected} onChange={update} onMove={direction => { const index = document.sections.indexOf(selected); reorder(index, index + direction); }} onDuplicate={() => { const next = duplicateSection(selected); setDocument(d => ({ ...d, sections: [...d.sections, next] })); setSelectedId(next.id); }} onDelete={() => { if (confirm('Hapus section ini dari draft?')) { setDocument(d => ({ ...d, sections: d.sections.filter(s => s.id !== selected.id) })); setSelectedId(null); } }} /> : <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">Pilih section di kiri untuk mulai mengedit.</div>}
@@ -428,7 +424,7 @@ export default function CmsVisualEditor() {
       <Card className={`min-w-0 overflow-hidden bg-white xl:sticky xl:top-3 ${previewExpanded ? 'fixed inset-3 z-[120] flex flex-col shadow-2xl ring-1 ring-black/10' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white p-3">
           <div>
-            <p className="text-sm font-extrabold text-ink">Live Preview</p>
+            <p className="text-sm font-extrabold text-ink">Pratinjau — {pages[pageKey].label}</p>
             <p className="text-[10px] text-muted">Simulasi lebar layar asli: {previewSizes[mode].label} {previewSizes[mode].width}px.</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -460,8 +456,9 @@ function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { s
   const limit = section.type === 'CARDS' ? 12 : section.type === 'FAQ' ? 20 : section.type === 'FEATURES' ? 6 : section.type === 'FIELDS' ? 6 : section.type === 'STEPS' ? 8 : 24;
   const fields = { ...config } as Record<string, unknown>;
   if (section.type === 'CARDS') { delete fields.imageUrl; delete fields.altText; }
-  if (!('imageUrl' in fields) && ['CARDS', 'CTA'].includes(section.type)) fields.imageUrl = '';
-  if (!('altText' in fields) && ['CARDS', 'CTA'].includes(section.type)) fields.altText = '';
+  if (!('imageUrl' in fields) && section.type === 'CTA') fields.imageUrl = '';
+  if (!('altText' in fields) && section.type === 'CTA') fields.altText = '';
+  if (section.type === 'VIDEO') fields.posterUrl = section.config.posterUrl || '';
 
   const pickConfigAsset = (key: string, asset: CmsMediaAsset) => {
     const next = { ...config, [key]: asset.url } as Record<string, unknown>;
@@ -475,7 +472,7 @@ function SectionEditor({ section, onChange, onMove, onDuplicate, onDelete }: { s
       if (i !== index) return entry;
       const next: Item = { ...entry, [key]: asset.url };
       if (['CARDS', 'FIELDS', 'GALLERY'].includes(section.type) && !entry.altText) next.altText = asset.altText || asset.title || '';
-      if (section.type === 'GALLERY' && !entry.caption) next.caption = asset.title || asset.altText || '';
+      if (section.type === 'GALLERY' && !entry.caption) next.caption = asset.caption || asset.title || asset.altText || '';
       return next;
     }));
   };
