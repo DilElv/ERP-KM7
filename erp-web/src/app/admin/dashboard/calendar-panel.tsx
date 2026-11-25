@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { determineSlotColor } from '@/modules/calendar/color-logic';
 import { todayISO } from '@/lib/date';
+import { paymentMethodLabel, paymentStageLabel } from '@/lib/payment-label';
 import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL } from './dashboard-labels';
 import DashboardTable from './dashboard-table';
 import {
@@ -964,8 +965,9 @@ export default function CalendarPanel({
                                                       : 'bg-tertiary-container text-on-tertiary-container'
                                                 }`}
                                               >
-                                                {item.kind === 'DP' ? 'DP' : 'Pelunasan'} Rp{' '}
-                                                {item.amount.toLocaleString('id-ID')} · {item.status}
+                                                {paymentStageLabel(item.kind)} Rp{' '}
+                                                {item.amount.toLocaleString('id-ID')}
+                                                {item.paymentMethod ? ` · ${paymentMethodLabel(item.paymentMethod)}` : ''} · {item.status}
                                               </span>
                                               {item.status === 'VERIFIED' && (
                                                 <button
@@ -1055,9 +1057,7 @@ export default function CalendarPanel({
                                             (item) => item.kind === paymentStage
                                           );
                                           const amount = stage?.amount ?? b.totalAmount;
-                                          return `Verifikasi ${
-                                            paymentStage === 'DP' ? 'DP' : 'pelunasan'
-                                          } Rp ${amount.toLocaleString('id-ID')} untuk ${b.bookingCode}. Ledger Kas Lapangan bertambah setelah diverifikasi.`;
+                                          return `Verifikasi ${paymentStageLabel(paymentStage)} Tim ${b.customerName || '-'} Rp ${amount.toLocaleString('id-ID')} via ${paymentMethodLabel(manualPayment.method)} untuk ${b.bookingCode}. Ledger Kas Lapangan bertambah setelah diverifikasi.`;
                                         })()}
                                       </span>
                                       <span className="flex gap-2">

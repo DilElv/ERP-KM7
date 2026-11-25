@@ -19,6 +19,7 @@ import { createExpense } from '@/lib/repo/expense.repo';
 import { syncCashLedgerSummary, syncPendingSheets } from '@/modules/automation/sheets-sync.service';
 import { Prisma } from '@prisma/client';
 import { isFinanceReporter, normalizePhone } from './finance-auth';
+import { paymentMethodLabel, paymentStageLabel } from '@/lib/payment-label';
 import { todayISO } from '@/lib/date';
 import { formatDateID, resolveNaturalDate } from './date-parse';
 
@@ -94,14 +95,25 @@ function parseCashAmount(text: string): number {
 }
 
 function parseFieldTeam(text: string): string | null {
-  const match = text.match(/\b(?:tim|team)\s*([a-z0-9-]{1,20})\b/i);
-  return match?.[1]?.toUpperCase() ?? null;
+  const match = text.match(/\b(?:tim|team)\s+([a-z0-9-]+(?:\s+[a-z0-9-]+){0,2})/i);
+  if (!match) return null;
+  // Buang kata kunci laporan yang ikut tertangkap, mis. "A DP" atau
+  // "Garuda transfer" agar nama tim tetap bersih.
+  const cleaned = match[1]
+    .replace(/\b(?:dp|pelunasan|lunas|tunai|transfer|tf|bank|qris|rp|sebesar|senilai)\b.*$/i, '')
+    .trim();
+  return cleaned ? cleaned.toUpperCase().replace(/\s+/g, ' ') : null;
+}
+
+/** Metode pembayaran pada laporan petugas; default tunai seperti sebelumnya. */
+function parsePaymentMethod(text: string): 'TUNAI' | 'TRANSFER' {
+  return /\b(transfer|tf|bank|qris|non.?tunai)\b/i.test(text) ? 'TRANSFER' : 'TUNAI';
 }
 
 async function handleFieldCashReport(text: string, fromPhone: string) {
   const lower = text.toLowerCase();
   const amount = parseCashAmount(text);
-  if (amount <= 0) return 'Sebutkan nominal laporan, misalnya: pendapatan tim A DP Rp300.000.';
+  if (amount <= 0) return 'Sebutkan nominal laporan, misalnya: pendapatan Tim A DP Rp300.000 tunai atau pelunasan Tim A transfer Rp200.000.';
   const phone = normalizePhone(fromPhone);
   if (!(await isFinanceReporter(phone))) return `Maaf, nomor ${phone} belum terdaftar sebagai petugas pelapor kas KM7.`;
   const isParking = /parkir/.test(lower);
@@ -128,7 +140,10 @@ async function handleFieldCashReport(text: string, fromPhone: string) {
   }
 
   const stage = /pelunasan|lunas/.test(lower) ? 'PELUNASAN' : /\bdp\b|down.?payment/.test(lower) ? 'DP' : null;
-  if (!stage) return 'Laporan pendapatan ini DP atau pelunasan? Contoh: pendapatan Tim A DP Rp300.000.';
+  if (!stage) return 'Laporan pendapatan ini DP atau pelunasan? Contoh: pendapatan Tim A DP Rp300.000 tunai.';
+  const method = parsePaymentMethod(text);
+  const stageLabel = paymentStageLabel(stage);
+  const methodLabel = paymentMethodLabel(method);
   const bookingCode = text.match(/\bKM7-[A-Z0-9-]+/i)?.[0]?.toUpperCase();
   if (bookingCode) {
     const booking = await getBookingByCode(bookingCode);
@@ -140,15 +155,15 @@ async function handleFieldCashReport(text: string, fromPhone: string) {
   }
   try {
     const record = await createExternalRevenue({
-      kategori: `FIELD_${stage}`, deskripsi: `Pendapatan lapangan Tim ${team} ${stage}`,
-      nominal: amount, tanggal: date, sumber: 'WHATSAPP_AI', metode: 'TUNAI',
+      kategori: `FIELD_${stage}`, deskripsi: `${stageLabel} lapangan Tim ${team} · ${methodLabel}`,
+      nominal: amount, tanggal: date, sumber: 'WHATSAPP_AI', metode: method,
       status: 'VERIFIED', reportedByPhone: phone, reportKey: `FIELD:${date}:${team}:${stage}`,
     });
     void syncPendingSheets(100).catch(() => undefined);
     void syncCashLedgerSummary(date, 'KAS_LAPANGAN').catch(() => undefined);
-    return `${stage === 'DP' ? 'DP' : 'Pelunasan'} pendapatan Tim ${team} ${rupiah(record.nominal)} sudah dicatat sebagai laporan sementara.`;
+    return `${stageLabel} pendapatan Tim ${team} ${rupiah(record.nominal)} via ${methodLabel} sudah dicatat sebagai laporan sementara.`;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return `${stage === 'DP' ? 'DP' : 'Pelunasan'} pendapatan Tim ${team} sudah dimasukkan; laporan kedua ditolak.`;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return `${stageLabel} pendapatan Tim ${team} hari ini sudah dimasukkan; laporan kedua ditolak.`;
     throw error;
   }
 }

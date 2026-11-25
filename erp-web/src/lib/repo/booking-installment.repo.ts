@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { paymentMethodLabel, paymentStageLabel } from '@/lib/payment-label';
 import { MINIMUM_DP_AMOUNT } from './booking.repo';
 import { sendWhatsAppMessage } from '@/modules/wa/wa-sender';
 import { syncPendingSheets } from '@/modules/automation/sheets-sync.service';
@@ -67,7 +68,7 @@ export async function voidInstallment(
       data: {
         type: 'BOOKING_REVENUE',
         amount: -installment.amount,
-        description: `Reversal ${installment.kind === 'DP' ? 'DP' : 'Pelunasan'} · ${booking.bookingCode} · ${booking.field.name}`,
+        description: `Reversal ${paymentStageLabel(installment.kind)} · ${booking.bookingCode} · ${booking.field.name} · ${booking.user.fullName}`,
         category: 'REFUND_BOOKING',
         source: booking.bookingSource,
         method: installment.paymentMethod ?? 'REVERSAL',
@@ -150,7 +151,7 @@ export async function verifyInstallment(
         type: 'BOOKING_REVENUE',
         ...(updated.kind === 'SETTLEMENT' ? { bookingId: booking.id } : {}),
         amount: updated.amount,
-        description: `${updated.kind === 'DP' ? 'DP' : 'Pelunasan'} · ${booking.bookingCode} · ${booking.field.name}`,
+        description: `${paymentStageLabel(updated.kind)} · ${booking.bookingCode} · ${booking.field.name} · ${booking.user.fullName}`,
         category: updated.kind === 'DP' ? 'BOOKING_DP' : 'BOOKING_SETTLEMENT',
         source: booking.bookingSource,
         method: opts.method,
@@ -170,12 +171,16 @@ export async function verifyInstallment(
   // Notifikasi WhatsApp setelah transaksi commit; kegagalan WA tidak
   // membatalkan pembayaran yang sudah sah.
   if (result && result.installment.status === 'VERIFIED') {
-    const label = result.installment.kind === 'DP' ? 'DP' : 'Pelunasan';
+    const label = paymentStageLabel(result.installment.kind);
+    const methodLabel = paymentMethodLabel(result.installment.paymentMethod);
     const bookingDate = result.booking.bookingDate.toISOString().slice(0, 10);
     const lines = [
       `${label} diterima ✅`,
+      `Tim: ${result.booking.user.fullName}`,
       `Kode booking: ${result.booking.bookingCode}`,
       `${result.booking.field.name} · ${bookingDate} · ${String(result.booking.startHour).padStart(2, '0')}:00-${String(result.booking.endHour).padStart(2, '0')}:00`,
+      `Jenis pembayaran: ${label}`,
+      `Metode: ${methodLabel}`,
       `${label}: Rp ${result.installment.amount.toLocaleString('id-ID')}`,
       result.fullyPaid
         ? 'Status: LUNAS. Terima kasih!'

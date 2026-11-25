@@ -6,6 +6,7 @@ import { getScheduleForFieldDate } from '@/lib/repo/schedule.repo';
 import { getHolidayDateSet } from '@/lib/repo/holiday.repo';
 import {
   HOLD_MINUTES,
+  MINIMUM_DP_AMOUNT,
   SlotUnavailableError,
   cancelPendingBooking,
   createBookingAtomic,
@@ -273,14 +274,19 @@ export class BookingService {
 
       // 2) Notifikasi WhatsApp berisi tautan unggah bukti DP/transfer.
       const detailUrl = bookingDetailUrl(created.bookingCode, input.customerPhone);
+      const minimumDp = Math.min(MINIMUM_DP_AMOUNT, totalAmount);
+      const settlementAmount = Math.max(totalAmount - minimumDp, 0);
       await sendWhatsAppMessage(
         input.customerPhone,
         `Halo ${input.customerName}, booking ${created.bookingCode} berhasil dibuat.\n` +
+          `Tim: ${input.customerName}\n` +
           `${FIELDS[input.fieldName].label} · ${input.bookingDate} · ${pad(input.startHour)}:00-${pad(
             input.endHour
           )}:00\n` +
           `Total: Rp ${totalAmount.toLocaleString('id-ID')}\n` +
-          `Unggah bukti DP/transfer dalam ${HOLD_MINUTES} menit melalui halaman berikut:\n${detailUrl}`
+          `DP: Rp ${minimumDp.toLocaleString('id-ID')} (minimal) — bisa TUNAI di kasir KM7 atau TRANSFER ke rekening resmi.\n` +
+          `Pelunasan: Rp ${settlementAmount.toLocaleString('id-ID')} — dibayar setelah DP terverifikasi, bisa TUNAI atau TRANSFER.\n` +
+          `Unggah bukti DP/pelunasan dalam ${HOLD_MINUTES} menit melalui halaman berikut:\n${detailUrl}`
       );
 
       return {

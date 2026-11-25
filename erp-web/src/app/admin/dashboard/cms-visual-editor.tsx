@@ -93,6 +93,11 @@ function LivePreviewFrame({ cmsDocument, mode, expanded = false, selectedSection
   const [containerWidth, setContainerWidth] = useState(0);
   const [frameHeight, setFrameHeight] = useState(900);
   const viewportWidth = previewSizes[mode].width;
+  const selectSectionRef = useRef(onSelectSection);
+
+  useEffect(() => {
+    selectSectionRef.current = onSelectSection;
+  }, [onSelectSection]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -158,8 +163,19 @@ function LivePreviewFrame({ cmsDocument, mode, expanded = false, selectedSection
 
     // Pratinjau hanya untuk melihat tampilan; jangan biarkan link Next.js
     // mengubah halaman admin saat pengguna mencoba mengklik elemen di preview.
+    // Listener native dipakai agar klik section tetap bekerja meskipun pratinjau
+    // dirender lewat portal React ke dalam iframe.
     doc.addEventListener('click', event => {
-      if ((event.target as HTMLElement | null)?.closest('a')) event.preventDefault();
+      const target = event.target as HTMLElement | null;
+      const sectionElement = target?.closest<HTMLElement>('[data-cms-section-id]');
+      if (sectionElement) {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = sectionElement.dataset.cmsSectionId;
+        if (id) selectSectionRef.current?.(id);
+        return;
+      }
+      if (target?.closest('a')) event.preventDefault();
     }, true);
 
     setBody(doc.body);
@@ -355,8 +371,8 @@ export default function CmsVisualEditor() {
 
   const reorder = (from: number, to: number) => setDocument(current => ({ ...current, sections: moveItem(current.sections, from, to) }));
   const selectSection = (id: string) => {
-    const section = document.sections.find(entry => entry.id === id);
-    if (!section || loading) return;
+    const section = documentRef.current.sections.find(entry => entry.id === id) ?? document.sections.find(entry => entry.id === id);
+    if (!section) return;
     setSelectedId(id);
     setEditingSection(structuredClone(section));
   };
@@ -383,7 +399,8 @@ export default function CmsVisualEditor() {
     setNotice('Perubahan yang belum disimpan dibatalkan.');
   };
 
-  return <fieldset disabled={loading} className="min-w-0 space-y-4">
+  return <>
+    <fieldset aria-busy={loading} className="min-w-0 space-y-4">
     <Card className="overflow-hidden">
       <div className="border-b border-line bg-gradient-to-r from-brand-mint/70 via-white to-white p-4">
         <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
@@ -447,13 +464,15 @@ export default function CmsVisualEditor() {
           {document.sections.map((section, index) => (
             <div
               key={section.id}
+              onClick={() => selectSection(section.id)}
               onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
               onDrop={e => { e.preventDefault(); const source = e.dataTransfer.getData('text/x-cms-section'); if (source !== '') reorder(Number(source), index); }}
-              className={`flex min-h-11 w-full items-stretch rounded-xl border text-xs transition ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
+              className={`flex min-h-11 w-full cursor-pointer items-stretch rounded-xl border text-xs transition ${section.id === selectedId ? 'border-brand-emerald/40 bg-brand-mint text-brand-strong' : 'border-transparent bg-surface-container/40 text-ink hover:border-line hover:bg-white'}`}
             >
               <button
                 type="button"
                 draggable
+                onClick={e => e.stopPropagation()}
                 onDragStart={e => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-cms-section', String(index)); }}
                 aria-label={`Seret section ${index + 1}: ${sectionTitle(section)}`}
                 title="Seret untuk mengurutkan"
@@ -463,7 +482,7 @@ export default function CmsVisualEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => selectSection(section.id)}
+                onClick={e => { e.stopPropagation(); selectSection(section.id); }}
                 aria-pressed={section.id === selectedId}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-r-xl py-2 pr-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-emerald/40"
               >
@@ -526,12 +545,13 @@ export default function CmsVisualEditor() {
         </div>
       </Card>
     </div>
+    </fieldset>
     {editingSection && <SectionEditDialog key={editingSection.id} section={editingSection} onSave={saveSection} onClose={() => setEditingSection(null)} notice={notice} publishing={autoLive} />}
-  </fieldset>;
+  </>;
 }
 
 function SectionEditDialog({ section, onSave, onClose, notice, publishing }: { section: CmsSection; onSave: (section: CmsSection) => Promise<boolean>; onClose: () => void; notice: string; publishing: boolean }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(section);
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
@@ -544,45 +564,72 @@ function SectionEditDialog({ section, onSave, onClose, notice, publishing }: { s
     if (changed && !window.confirm('Tutup tanpa menyimpan perubahan section ini?')) return;
     onClose();
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
     const previousOverflow = window.document.body.style.overflow;
     window.document.body.style.overflow = 'hidden';
-    dialog.showModal();
-    dialog.querySelector<HTMLInputElement>('input:not([type="checkbox"]):not([type="file"])')?.focus();
-    return () => { dialog.close(); window.document.body.style.overflow = previousOverflow; };
+    const focusFirst = window.requestAnimationFrame(() => {
+      panelRef.current?.querySelector<HTMLInputElement>('input:not([type="checkbox"]):not([type="file"])')?.focus();
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFirst);
+      window.removeEventListener('keydown', onKeyDown);
+      window.document.body.style.overflow = previousOverflow;
+    };
   }, []);
 
-  return createPortal(<dialog ref={dialogRef} aria-labelledby="cms-edit-title" aria-describedby="cms-edit-description" onCancel={event => { event.preventDefault(); close(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-black/50">
-    <form className="flex max-h-[90dvh] flex-col" onSubmit={async event => {
-      event.preventDefault();
-      if (blocked) return;
-      setSaving(true);
-      setFailed(false);
-      try { if (await onSave(draft)) onClose(); else setFailed(true); }
-      finally { setSaving(false); }
-    }}>
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line p-4 sm:p-5">
-        <div>
-          <h2 id="cms-edit-title" className="text-lg font-extrabold">Edit {sectionLabels[section.type]}</h2>
-          <p id="cms-edit-description" className="mt-1 text-xs text-muted">Ubah judul, teks, gambar, dan isi bagian ini, lalu klik Simpan.</p>
-        </div>
-        <Button variant="secondary" size="sm" aria-label="Tutup form edit" disabled={blocked} onClick={close}>Tutup</Button>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/60 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      onMouseDown={event => { if (event.target === event.currentTarget) close(); }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cms-edit-title"
+        aria-describedby="cms-edit-description"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-line bg-white text-ink shadow-2xl sm:rounded-2xl"
+      >
+        <form className="flex max-h-[92dvh] flex-col" onSubmit={async event => {
+          event.preventDefault();
+          if (blocked) return;
+          setSaving(true);
+          setFailed(false);
+          try { if (await onSave(draft)) onClose(); else setFailed(true); }
+          finally { setSaving(false); }
+        }}>
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line p-4 sm:p-5">
+            <div>
+              <h2 id="cms-edit-title" className="text-lg font-extrabold">Edit {sectionLabels[section.type]}</h2>
+              <p id="cms-edit-description" className="mt-1 text-xs text-muted">Ubah judul, teks, gambar, dan isi bagian ini, lalu klik Simpan.</p>
+            </div>
+            <Button variant="secondary" size="sm" aria-label="Tutup form edit" disabled={blocked} onClick={close}>Tutup</Button>
+          </div>
+          <fieldset disabled={blocked} className="min-h-0 overflow-y-auto p-4 sm:p-5">
+            <SectionEditor section={draft} onChange={setDraft} onUploadingChange={onUploadingChange} />
+          </fieldset>
+          <div className="shrink-0 space-y-3 border-t border-line bg-white p-4 sm:p-5">
+            {failed && <p role="alert" className="whitespace-pre-wrap text-xs text-red-700">{notice || 'Belum berhasil menyimpan. Silakan coba lagi.'}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted">{publishing ? 'Simpan akan memperbarui website publik.' : 'Disimpan sebagai draft; gunakan Publish untuk menayangkan.'}</p>
+              <Button type="submit" disabled={blocked}>{saving ? 'Menyimpan…' : uploads > 0 ? 'Menunggu unggahan…' : 'Simpan'}</Button>
+            </div>
+          </div>
+        </form>
       </div>
-      <fieldset disabled={blocked} className="min-h-0 overflow-y-auto p-4 sm:p-5">
-        <SectionEditor section={draft} onChange={setDraft} onUploadingChange={onUploadingChange} />
-      </fieldset>
-      <div className="shrink-0 space-y-3 border-t border-line bg-white p-4 sm:p-5">
-        {failed && <p role="alert" className="whitespace-pre-wrap text-xs text-red-700">{notice || 'Belum berhasil menyimpan. Silakan coba lagi.'}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted">{publishing ? 'Simpan akan memperbarui website publik.' : 'Disimpan sebagai draft; gunakan Publish untuk menayangkan.'}</p>
-          <Button type="submit" disabled={blocked}>{saving ? 'Menyimpan…' : uploads > 0 ? 'Menunggu unggahan…' : 'Simpan'}</Button>
-        </div>
-      </div>
-    </form>
-  </dialog>, window.document.body);
+    </div>,
+    window.document.body
+  );
 }
 
 function SectionEditor({ section, onChange, onUploadingChange }: { section: CmsSection; onChange: (section: CmsSection) => void; onUploadingChange: (uploading: boolean) => void }) {

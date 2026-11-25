@@ -324,18 +324,41 @@ export default function CustomerBookingDetail({
           <div className="space-y-5">
             <div className="rounded-2xl border border-[#E5ECF3] bg-white p-5 sm:p-6">
               <h3 className="text-base font-bold text-[#0A1A2F]">Cara pembayaran</h3>
-              <ol className="mt-3 space-y-3 text-[13px] leading-relaxed text-[#5C6B7F]">
+              <p className="mt-1 text-[13px] text-[#5C6B7F]">
+                Tim <strong className="text-[#0A1A2F]">{booking.customerName}</strong> dapat membayar DP dan pelunasan
+                secara <strong className="text-[#0A1A2F]">tunai di kasir KM7</strong> atau{' '}
+                <strong className="text-[#0A1A2F]">transfer ke rekening resmi KM7</strong>.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#12B886]/30 bg-[#F2FBF7] p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#0B7A5C]">DP</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#0A1A2F]">{rupiah(dp?.amount ?? booking.minimumDp)}</p>
+                  <p className="mt-1 text-[11px] text-[#5C6B7F]">
+                    {dp ? (statusLabel[dp.status] ?? dp.status) : `Minimal DP ${rupiah(booking.minimumDp)}`}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#0A1A2F]/15 bg-[#F7FAF9] p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#3E4F63]">Pelunasan</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#0A1A2F]">
+                    {rupiah(settlement?.amount ?? Math.max(booking.totalAmount - (dp?.amount ?? booking.minimumDp), 0))}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#5C6B7F]">
+                    {settlement ? (statusLabel[settlement.status] ?? settlement.status) : 'Dibayar setelah DP terverifikasi'}
+                  </p>
+                </div>
+              </div>
+              <ol className="mt-4 space-y-3 text-[13px] leading-relaxed text-[#5C6B7F]">
                 <li className="flex gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F7F1] text-[11px] font-bold text-[#0B8A66]">1</span>
-                  Transfer DP minimal <strong className="text-[#0A1A2F]">{rupiah(booking.minimumDp)}</strong> ke rekening resmi KM7.
+                  Bayar <strong className="text-[#0A1A2F]">DP</strong> minimal <strong className="text-[#0A1A2F]">{rupiah(booking.minimumDp)}</strong> secara tunai atau transfer.
                 </li>
                 <li className="flex gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F7F1] text-[11px] font-bold text-[#0B8A66]">2</span>
-                  Unggah foto bukti transfer pada tahap DP. Admin memverifikasi manual.
+                  Unggah foto bukti pembayaran <strong className="text-[#0A1A2F]">DP</strong>. Admin memverifikasi manual.
                 </li>
                 <li className="flex gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F7F1] text-[11px] font-bold text-[#0B8A66]">3</span>
-                  Setelah DP terverifikasi, unggah bukti pelunasan sebelum bermain.
+                  Setelah DP terverifikasi, bayar dan unggah bukti <strong className="text-[#0A1A2F]">pelunasan</strong> sebelum bermain.
                 </li>
               </ol>
               <a
