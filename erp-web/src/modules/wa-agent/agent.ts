@@ -40,6 +40,16 @@ export interface AgentProcessResult {
 const DEFAULT_REPLY =
   'Maaf Kak, saya hanya bisa membantu layanan KM7 Minisoccer seperti booking, cek jadwal, tarif, fasilitas, lokasi, status booking, atau laporan parkir staf. Ada yang ingin dibantu terkait KM7? ⚽';
 
+/**
+ * Batas waktu total percobaan AI sebelum agent beralih ke jawaban rule-based.
+ * Angka ini menjaga balasan WhatsApp tetap keluar di bawah ±10 detik, termasuk
+ * saat model lambat, kena 503, atau gagal karena format function call.
+ * Dapat diubah lewat env `WA_AI_BUDGET_MS` tanpa mengubah kode.
+ */
+const AI_REPLY_BUDGET_MS = Math.max(3_000, Number(process.env.WA_AI_BUDGET_MS ?? 9_000));
+/** Sisa waktu minimum agar satu percobaan model masih layak dijalankan. */
+const MIN_ATTEMPT_MS = 1_500;
+
 /** Harga referensi per 1 juta token (USD). Free tier tetap tercatat 0. */
 const MODEL_PRICES: Record<string, { input: number; output: number }> = {
   'gemini-3.8-flash': { input: 0.75, output: 3.75 },
@@ -182,9 +192,21 @@ export async function processWhatsAppMessage(
     new Set([settings.primaryModel, settings.fallbackModel].filter(Boolean))
   );
 
-  for (const modelName of models) {
+  const replyStartedAt = Date.now();
+  const deadline = replyStartedAt + AI_REPLY_BUDGET_MS;
+  let budgetExceeded = false;
+
+  attempts: for (const modelName of models) {
     for (const candidate of candidates) {
+      const remaining = deadline - Date.now();
+      if (remaining < MIN_ATTEMPT_MS) {
+        budgetExceeded = true;
+        break attempts;
+      }
+
       const startedAt = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), remaining);
       try {
         const provider = createGoogleGenerativeAI({ apiKey: candidate.apiKey });
         const result = await generateText({
@@ -203,6 +225,8 @@ export async function processWhatsAppMessage(
           maxTokens: 600,
           // Jangan biarkan SDK mengulang lama saat kuota habis; failover harus cepat.
           maxRetries: 0,
+          // Batas waktu per percobaan mengikuti sisa anggaran balasan.
+          abortSignal: controller.signal,
         });
 
         const latencyMs = Date.now() - startedAt;
@@ -250,8 +274,9 @@ export async function processWhatsAppMessage(
       } catch (error) {
         const message = errorMessage(error);
         const latencyMs = Date.now() - startedAt;
-        const quota = isQuotaError(error);
-        const auth = isAuthError(error);
+        const aborted = controller.signal.aborted;
+        const quota = !aborted && isQuotaError(error);
+        const auth = !aborted && isAuthError(error);
 
         await recordAiUsage({
           model: modelName,
@@ -259,9 +284,19 @@ export async function processWhatsAppMessage(
           keyLabel: candidate.label,
           phone: payload.fromPhone,
           latencyMs,
-          status: quota ? 'RATE_LIMITED' : auth ? 'INVALID_KEY' : 'ERROR',
-          errorCode: errorCode(error),
+          status: aborted ? 'ERROR' : quota ? 'RATE_LIMITED' : auth ? 'INVALID_KEY' : 'ERROR',
+          errorCode: aborted ? 'TIMEOUT' : errorCode(error),
         });
+
+        // Batas waktu habis: jangan tandai key bermasalah, langsung jawab
+        // dengan rule-based agar pelanggan tidak menunggu lebih lama.
+        if (aborted) {
+          budgetExceeded = true;
+          console.warn(
+            `[WA Agent] ${modelName} via ${candidate.label} melewati batas ${AI_REPLY_BUDGET_MS}ms; beralih ke jawaban rule-based.`
+          );
+          break attempts;
+        }
 
         if (candidate.id) {
           if (quota) {
@@ -281,9 +316,17 @@ export async function processWhatsAppMessage(
         // Kuota biasanya menempel ke project Google, bukan per key. Langsung
         // pindah ke model cadangan agar pengguna tidak menunggu percobaan key lain.
         if (quota) break;
+      } finally {
+        clearTimeout(timer);
       }
     }
   }
 
-  return runRuleBased(payload, 'ALL_KEYS_FAILED');
+  const fallback = await runRuleBased(payload, budgetExceeded ? 'BUDGET_EXCEEDED' : 'ALL_KEYS_FAILED');
+  console.info(
+    `[WA Agent] balas rule-based (${budgetExceeded ? 'batas waktu' : 'semua key gagal'}) dalam ${
+      Date.now() - replyStartedAt
+    }ms.`
+  );
+  return fallback;
 }
